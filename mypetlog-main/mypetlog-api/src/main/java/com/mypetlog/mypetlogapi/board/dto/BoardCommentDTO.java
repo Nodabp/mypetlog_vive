@@ -1,0 +1,20 @@
+package com.mypetlog.mypetlogapi.board.dto;
+
+import lombok.*;
+
+import java.time.LocalDateTime;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class BoardCommentDTO {
+    private Long id;
+    private Long boardId;
+    private Long authorId;
+    private Long parentId; // 대댓글이면 parentId 존재
+    private String content;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+    private String authorNickname;
+}

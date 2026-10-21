@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+body {
+    font-family: "Noto Sans KR", sans-serif;
+}
+/* 사용자 지정 함수 : 안써도 된다 */
+@layer base {
+    :root {
+        --color-mint-500: oklch(0.72 0.11 178);
+    }
+}
+
+
+/* App.css 또는 Toast.styles.jsx */
+/*.Toastify__toast--success {*/
+/*    background: #10b981; !* 초록색 *!*/
+/*    color: white;*/
+/*}*/
+
+/*.Toastify__toast--error {*/
+/*    background: #ef4444; !* 빨간색 *!*/
+/*    color: white;*/
+/*}*/
+
+.Toastify__toast--info {
+
+}
+.Toastify__progress-bar {
+    background: #3730A3; /* 초록색 예시 */
+}
+.Toastify__progress-bar {
+    background: linear-gradient(to right, #C7D2FE, #6366F1);
+}

@@ -1,0 +1,275 @@
+import { useEffect, useState } from "react";
+import { useUserStore } from "../../hooks/store/useUserStore.js";
+import { getPetByPetId, updatePetById } from "../../api/petApi/PetApi.jsx";
+import { deletePetImage, uploadPetImage } from "../../api/petApi/PetImgApi.jsx";
+import { useNavigate, useParams } from "react-router-dom";
+import Modal from "../../components/community/Modal.jsx";
+
+export default function ModifyPetInfo() {
+    const user = useUserStore().user;
+    const { petId: petIdStr } = useParams();
+    const petId = Number(petIdStr);
+    const navigate = useNavigate();
+
+    const [pet, setPet] = useState({
+        id: null,
+        name: "",
+        birthDate: "",
+        gender: "",
+        microchipNumber: "",
+        notes: "",
+        photoUrl: "",
+        breedId: 0,
+        newPhoto: null,
+    });
+
+    const [loadingData, setLoadingData] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [previewImage, setPreviewImage] = useState(null);
+
+    const [modal, setModal] = useState({
+        isOpen: false,
+        message: "",
+        onConfirm: null,
+        confirmMode: false,
+    });
+
+    const genders = ["수컷", "암컷"];
+
+    const showModal = (message, onConfirm = null, confirmMode = false) => {
+        setModal({ isOpen: true, message, onConfirm, confirmMode });
+    };
+
+    // ---------------------------
+    // 1️⃣ 기존 펫 정보 불러오기
+    // ---------------------------
+    useEffect(() => {
+        if (!petId || !user?.id) return;
+
+        const fetchPet = async () => {
+            setLoadingData(true);
+            try {
+                const res = await getPetByPetId(petId);
+                const p = res.success ? res.data : null;
+
+                if (p) {
+                    setPet({
+                        id: p.id,
+                        name: p.name || "",
+                        birthDate: p.birthDate || "",
+                        gender: p.gender || "",
+                        microchipNumber: p.microchipNumber || "",
+                        notes: p.notes || "",
+                        photoUrl: p.photoUrl && p.photoUrl !== "NULL" ? p.photoUrl : null,
+                        breedId: p.breedId || 0,
+                        newPhoto: null,
+                    });
+                    setPreviewImage(p.photoUrl && p.photoUrl !== "NULL" ? p.photoUrl : null);
+                } else {
+                    showModal("펫 정보를 불러오는 중 오류가 발생했습니다.");
+                }
+            } catch (error) {
+                console.error("펫 정보 불러오기 실패:", error);
+                showModal("펫 정보를 불러오는 중 오류가 발생했습니다.");
+            } finally {
+                setLoadingData(false);
+            }
+        };
+
+        fetchPet();
+    }, [petId, user?.id]);
+
+    // ---------------------------
+    // 2️⃣ 이미지 선택 시 미리보기
+    // ---------------------------
+    const handleImageChange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            setPreviewImage(URL.createObjectURL(file));
+            setPet((prev) => ({ ...prev, newPhoto: file }));
+        }
+    };
+
+    // ---------------------------
+    // 3️⃣ 저장 버튼 클릭
+    // ---------------------------
+    const handleSubmit = async () => {
+        if (!pet.name || !pet.birthDate || !pet.gender) {
+            showModal("이름, 생일, 성별은 필수 입력 사항입니다.");
+            return;
+        }
+
+        if (!pet.id || !user?.id) {
+            showModal("펫 정보를 불러오는 중입니다. 잠시 후 다시 시도해주세요.");
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            const formData = new FormData();
+            formData.append("name", pet.name);
+            formData.append("gender", pet.gender);
+            formData.append("birthDate", pet.birthDate);
+            formData.append("microchipNumber", pet.microchipNumber);
+            formData.append("notes", pet.notes);
+            formData.append("breedId", pet.breedId);
+            formData.append("userId", user.id);
+
+            await updatePetById(pet.id, formData);
+
+            if (pet.photoUrl && pet.newPhoto) {
+                await deletePetImage(pet.id);
+            }
+
+            if (pet.newPhoto) {
+                const imageFormData = new FormData();
+                imageFormData.append("file", pet.newPhoto);
+                await uploadPetImage(pet.id, imageFormData);
+            }
+
+            // 수정 성공 후
+            showModal("펫 정보가 수정되었습니다!", () => navigate("/mypage"), true);
+
+        } catch (error) {
+            console.error("펫 정보 수정 실패:", error);
+            showModal("펫 정보 수정 중 오류가 발생했습니다.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (loadingData) {
+        return (
+            <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-20 text-center text-gray-500">
+                펫 정보를 불러오는 중...
+            </div>
+        );
+    }
+
+    return (
+        <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-8 pb-16">
+            <h1 className="text-3xl font-bold mb-10 inline-block pb-2">펫 정보 수정</h1>
+
+            {/* 이름 */}
+            <section className="mb-10">
+                <h2 className="text-xl font-semibold mb-4 text-gray-700">이름</h2>
+                <input
+                    type="text"
+                    placeholder="펫의 이름을 입력하세요"
+                    value={pet.name}
+                    onChange={(e) => setPet({ ...pet, name: e.target.value })}
+                    className="w-full max-w-md p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none"
+                />
+            </section>
+
+            {/* 생일 */}
+            <section className="mb-10">
+                <h2 className="text-xl font-semibold mb-4 text-gray-700">생일</h2>
+                <input
+                    type="date"
+                    value={pet.birthDate}
+                    onChange={(e) => setPet({ ...pet, birthDate: e.target.value })}
+                    className="w-full p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none"
+                />
+            </section>
+
+            {/* 성별 */}
+            <section className="mb-10">
+                <h2 className="text-xl font-semibold mb-4 text-gray-700">성별</h2>
+                <div className="flex gap-6">
+                    {genders.map((g) => (
+                        <label
+                            key={g}
+                            className={`flex items-center gap-2 px-6 py-3 rounded-xl border-2 cursor-pointer transition-all ${
+                                (pet.gender === "MALE" && g === "수컷") ||
+                                (pet.gender === "FEMALE" && g === "암컷")
+                                    ? "bg-indigo-500 border-indigo-500 text-white shadow-lg scale-105"
+                                    : "bg-white border-gray-300 text-gray-700 hover:bg-indigo-100"
+                            }`}
+                        >
+                            <input
+                                type="radio"
+                                name="petGender"
+                                value={g}
+                                checked={
+                                    (pet.gender === "MALE" && g === "수컷") ||
+                                    (pet.gender === "FEMALE" && g === "암컷")
+                                }
+                                onChange={() =>
+                                    setPet({ ...pet, gender: g === "수컷" ? "MALE" : "FEMALE" })
+                                }
+                                className="hidden"
+                            />
+                            <span className="font-medium">{g}</span>
+                        </label>
+                    ))}
+                </div>
+            </section>
+
+            {/* 마이크로칩 번호 */}
+            <section className="mb-10">
+                <h2 className="text-xl font-semibold mb-4 text-gray-700">마이크로칩 번호</h2>
+                <input
+                    type="text"
+                    placeholder="마이크로칩 번호를 입력하세요"
+                    value={pet.microchipNumber}
+                    onChange={(e) => setPet({ ...pet, microchipNumber: e.target.value })}
+                    className="w-full p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none"
+                />
+            </section>
+
+            {/* 자기소개 */}
+            <section className="mb-10">
+                <h2 className="text-xl font-semibold mb-4 text-gray-700">자기소개</h2>
+                <textarea
+                    placeholder="펫에 대해 소개해주세요"
+                    value={pet.notes}
+                    onChange={(e) => setPet({ ...pet, notes: e.target.value })}
+                    rows="4"
+                    className="w-full p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none resize-none"
+                />
+            </section>
+
+            {/* 이미지 */}
+            <section className="mb-10">
+                <h2 className="text-xl font-semibold mb-4 text-gray-700">이미지</h2>
+                <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="block w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-500 file:text-white hover:file:bg-indigo-600"
+                />
+                {previewImage && (
+                    <div className="mt-4">
+                        <img
+                            src={previewImage}
+                            alt="미리보기"
+                            className="w-40 h-40 object-cover rounded-xl border-2 shadow"
+                        />
+                    </div>
+                )}
+            </section>
+
+            {/* 저장 버튼 */}
+            <div className="text-center mt-12">
+                <button
+                    onClick={handleSubmit}
+                    disabled={loading}
+                    className={`px-10 py-3 bg-indigo-500 text-white font-semibold rounded-xl shadow-lg hover:bg-indigo-600 transition-all cursor-pointer ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
+                >
+                    {loading ? "저장 중..." : "저장하기"}
+                </button>
+            </div>
+
+            {/* 모달 */}
+            <Modal
+                isOpen={modal.isOpen}
+                message={modal.message}
+                onClose={() => setModal({ ...modal, isOpen: false })}
+                onConfirm={modal.onConfirm}
+                confirmMode={modal.confirmMode}
+            />
+        </div>
+    );
+}

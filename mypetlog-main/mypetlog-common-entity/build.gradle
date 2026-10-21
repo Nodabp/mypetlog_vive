@@ -1,0 +1,53 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.mypetlog'
+version = '1.0-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+}
+
+def querydslDir = layout.buildDirectory.dir("generated/querydsl")
+
+sourceSets {
+    main {
+        java {
+            // QueryDSL 생성 경로만 추가
+            srcDir querydslDir
+        }
+    }
+}
+
+tasks.named("compileJava").configure { JavaCompile task ->
+    // Q클래스 생성 위치 지정
+    options.annotationProcessorGeneratedSourcesDirectory = querydslDir.get().asFile
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // JPA 어노테이션 사용을 위한 의존성 (Spring Boot 실행은 아님)
+    implementation 'jakarta.persistence:jakarta.persistence-api:3.1.0'
+    compileOnly 'jakarta.validation:jakarta.validation-api:3.0.2'
+
+
+    // Lombok (코드 단순화 목적)
+    compileOnly 'org.projectlombok:lombok:1.18.28'
+    annotationProcessor 'org.projectlombok:lombok:1.18.28'
+
+    // QueryDSL JPA
+    implementation 'com.querydsl:querydsl-jpa:5.0.0:jakarta'
+    annotationProcessor 'com.querydsl:querydsl-apt:5.0.0:jakarta'
+
+    // Jakarta 어노테이션 처리용
+    annotationProcessor 'jakarta.persistence:jakarta.persistence-api:3.1.0'
+    annotationProcessor 'jakarta.annotation:jakarta.annotation-api:2.1.1'
+}
+
+test {
+    useJUnitPlatform()
+}

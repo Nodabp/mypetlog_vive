@@ -1,0 +1,90 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.4'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'org.jetbrains.kotlin.jvm'
+}
+
+group = 'com.sa98077'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencyManagement {
+    imports {
+        mavenBom "org.springframework.boot:spring-boot-dependencies:3.5.4"
+    }
+
+}
+sourceSets {
+    main {
+        resources {
+            srcDir file("${rootDir}/config")
+            exclude 'users.properties', 'local.properties', '*.local.properties'
+        }
+    }
+}
+
+dependencies {
+    // Spring Core
+    implementation 'org.springframework:spring-context'
+    implementation 'org.springframework:spring-tx'
+
+    // Spring Web
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+
+    // Validation
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // Lombok
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // JPA
+    implementation 'org.springframework.data:spring-data-jpa'
+
+    // Test
+    testImplementation 'org.junit.jupiter:junit-jupiter-api'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
+
+    // Aop
+    implementation 'org.springframework.boot:spring-boot-starter-aop'
+
+    // Apache Commons Net (FTP)
+    implementation 'commons-net:commons-net:3.9.0'
+
+    //*Thumbnailator 0.4.20
+    implementation 'net.coobird:thumbnailator:0.4.20'
+
+    // configuration processor
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+
+    /* gson */
+    implementation 'com.google.code.gson:gson:2.10.1'
+
+    // jjwt
+
+    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
+    implementation 'io.jsonwebtoken:jjwt-impl:0.12.6'
+    implementation 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+
+
+    // 시큐리티 코어만
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+
+    /* openapi webmvc 어노테이션 달기 위함 .. */
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0'
+
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

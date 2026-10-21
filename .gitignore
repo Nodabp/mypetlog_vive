@@ -1,0 +1,46 @@
+# Build output and caches in every project/module
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/build/
+**/.gradle/
+**/.gradle-user-home/
+**/out/
+**/bin/
+**/.cache/
+
+# Local configuration and credentials (examples remain trackable)
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+/config/local.properties
+**/users.properties
+**/*.local.properties
+**/*.local
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+
+# Logs, database dumps, and local backups
+**/logs/
+*.log
+*.dump
+*.sql.gz
+*.bak
+
+# Personal IDE and operating-system files
+**/.idea/
+**/.vscode/
+*.iml
+*.iws
+*.ipr
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Gradle wrapper JARs are source-controlled tooling, not build output.
+!**/gradle/wrapper/gradle-wrapper.jar

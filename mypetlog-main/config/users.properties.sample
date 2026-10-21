@@ -1,0 +1,4 @@
+# Legacy example only. This filename is no longer imported.
+# Use the repository-root config/local.properties.example instead.
+spring.datasource.username=
+spring.datasource.password=
