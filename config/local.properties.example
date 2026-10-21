@@ -16,5 +16,4 @@ spring.security.oauth2.client.registration.google.client-secret=
 spring.security.oauth2.client.registration.google.redirect-uri=
 spring.security.oauth2.client.registration.kakao.client-id=
 spring.security.oauth2.client.registration.kakao.redirect-uri=
-com.mypetlog.widgetClientKey=
-com.mypetlog.widgetSecretKey=
+com.mypetlog.payment.toss.secret-key=

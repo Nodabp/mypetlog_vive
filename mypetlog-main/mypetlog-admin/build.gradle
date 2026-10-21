@@ -26,7 +26,6 @@ repositories {
 sourceSets {
     main {
         resources {
-            srcDir file("${rootDir}/config")
             exclude 'users.properties', 'local.properties', '*.local.properties'
         }
     }
@@ -85,8 +84,10 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    systemProperty 'spring.profiles.active', 'test'
 }
 
 tasks.named('bootRun') {
     workingDir rootProject.projectDir.parentFile
+    environment 'SPRING_PROFILES_ACTIVE', System.getenv('SPRING_PROFILES_ACTIVE') ?: 'local'
 }

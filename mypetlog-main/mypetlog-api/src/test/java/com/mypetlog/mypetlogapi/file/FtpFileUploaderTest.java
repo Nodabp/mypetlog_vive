@@ -5,6 +5,7 @@ import com.mypetlog.common.core.other.UploadResult;
 import com.mypetlog.common.core.util.FtpUtils;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
@@ -16,6 +17,7 @@ import static org.hibernate.validator.internal.util.Contracts.assertNotNull;
 
 @Log4j2
 @SpringBootTest
+@EnabledIfEnvironmentVariable(named = "MYPETLOG_RUN_EXTERNAL_TESTS", matches = "true")
 class FtpFileUploaderTest {
 
     @Autowired

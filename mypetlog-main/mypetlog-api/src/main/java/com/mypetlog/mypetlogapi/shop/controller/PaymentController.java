@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import net.minidev.json.JSONObject;
 import net.minidev.json.parser.JSONParser;
 import net.minidev.json.parser.ParseException;
-import org.springframework.beans.factory.annotation.Value;
+import com.mypetlog.mypetlogapi.config.TossProperties;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,8 +29,7 @@ public class PaymentController {
     private final ShopOrderAPIRepository shopOrderRepository;
     private final ShopOrderItemService shopOrderItemService;
 
-    @Value("${com.mypetlog.widgetSecretKey}")
-    private String tossSecretKey;
+    private final TossProperties tossProperties;
 
     @PostMapping("/confirm")
     public ResponseEntity<JSONObject> confirmPayment(@RequestBody String jsonBody) throws Exception {
@@ -69,7 +68,7 @@ public class PaymentController {
         obj.put("orderId", tossOrderId);
 
         String auth = "Basic " + Base64.getEncoder()
-                .encodeToString((tossSecretKey + ":").getBytes(StandardCharsets.UTF_8));
+                .encodeToString((tossProperties.getSecretKey() + ":").getBytes(StandardCharsets.UTF_8));
 
         URL url = new URL("https://api.tosspayments.com/v1/payments/confirm");
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();

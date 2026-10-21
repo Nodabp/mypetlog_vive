@@ -23,7 +23,7 @@ import com.mypetlog.mypetlogapi.shop.util.DiscountCalculator;
 import com.mypetlog.mypetlogapi.shop.util.DiscountResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.beans.factory.annotation.Value;
+import com.mypetlog.mypetlogapi.config.TossProperties;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,8 +62,7 @@ public class ShopOrderItemService {
     private final UsersRepository usersRepository;
     private final ShopPaymentLogRepository paymentLogRepo;
 
-    @Value("{com.mypetlog.widgetSecretKey}")
-    private String tossSecretKey;
+    private final TossProperties tossProperties;
 
     @Transactional
     public ShopOrderResponse createOrderFromCart(Long userid, CreateOrderRequest request) {
@@ -308,7 +307,7 @@ public class ShopOrderItemService {
 
         String responseBody = client.post()
                 .uri("/payments/{paymentKey}", paymentKey)
-                .headers(headers -> headers.setBasicAuth(tossSecretKey, ""))
+                .headers(headers -> headers.setBasicAuth(tossProperties.getSecretKey(), ""))
                 .bodyValue("{}")
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, clientResponse ->
@@ -374,7 +373,7 @@ public class ShopOrderItemService {
 
             String responseBody = client.post()
                     .uri("/payments/{paymentKey}/cancel", paymentLog.getPgTransactionId())
-                    .headers(headers -> headers.setBasicAuth(tossSecretKey, ""))
+                    .headers(headers -> headers.setBasicAuth(tossProperties.getSecretKey(), ""))
                     .bodyValue(Map.of("cancelReason", "주문 취소"))
                     .retrieve()
                     .onStatus(HttpStatusCode::isError, clientResponse ->

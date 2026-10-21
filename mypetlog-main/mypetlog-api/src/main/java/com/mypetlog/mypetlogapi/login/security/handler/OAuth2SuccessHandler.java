@@ -11,7 +11,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.beans.factory.annotation.Value;
+import com.mypetlog.common.core.config.FrontProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.Authentication;
@@ -32,8 +32,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     private final AuthService authService;
     private final AuthTokenAPIRepository authTokenAPIRepository;
 
-    @Value("${com.mypetlog.front.url}")
-    private String frontUrl;
+    private final FrontProperties frontProperties;
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request,
@@ -65,7 +64,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, refresh.toString());
 
-        response.sendRedirect(frontUrl + "/oauth/callback");
+        response.sendRedirect(frontProperties.getUrl() + "/oauth/callback");
 
         log.info("--------------------------- onAuthenticationSuccess(end) ---------------------------");
     }

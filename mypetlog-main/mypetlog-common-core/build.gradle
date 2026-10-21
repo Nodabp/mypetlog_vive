@@ -27,7 +27,6 @@ dependencyManagement {
 sourceSets {
     main {
         resources {
-            srcDir file("${rootDir}/config")
             exclude 'users.properties', 'local.properties', '*.local.properties'
         }
     }
@@ -52,6 +51,7 @@ dependencies {
     implementation 'org.springframework.data:spring-data-jpa'
 
     // Test
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.junit.jupiter:junit-jupiter-api'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
 

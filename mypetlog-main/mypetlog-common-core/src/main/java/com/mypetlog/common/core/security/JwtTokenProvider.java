@@ -3,53 +3,32 @@ package com.mypetlog.common.core.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 
 
 import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 
 @Log4j2
-@Component
 public class JwtTokenProvider {
 
-    @Value("${com.mypetlog.jwt.secret}")
-    private String secret;
+    private final JwtProperties properties;
 
-    @Value("${com.mypetlog.jwt.access-minutes:15}")
-    private long accessMinutes;
-
-    @Value("${com.mypetlog.jwt.refresh-days:7}")
-    private long refreshDays;
+    public JwtTokenProvider(JwtProperties properties) {
+        this.properties = properties;
+    }
 
     // 캐싱된 키
     private SecretKey secretKey;
 
     @PostConstruct
     public void init() {
-        this.secretKey = buildKey(secret);
-    }
-
-    private SecretKey buildKey(String secret) {
-        try {
-            // Base64로 디코딩 시도
-            byte[] keyBytes = Decoders.BASE64.decode(secret);
-            return Keys.hmacShaKeyFor(keyBytes);
-        } catch (IllegalArgumentException e) {
-            // Base64가 아니면 UTF-8 바이트 그대로
-            return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        }
+        this.secretKey = properties.signingKey();
     }
 
     /** 액세스 토큰 재발급  **/
@@ -57,7 +36,7 @@ public class JwtTokenProvider {
     public String createAccessToken(String subject, List<String> roles) {
         /* 기본적인 로직 */
         log.info("------------------------------- Creating Access Token (default) -------------------------------");
-        return createAccessToken(subject, roles, Duration.ofMinutes(accessMinutes));
+        return createAccessToken(subject, roles, Duration.ofMinutes(properties.getAccessMinutes()));
     }
 
     public String createAccessToken(String subject, List<String> roles, Duration ttl) {
@@ -81,7 +60,7 @@ public class JwtTokenProvider {
     public String createRefreshToken(String subject) {
         /* 기본적인 로직 */
         log.info("------------------------------ Creating Refresh Token(default) ------------------------------");
-        return createRefreshToken(subject, Duration.ofDays(refreshDays));
+        return createRefreshToken(subject, Duration.ofDays(properties.getRefreshDays()));
     }
 
     public String createRefreshToken(String subject, Duration ttl) {

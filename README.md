@@ -33,15 +33,22 @@ Java 17이 필요합니다. 아래 명령은 프로젝트 루트에서 실행합
 ./mypetlog-main/gradlew.bat -p mypetlog-main :mypetlog-admin:bootRun
 ```
 
-`bootRun`은 작업 디렉터리를 프로젝트 루트로 맞춰 `config/local.properties`를 읽습니다.
-IDE나 JAR를 다른 디렉터리에서 실행한다면 `MYPETLOG_LOCAL_CONFIG` 환경변수에 실제 파일의
-절대 경로를 지정하세요. Windows에서는 `C:/.../config/local.properties`처럼 슬래시를 사용할 수 있습니다.
+`bootRun`은 작업 디렉터리를 프로젝트 루트로 맞추고, `SPRING_PROFILES_ACTIVE`를 지정하지 않으면
+`local`을 사용합니다. `local`에서만 `config/local.properties`를 읽으며 해당 파일이 필요합니다.
+IDE/JAR 실행 시에는 `SPRING_PROFILES_ACTIVE=local`을 명시하고, 다른 디렉터리에서 실행한다면
+`MYPETLOG_LOCAL_CONFIG`에 파일의 절대 경로를 지정하세요.
+Windows 경로는 `C:/.../config/local.properties`처럼 지정할 수 있습니다.
 
-백엔드는 공통 기본 설정을 먼저, 외부 로컬 파일을 나중에 가져옵니다.
-운영에서는 로컬 파일을 배포하지 않고 환경변수로 설정합니다. 환경변수 이름은
-`mypetlog-main/config/application-common.properties`의 `${...}` 참조를 확인하세요.
-선택한 로컬 파일의 프로퍼티는 해당 환경변수 참조를 덮어쓰므로,
-파일과 별칭 환경변수를 동시에 사용하면서 별칭이 파일보다 우선한다고 가정하지 마세요.
+운영은 `SPRING_PROFILES_ACTIVE=prod`와 표준 프로퍼티 대응 환경변수를 사용합니다.
+`prod`와 `test`는 개인 로컬 파일을 자동으로 읽지 않습니다.
+`DB_URL`, `JWT_SECRET`, `TOSS_SECRET_KEY` 같은 이전 별칭 대신 표준 환경변수 이름을 사용하세요.
+예를 들어 `SPRING_DATASOURCE_URL`, `COM_MYPETLOG_JWT_SECRET`,
+`COM_MYPETLOG_PAYMENT_TOSS_SECRETKEY`입니다. 표준 환경변수는 로컬 파일보다 우선합니다.
+설정 키·환경변수 전체 대응과 검증 명령은 [설정 안내](docs/CONFIGURATION.md)를 참고하세요.
+
+API는 DB·프론트 URL·FTP·JWT·Google/Kakao OAuth·결제 설정이 모두 필요합니다.
+어드민은 DB·프론트 URL·FTP·이미지 설정만 사용하며 API의 JWT·OAuth·결제 설정을 요구하지 않습니다.
+모든 프로필의 기본 스키마 정책은 `validate`입니다. DB 초기화·이전은 별도 절차로 수행합니다.
 
 ## Git 추적 기준
 
