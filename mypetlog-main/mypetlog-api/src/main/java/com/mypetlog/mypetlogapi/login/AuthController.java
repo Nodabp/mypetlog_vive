@@ -86,9 +86,6 @@ public class AuthController {
         // 4. 토큰 발급
         JwtTokensDTO tokens = authService.issueTokens(user, provider, roles, request.isRememberMe());
 
-        log.info("login access {}", tokens.getAccessToken());
-        log.info("login refresh {}", tokens.getRefreshToken());
-
         // 5. Refresh 토큰 쿠키 세팅
         return getApiResponseResponseEntity(response, tokens);
     }
