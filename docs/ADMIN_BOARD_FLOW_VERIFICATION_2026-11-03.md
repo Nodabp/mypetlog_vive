@@ -1,5 +1,7 @@
 # 어드민 게시판 작성·상세·수정 복구
 
+작성자의 인증 계정 연결을 검토하며 발견한 사용자 ID·권한 혼합 경계는 [후속 보완](ADMIN_IDENTITY_GUARD_2026-11-03.md)에 기록했다.
+
 어드민 권한·CSRF 변경 커밋 `8edcc9b`의 [GitHub CI](https://github.com/Nodabp/mypetlog_vive/actions/runs/41628052720)는 성공했다.
 이후 사용자가 선택한 기존 게시판 흐름 복구를 같은 Draft PR #1 브랜치에서 진행했다.
 

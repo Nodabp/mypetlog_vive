@@ -139,7 +139,7 @@ try {
         $arguments = $gradle + @(':mypetlog-common-core:test','--tests','*SettingsPropertiesTest','--tests','*RuntimeSettingsValidatorTest','--tests','*JsonUtilsContractTest',
             ':mypetlog-api:test','--tests','*ApiSettingsConfigurationTest','--tests','*ProfileIsolationTest',
             '--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest',
-            ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest','--tests','*AdminSecurityContractTest',
+            ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest','--tests','*AdminSecurityContractTest','--tests','*AdminAccountIdentityTest',
             ':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'core-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
         Save-TestReports 'core-junit' @('com.mypetlog.common.core.config.SettingsPropertiesTest',
@@ -149,7 +149,8 @@ try {
             'com.mypetlog.mypetlogapi.search.SearchSortPolicyTest','com.mypetlog.mypetlogapi.search.SearchSortHttpTest',
             'com.mypetlog.mypetlogadmin.config.AdminSettingsConfigurationTest','com.mypetlog.mypetlogadmin.config.AdminProfileIsolationTest',
             'com.mypetlog.mypetlogadmin.config.AdminTemplateContractTest',
-            'com.mypetlog.mypetlogadmin.config.AdminSecurityContractTest')
+            'com.mypetlog.mypetlogadmin.config.AdminSecurityContractTest',
+            'com.mypetlog.mypetlogadmin.config.AdminAccountIdentityTest')
     }
     if ($Mode -in @('LocalDb', 'All')) {
         if (-not $MySqlBin) { throw 'LocalDb requires -MySqlBin pointing to the local MySQL bin directory.' }
