@@ -1,5 +1,8 @@
 # 어드민 권한·CSRF 검수
 
+이후 사용자가 선택한 게시판 작성·상세·수정 복구와 실제 DB/브라우저 검증은
+[후속 게시판 검수](ADMIN_BOARD_FLOW_VERIFICATION_2026-11-03.md)에 기록했다.
+
 기존 Draft PR #1의 `codex/verification-pipeline` 브랜치에서 진행했다.
 기존 AGENTS.md·개인 설정·DB·Wrapper의 로컬 변경은 보존한다.
 

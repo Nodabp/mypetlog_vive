@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 인기 게시글</title></head>
+<body><div layout:fragment="content"><div class="container-fluid">
+    <h2>최근 7일 인기 게시글</h2>
+    <a class="btn btn-light mb-3" th:href="@{/admin/board/list}">전체 목록</a>
+    <div class="card"><div class="card-body">
+        <p th:if="${#lists.isEmpty(popularBoards)}">표시할 게시글이 없습니다.</p>
+        <ul class="list-group"><li class="list-group-item" th:each="board : ${popularBoards}">
+            <a th:href="@{/admin/board/{id}(id=${board.id})}" th:text="${board.title}"></a>
+            <span class="text-muted" th:text="${board.authorNickname}"></span>
+        </li></ul>
+    </div></div>
+</div></div></body></html>

@@ -80,6 +80,9 @@ MySQL 인증은 임의 생성하며 새 인스턴스 디렉터리 접근을 현�
 
 ## 전용 로컬 DB 검사
 
+DB 선택 테스트에는 실제 어드민 로그인·게시판 작성/수정/삭제·오류 보존·정렬·페이지 검증도 포함한다.
+게시판의 합성 사용자·참조·게시글·좋아요는 테스트별 ID에 한정해 정리한다.
+
 ```powershell
 ./scripts/verification/InvokeVerification.ps1 -Mode LocalDb -MySqlBin 'C:/Program Files/MySQL/MySQL Server 8.0/bin' -Offline
 ```

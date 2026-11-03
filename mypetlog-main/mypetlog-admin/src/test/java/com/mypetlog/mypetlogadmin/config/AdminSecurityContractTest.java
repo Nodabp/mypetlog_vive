@@ -112,7 +112,7 @@ class AdminSecurityContractTest {
         mvc.perform(post("/admin/board/2/delete").param("currentUserId", "1")
                 .with(user("administrator").roles("ADMIN")).with(csrf()))
                 .andExpect(redirectedUrl("/admin/board/list"));
-        verify(boards).deleteBoard(2L, 1L);
+        verify(boards).deleteBoard(2L);
     }
 
     @Test void loginRequiresCsrfBeforeAuthentication() throws Exception {

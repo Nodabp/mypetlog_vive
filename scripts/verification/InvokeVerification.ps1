@@ -201,9 +201,10 @@ try {
         $arguments = $gradle + @(':mypetlog-api:test')
         foreach ($suite in $localSuites) { $arguments += @('--tests', $suite) }
         $adminSuite = 'com.mypetlog.mypetlogadmin.MypetlogAdminApplicationTests'
-        $arguments += @(':mypetlog-admin:test','--tests',$adminSuite,':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
+        $adminBoardSuite = 'com.mypetlog.mypetlogadmin.Board.LocalAdminBoardIntegrationTest'
+        $arguments += @(':mypetlog-admin:test','--tests',$adminSuite,'--tests',$adminBoardSuite,':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'local-db-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
-        Save-TestReports 'local-db-junit' ($localSuites + @($adminSuite))
+        Save-TestReports 'local-db-junit' ($localSuites + @($adminSuite, $adminBoardSuite))
         foreach ($module in @('mypetlog-api','mypetlog-admin')) {
             $fixture = (Join-Path $backend "$module/src/test/resources/application-test.properties").Replace('\','/')
             $env:SPRING_CONFIG_IMPORT = "classpath:mypetlog-defaults.properties,file:$fixture"

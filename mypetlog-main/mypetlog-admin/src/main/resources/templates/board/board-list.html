@@ -10,9 +10,11 @@
 <body>
 <div layout:fragment="content">
     <div class="container-fluid mt-4">
+        <div class="alert alert-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="mb-0">게시판 목록</h2>
-            <a class="btn btn-primary" th:href="@{/admin/board/create}">새 글 작성</a>
+            <div><a class="btn btn-light" th:href="@{/admin/board/popular}">인기글</a>
+                <a class="btn btn-primary" th:href="@{/admin/board/create}">새 글 작성</a></div>
         </div>
 
         <div class="card">
@@ -39,12 +41,12 @@
                         <td th:text="${#temporals.format(board.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
                         <td>
                             <a th:href="@{/admin/board/{id}/edit(id=${board.id})}" class="btn btn-sm btn-warning">수정</a>
-                            <form th:action="@{/admin/board/{id}/delete(id=${board.id})}" method="post" class="d-inline">
-                                <input type="hidden" name="currentUserId" value="1"/>
+                            <form th:action="@{/admin/board/{id}/delete(id=${board.id})}" method="post" class="d-inline" onsubmit="return confirm('게시글을 삭제하시겠습니까?');">
                                 <button class="btn btn-sm btn-danger" type="submit">삭제</button>
                             </form>
                         </td>
                     </tr>
+                    <tr th:if="${#lists.isEmpty(page.content)}"><td colspan="6" class="text-center">등록된 게시글이 없습니다.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -57,19 +59,19 @@
                 <!-- 이전 블록 -->
                 <li class="page-item" th:classappend="${!page.hasPrev} ? 'disabled'">
                     <a class="page-link"
-                       th:href="@{/admin/board/list(page=${page.startPage - 1 - 1})}">이전</a>
+                       th:href="@{/admin/board/list(page=${page.startPage - 1},size=${search.size},sortBy=${search.sortBy},asc=${search.asc})}">이전</a>
                 </li>
 
                 <!-- 페이지 번호 -->
                 <li class="page-item" th:each="i : ${#numbers.sequence(page.startPage, page.endPage)}"
                     th:classappend="${i - 1 == page.page} ? 'active'">
-                    <a class="page-link" th:href="@{/admin/board/list(page=${i - 1})}" th:text="${i}"></a>
+                    <a class="page-link" th:href="@{/admin/board/list(page=${i},size=${search.size},sortBy=${search.sortBy},asc=${search.asc})}" th:text="${i}"></a>
                 </li>
 
                 <!-- 다음 블록 -->
                 <li class="page-item" th:classappend="${!page.hasNext} ? 'disabled'">
                     <a class="page-link"
-                       th:href="@{/admin/board/list(page=${page.endPage})}">다음</a>
+                       th:href="@{/admin/board/list(page=${page.endPage + 1},size=${search.size},sortBy=${search.sortBy},asc=${search.asc})}">다음</a>
                 </li>
 
             </ul>
