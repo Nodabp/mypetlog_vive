@@ -139,7 +139,7 @@ try {
         $arguments = $gradle + @(':mypetlog-common-core:test','--tests','*SettingsPropertiesTest','--tests','*RuntimeSettingsValidatorTest','--tests','*JsonUtilsContractTest',
             ':mypetlog-api:test','--tests','*ApiSettingsConfigurationTest','--tests','*ProfileIsolationTest',
             '--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest',
-            ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest',
+            ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest','--tests','*AdminSecurityContractTest',
             ':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'core-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
         Save-TestReports 'core-junit' @('com.mypetlog.common.core.config.SettingsPropertiesTest',
@@ -148,7 +148,8 @@ try {
             'com.mypetlog.mypetlogapi.config.ApiSettingsConfigurationTest','com.mypetlog.mypetlogapi.config.ProfileIsolationTest',
             'com.mypetlog.mypetlogapi.search.SearchSortPolicyTest','com.mypetlog.mypetlogapi.search.SearchSortHttpTest',
             'com.mypetlog.mypetlogadmin.config.AdminSettingsConfigurationTest','com.mypetlog.mypetlogadmin.config.AdminProfileIsolationTest',
-            'com.mypetlog.mypetlogadmin.config.AdminTemplateContractTest')
+            'com.mypetlog.mypetlogadmin.config.AdminTemplateContractTest',
+            'com.mypetlog.mypetlogadmin.config.AdminSecurityContractTest')
     }
     if ($Mode -in @('LocalDb', 'All')) {
         if (-not $MySqlBin) { throw 'LocalDb requires -MySqlBin pointing to the local MySQL bin directory.' }
@@ -217,6 +218,9 @@ try {
             if (-not $started) { throw "$module startup timed out." }
         }
         $admin = Invoke-WebRequest 'http://127.0.0.1:8082/login' -TimeoutSec 10 -SkipHttpErrorCheck
+        if ($admin.Content -notmatch 'name="_csrf"') { throw 'Admin login form CSRF token is missing.' }
+        $adminUnsafe = Invoke-WebRequest 'http://127.0.0.1:8082/login' -Method Post -TimeoutSec 10 -SkipHttpErrorCheck
+        if ($adminUnsafe.StatusCode -ne 403) { throw 'Admin login must reject a POST without a CSRF token.' }
         $api = Invoke-WebRequest 'http://127.0.0.1:8081/api/integration-probe' -Method Post -TimeoutSec 10 -SkipHttpErrorCheck
         if ($admin.StatusCode -ne 200 -or $api.StatusCode -ne 401) { throw 'Unexpected smoke HTTP status.' }
         $openapi = Invoke-WebRequest 'http://127.0.0.1:8081/v3/api-docs' -TimeoutSec 30 -SkipHttpErrorCheck
@@ -227,8 +231,9 @@ try {
             if (($response.Headers['X-Content-Type-Options'] -join '') -ne 'nosniff') { throw 'Expected security response header is missing.' }
         }
         $summary.openapi = $definition.openapi
+        $summary.adminCsrf = $true
         $summary.stages += 'jar-smoke'
-        Write-Output 'JAR smoke PASS: admin=200, API unauthenticated=401, OpenAPI=200, nosniff headers present'
+        Write-Output 'JAR smoke PASS: admin=200 with CSRF, admin POST without token=403, API unauthenticated=401, OpenAPI=200, nosniff headers present'
     }
     $summary.status = 'passed'
 } catch {

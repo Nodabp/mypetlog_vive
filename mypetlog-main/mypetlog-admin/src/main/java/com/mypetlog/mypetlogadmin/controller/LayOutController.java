@@ -20,10 +20,6 @@ public class LayOutController {
     public String login(){
         return "auth/login";
     }
-    @GetMapping("/logout")
-    public String logout(){
-        return "auth/logout";
-    }
     @GetMapping("/member/mem1")
     public String member(){
         return "member/mem1";
