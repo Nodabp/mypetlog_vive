@@ -2,7 +2,8 @@ import {FaPaw, FaCircleUser} from "react-icons/fa6";
 import {FaUnlockAlt} from "react-icons/fa";
 import {useEffect, useState} from "react";
 import {getGoogle, getKakao} from "../../api/authApi/OAuthApi.jsx";
-import {loginMe, postLogin, refreshRes} from "../../api/authApi/LoginApi.jsx";
+import {loginMe, postLogin} from "../../api/authApi/LoginApi.jsx";
+import {clearAuthentication} from '../../config/apiConfig.jsx';
 import {Link, useNavigate} from "react-router-dom";
 import {setAccessToken} from "../../hooks/store/tokenStore.jsx";
 import {toast} from "react-toastify";
@@ -13,6 +14,7 @@ export default function Login() {
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [rememberMe, setRememberMe] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
     const navigate = useNavigate();
     const user = useUserStore((state) => state.user);
 
@@ -46,6 +48,8 @@ export default function Login() {
     };
 
     const handleLogin = async () => {
+        if (submitting) return;
+        setSubmitting(true);
         try {
             // 1) 로그인 요청
             const res = await postLogin({ username, password, rememberMe });
@@ -61,24 +65,17 @@ export default function Login() {
 
             // 3) 사용자 정보 복구(또는 서버가 이미 응답에 제공하면 바로 사용)
             const me = await loginMe();
-            console.log(me)
             const user = me.data.data.user;
             if (user) {
                 useUserStore.getState().setUser(user, rememberMe);
             }
 
-            // 4) 성공 시 리프레시(선택적) 또는 바로 리다이렉트
-            try {
-                await refreshRes(); // 토큰 회전/동기화를 위해 한 번 호출(서버 정책에 따라 선택)
-            } catch (e) {
-                // refresh 실패여도 진입 제한하지 않음
-                console.debug("리프레시 실패", e);
-            }
-
             window.location.href = "/";
-        } catch (err) {
-            console.error("로그인 실패:", err);
+        } catch {
+            clearAuthentication();
             toast.error("로그인에 실패 했습니다. 아이디와 비밀번호를 확인하세요");
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -134,6 +131,7 @@ export default function Login() {
 
                     <button
                         onClick={handleLogin}
+                        disabled={submitting}
                         className="w-full bg-indigo-500 text-white py-2 rounded-full font-semibold shadow-md hover:bg-indigo-600 hover:shadow-lg transition">
                         로그인
                     </button>

@@ -31,7 +31,9 @@ public class UserUpdateService {
         if (dto.getNickname() != null) user.setNickname(dto.getNickname());
         if (dto.getEmail() != null) user.setEmail(dto.getEmail());
         if (dto.getGender() != null) user.setGender(dto.getGender());
-        if (dto.getBirthDate() != null) user.setBirthDate(LocalDate.parse(dto.getBirthDate()));
+        if (dto.getBirthDate() != null) {
+            user.setBirthDate(dto.getBirthDate().isBlank() ? null : LocalDate.parse(dto.getBirthDate()));
+        }
         if (dto.getProfileImageUrl() != null) user.setProfileImageUrl(dto.getProfileImageUrl());
 
         if (dto.getNewPassword() != null && dto.getCurrentPassword() != null) {

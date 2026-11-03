@@ -1,7 +1,7 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.5.4'
-    id 'io.spring.dependency-management' version '1.1.7'
+    id 'org.springframework.boot'
+    id 'io.spring.dependency-management'
     id 'org.jetbrains.kotlin.jvm'
 }
 
@@ -20,7 +20,7 @@ repositories {
 
 dependencyManagement {
     imports {
-        mavenBom "org.springframework.boot:spring-boot-dependencies:3.5.4"
+        mavenBom "org.springframework.boot:spring-boot-dependencies:${springBootVersion}"
     }
 
 }
@@ -38,7 +38,7 @@ dependencies {
     implementation 'org.springframework:spring-tx'
 
     // Spring Web
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
     // Validation
     implementation 'org.springframework.boot:spring-boot-starter-validation'
@@ -56,7 +56,7 @@ dependencies {
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
 
     // Aop
-    implementation 'org.springframework.boot:spring-boot-starter-aop'
+    implementation 'org.springframework.boot:spring-boot-starter-aspectj'
 
     // Apache Commons Net (FTP)
     implementation 'commons-net:commons-net:3.9.0'
@@ -68,7 +68,7 @@ dependencies {
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     /* gson */
-    implementation 'com.google.code.gson:gson:2.10.1'
+    implementation 'com.google.code.gson:gson'
 
     // jjwt
 
@@ -81,7 +81,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
 
     /* openapi webmvc 어노테이션 달기 위함 .. */
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0'
+    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}"
 
 }
 

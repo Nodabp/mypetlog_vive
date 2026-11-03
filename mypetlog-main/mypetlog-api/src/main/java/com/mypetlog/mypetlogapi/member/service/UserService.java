@@ -13,6 +13,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.HashSet;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +29,21 @@ public class UserService {
 
     @Transactional
     public void signUp(SignUpRequest request) {
+
+        Set<String> codes = new HashSet<>();
+        Set<String> accepted = new HashSet<>();
+        if (request.getTermsAgreements() == null) throw new CustomException(ErrorCode.INVALID_INPUT);
+        for (AgreementDTO agreement : request.getTermsAgreements()) {
+            if (agreement == null || agreement.getTermCode() == null
+                    || !Set.of("TERMS001", "TERMS002", "TERMS003").contains(agreement.getTermCode())
+                    || !codes.add(agreement.getTermCode()) || agreement.getAgreed() == null) {
+                throw new CustomException(ErrorCode.INVALID_INPUT);
+            }
+            if (Boolean.TRUE.equals(agreement.getAgreed())) accepted.add(agreement.getTermCode());
+        }
+        if (!accepted.containsAll(Set.of("TERMS001", "TERMS002"))) {
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        }
 
         if (usersRepository.existsByEmail(request.getEmail())) {
             throw new CustomException(ErrorCode.EMAIL_DUPLICATED);

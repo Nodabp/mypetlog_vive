@@ -1,10 +1,11 @@
 import {useState} from "react";
-import {Link} from "react-router-dom";
+import {useNavigate} from "react-router-dom";
 import {TERMS_LIST} from "../../data/registerData.js";
 import TermsItem from "../../components/register/TermsItem.jsx";
 
 
 function TermsOfUse() {
+    const navigate = useNavigate();
     const [checked, setChecked] = useState({
         all: false,
         terms: false,
@@ -61,16 +62,13 @@ function TermsOfUse() {
                     />
                 ))}
 
-                <Link
-                    to="/signup"
-                    state={{
-                        termsAgreements: TERMS_LIST.map(({ termCode, key }) => ({
-                            termCode,
-                            agreed: checked[key],
-                        })),
-                    }}
-                >
                 <button
+                        onClick={() => {
+                            if (!isRequiredChecked) return;
+                            navigate('/signup', {state: {
+                                termsAgreements: TERMS_LIST.map(({termCode, key}) => ({termCode, agreed: checked[key]})),
+                            }});
+                        }}
                         disabled={!isRequiredChecked}
                         className={`w-full py-3 rounded text-lg font-semibold transition t ${
                             isRequiredChecked
@@ -80,7 +78,6 @@ function TermsOfUse() {
                     >
                         동의하고 계속하기
                     </button>
-                </Link>
             </div>
         </div>
     );

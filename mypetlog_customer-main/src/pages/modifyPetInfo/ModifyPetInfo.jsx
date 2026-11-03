@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useUserStore } from "../../hooks/store/useUserStore.js";
 import { getPetByPetId, updatePetById } from "../../api/petApi/PetApi.jsx";
-import { deletePetImage, uploadPetImage } from "../../api/petApi/PetImgApi.jsx";
-import { useNavigate, useParams } from "react-router-dom";
+import { uploadPetImage } from "../../api/petApi/PetImgApi.jsx";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import Modal from "../../components/community/Modal.jsx";
 
 export default function ModifyPetInfo() {
@@ -26,6 +26,8 @@ export default function ModifyPetInfo() {
     const [loadingData, setLoadingData] = useState(true);
     const [loading, setLoading] = useState(false);
     const [previewImage, setPreviewImage] = useState(null);
+    const [loadFailed,setLoadFailed]=useState(false);
+    const [reload,setReload]=useState(0);
 
     const [modal, setModal] = useState({
         isOpen: false,
@@ -44,10 +46,12 @@ export default function ModifyPetInfo() {
     // 1️⃣ 기존 펫 정보 불러오기
     // ---------------------------
     useEffect(() => {
-        if (!petId || !user?.id) return;
+        if (!user?.id) return;
+        if(!Number.isSafeInteger(petId)||petId<=0){setLoadFailed(true);setLoadingData(false);return;}
 
         const fetchPet = async () => {
             setLoadingData(true);
+            setLoadFailed(false);
             try {
                 const res = await getPetByPetId(petId);
                 const p = res.success ? res.data : null;
@@ -66,18 +70,20 @@ export default function ModifyPetInfo() {
                     });
                     setPreviewImage(p.photoUrl && p.photoUrl !== "NULL" ? p.photoUrl : null);
                 } else {
+                    setLoadFailed(true);
                     showModal("펫 정보를 불러오는 중 오류가 발생했습니다.");
                 }
-            } catch (error) {
-                console.error("펫 정보 불러오기 실패:", error);
-                showModal("펫 정보를 불러오는 중 오류가 발생했습니다.");
+            } catch {
+                setLoadFailed(true);
             } finally {
                 setLoadingData(false);
             }
         };
 
         fetchPet();
-    }, [petId, user?.id]);
+    }, [petId, user?.id,reload]);
+
+    useEffect(()=>()=>{if(previewImage?.startsWith('blob:'))URL.revokeObjectURL(previewImage);},[previewImage]);
 
     // ---------------------------
     // 2️⃣ 이미지 선택 시 미리보기
@@ -94,7 +100,8 @@ export default function ModifyPetInfo() {
     // 3️⃣ 저장 버튼 클릭
     // ---------------------------
     const handleSubmit = async () => {
-        if (!pet.name || !pet.birthDate || !pet.gender) {
+        if(loading || loadingData || loadFailed)return;
+        if (!pet.name.trim() || pet.name.trim().length>100 || !pet.birthDate || !pet.gender || pet.microchipNumber.length>100 || pet.notes.length>255) {
             showModal("이름, 생일, 성별은 필수 입력 사항입니다.");
             return;
         }
@@ -105,22 +112,12 @@ export default function ModifyPetInfo() {
         }
 
         setLoading(true);
+        let saved=false;
 
         try {
-            const formData = new FormData();
-            formData.append("name", pet.name);
-            formData.append("gender", pet.gender);
-            formData.append("birthDate", pet.birthDate);
-            formData.append("microchipNumber", pet.microchipNumber);
-            formData.append("notes", pet.notes);
-            formData.append("breedId", pet.breedId);
-            formData.append("userId", user.id);
-
-            await updatePetById(pet.id, formData);
-
-            if (pet.photoUrl && pet.newPhoto) {
-                await deletePetImage(pet.id);
-            }
+            await updatePetById(pet.id,{name:pet.name.trim(),gender:pet.gender,birthDate:pet.birthDate,
+                microchipNumber:pet.microchipNumber,notes:pet.notes,breedId:pet.breedId});
+            saved=true;
 
             if (pet.newPhoto) {
                 const imageFormData = new FormData();
@@ -131,14 +128,16 @@ export default function ModifyPetInfo() {
             // 수정 성공 후
             showModal("펫 정보가 수정되었습니다!", () => navigate("/mypage"), true);
 
-        } catch (error) {
-            console.error("펫 정보 수정 실패:", error);
-            showModal("펫 정보 수정 중 오류가 발생했습니다.");
+        } catch {
+            showModal(saved?'기본 정보는 저장됐지만 이미지 처리에 실패했습니다. 최신 정보를 다시 확인해주세요.':"펫 정보 수정 중 오류가 발생했습니다.");
         } finally {
             setLoading(false);
         }
     };
 
+    if(!user)return <Navigate to="/login" replace/>;
+    if(loadFailed)return <div role="alert">펫 정보를 불러오지 못했습니다. 본인 소유인지 확인해주세요.
+        <button onClick={()=>setReload(value=>value+1)}>다시 불러오기</button><Link to="/mypage">마이페이지로</Link></div>;
     if (loadingData) {
         return (
             <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-20 text-center text-gray-500">

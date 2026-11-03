@@ -1,0 +1,70 @@
+package com.mypetlog.mypetlogapi.search;
+
+import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.util.PaginationUtils;
+import com.mypetlog.entity.board.QBoard;
+import com.mypetlog.entity.shop.QShopOrder;
+import com.mypetlog.entity.shop.QShopProduct;
+import com.querydsl.core.types.dsl.ComparableExpressionBase;
+import com.querydsl.jpa.impl.JPAQuery;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
+import java.util.Map;
+
+import static java.util.Map.entry;
+
+/** Public sort keys resolve exclusively to application-owned, typed paths. */
+public enum SearchSortPolicy {
+    BOARD(Map.ofEntries(
+            entry("id", QBoard.board.id),
+            entry("createdAt", QBoard.board.createdAt),
+            entry("updatedAt", QBoard.board.updatedAt),
+            entry("title", QBoard.board.title),
+            entry("viewCount", QBoard.board.viewCount),
+            entry("likeCount", QBoard.board.likeCount),
+            entry("commentCount", QBoard.board.commentCount))),
+    PRODUCT(Map.ofEntries(
+            entry("id", QShopProduct.shopProduct.id),
+            entry("createdAt", QShopProduct.shopProduct.createdAt),
+            entry("updatedAt", QShopProduct.shopProduct.updatedAt),
+            entry("name", QShopProduct.shopProduct.name),
+            entry("price.amount", QShopProduct.shopProduct.price.amount),
+            entry("stock", QShopProduct.shopProduct.stock),
+            entry("active", QShopProduct.shopProduct.active))),
+    ORDER(Map.ofEntries(
+            entry("id", QShopOrder.shopOrder.id),
+            entry("createdAt", QShopOrder.shopOrder.createdAt),
+            entry("updatedAt", QShopOrder.shopOrder.updatedAt),
+            entry("totalAmount.amount", QShopOrder.shopOrder.totalAmount.amount),
+            entry("discountAmount.amount", QShopOrder.shopOrder.discountAmount.amount),
+            entry("usedPoint", QShopOrder.shopOrder.usedPoint),
+            entry("status", QShopOrder.shopOrder.status),
+            entry("receiverName", QShopOrder.shopOrder.receiverName)));
+
+    private final Map<String, ComparableExpressionBase<?>> fields;
+
+    SearchSortPolicy(Map<String, ComparableExpressionBase<?>> fields) {
+        this.fields = fields;
+    }
+
+    public Pageable pageable(SearchRequest request) {
+        expression(request.getSortBy());
+        return PaginationUtils.createPageable(request.getPage(), request.getSize(),
+                request.getSortBy(), Boolean.TRUE.equals(request.getAsc()));
+    }
+
+    public void apply(JPAQuery<?> query, Sort sort) {
+        for (Sort.Order order : sort) {
+            var path = expression(order.getProperty());
+            query.orderBy(order.isAscending() ? path.asc() : path.desc());
+        }
+    }
+
+    private ComparableExpressionBase<?> expression(String field) {
+        if (field == null || !fields.containsKey(field)) {
+            throw new InvalidSearchSortException();
+        }
+        return fields.get(field);
+    }
+}

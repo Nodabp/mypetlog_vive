@@ -12,13 +12,12 @@ import com.mypetlog.mypetlogapi.shop.dto.order.ShopOrderDTO;
 import com.mypetlog.mypetlogapi.shop.dto.order.ShopOrderItemDTO;
 import com.mypetlog.mypetlogapi.shop.dto.order.ShopOrderSearchRequest;
 import com.querydsl.core.BooleanBuilder;
-import com.querydsl.core.types.dsl.PathBuilder;
+import com.mypetlog.mypetlogapi.search.SearchSortPolicy;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -36,9 +35,7 @@ public class ShopOrderService {
 
     /* 사용자 주문 조회 (페이징만) */
     public PageResponse<ShopOrderDTO> getOrdersByUser(Long userId, SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc()
-        );
+        Pageable pageable = SearchSortPolicy.ORDER.pageable(request);
 
         Page<ShopOrderDTO> pageData = orderRepo.findByUsersId(userId, pageable)
                 .map(this::toDTO);
@@ -48,9 +45,7 @@ public class ShopOrderService {
 
     /* 주문 검색 (페이징 + 검색) */
     public PageResponse<ShopOrderDTO> searchOrders(Long userId, ShopOrderSearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc()
-        );
+        Pageable pageable = SearchSortPolicy.ORDER.pageable(request);
 
         QShopOrder order = QShopOrder.shopOrder;
         BooleanBuilder builder = new BooleanBuilder();
@@ -91,12 +86,7 @@ public class ShopOrderService {
                 .limit(pageable.getPageSize());
 
         // 정렬 처리
-        for (Sort.Order sortOrder : pageable.getSort()) {
-            PathBuilder<ShopOrder> pathBuilder = new PathBuilder<>(ShopOrder.class, "shopOrder");
-            query.orderBy(sortOrder.isAscending()
-                    ? pathBuilder.getComparable(sortOrder.getProperty(), Comparable.class).asc()
-                    : pathBuilder.getComparable(sortOrder.getProperty(), Comparable.class).desc());
-        }
+        SearchSortPolicy.ORDER.apply(query, pageable.getSort());
 
         List<ShopOrderDTO> content = query.fetch().stream()
                 .map(this::toDTO)

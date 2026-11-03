@@ -1,0 +1,155 @@
+import {test, after} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+import axios, {AxiosError} from 'axios';
+
+const storage = () => {
+    const data = new Map();
+    return {getItem: key => data.get(key) ?? null, setItem: (key,value) => data.set(key,String(value)),
+        removeItem: key => data.delete(key), clear: () => data.clear()};
+};
+globalThis.localStorage = storage();
+globalThis.sessionStorage = storage();
+globalThis.window = {location: {origin: 'http://127.0.0.1:5173'}};
+let respond;
+axios.defaults.adapter = config => respond(config);
+const server = await createServer({configFile:false, optimizeDeps:{noDiscovery:true,entries:[]},
+    server: {middlewareMode: true}, envDir: false,
+    define: {'import.meta.env.VITE_API_SERVER_HOST': JSON.stringify('http://127.0.0.1:8081')}});
+const auth = await server.ssrLoadModule('/src/config/apiConfig.jsx');
+const {setAccessToken,getAccessToken} = await server.ssrLoadModule('/src/hooks/store/tokenStore.jsx');
+const {useUserStore} = await server.ssrLoadModule('/src/hooks/store/useUserStore.js');
+const {updateUser} = await server.ssrLoadModule('/src/api/myPageApi/MyPageApi.js');
+const addressApi = await server.ssrLoadModule('/src/api/myPageApi/UserAddressApi.js');
+const petApi = await server.ssrLoadModule('/src/api/petApi/PetApi.jsx');
+const petTypes = await server.ssrLoadModule('/src/api/petApi/PetTypeNBreed.jsx');
+after(() => server.close());
+const url = path => `http://127.0.0.1:8081/api/${path}`;
+function response(config, status=200, data={success:true}) {
+    const res = {config,status,data,headers:{},statusText:String(status)};
+    if (status >= 400) throw new AxiosError('Synthetic HTTP failure', 'ERR_BAD_REQUEST', config, null, res);
+    return res;
+}
+function fixture(remember=false) {
+    localStorage.clear(); sessionStorage.clear();
+    setAccessToken('old-access',remember);
+    useUserStore.getState().setUser({nickname:'synthetic'},remember);
+}
+
+test('refresh stores new access and keeps remember-me storage', async () => {
+    fixture(true);
+    respond = async config => {
+        assert.equal(config.headers.getContentType(),'application/json');
+        assert.equal(config.withCredentials,true);
+        return response(config,200,{success:true,data:{accessToken:'new-access'}});
+    };
+    await auth.refreshAccess();
+    assert.ok(getAccessToken() === 'new-access');
+    assert.ok(localStorage.getItem('accessToken') === 'new-access');
+    assert.equal(sessionStorage.getItem('accessToken'),null);
+    assert.equal(localStorage.getItem('rememberMe'),'true');
+});
+
+test('concurrent 401 responses share refresh and retry using the new access', async () => {
+    fixture(); let refreshes=0; let retries=0;
+    respond = async config => {
+        if (config.url.endsWith('/refresh')) {
+            refreshes++;
+            await new Promise(resolve => setTimeout(resolve,20));
+            return response(config,200,{success:true,data:{accessToken:'new-access'}});
+        }
+        if (config.headers.Authorization === 'Bearer old-access') return response(config,401);
+        retries++; return response(config);
+    };
+    await Promise.all([axios.get(url('auth/me')),axios.get(url('boards/my'))]);
+    assert.equal(refreshes,1); assert.equal(retries,2);
+    assert.ok(sessionStorage.getItem('accessToken') === 'new-access');
+});
+
+test('refresh failure stops retries and clears user and both storages', async () => {
+    fixture(true); let calls=0;
+    respond = async config => { calls++; return response(config,401); };
+    await assert.rejects(axios.get(url('auth/me')));
+    assert.equal(calls,2); assert.equal(getAccessToken(),null);
+    assert.equal(useUserStore.getState().user,null);
+    assert.equal(localStorage.getItem('user'),null);
+    assert.equal(sessionStorage.getItem('user'),null);
+});
+
+test('a second 401 after refresh stops at one retry', async () => {
+    fixture(); let refreshes=0; let requests=0;
+    respond = async config => {
+        if (config.url.endsWith('/refresh')) {
+            refreshes++; return response(config,200,{success:true,data:{accessToken:'new-access'}});
+        }
+        requests++; return response(config,401);
+    };
+    await assert.rejects(axios.get(url('auth/me')));
+    assert.equal(refreshes,1); assert.equal(requests,2); assert.equal(getAccessToken(),null);
+});
+
+test('failed login is never refreshed or retried', async () => {
+    fixture(); let calls=0;
+    respond = async config => { calls++; return response(config,401); };
+    await assert.rejects(axios.post(url('auth/login'),{}));
+    assert.equal(calls,1);
+});
+
+test('other origins receive no injected credentials and never trigger refresh', async () => {
+    fixture(); let calls=0;
+    respond = async config => {
+        calls++; assert.equal(config.headers.Authorization,undefined); return response(config,401);
+    };
+    await assert.rejects(axios.get('http://example.invalid/api/private'));
+    assert.equal(calls,1);
+});
+
+test('profile update sends a flat body with credentials in request config', async () => {
+    fixture();
+    respond = async config => {
+        const body=JSON.parse(config.data);
+        assert.equal(body.userId,123);assert.equal(body.nickname,'synthetic-update');
+        assert.equal(body.user,undefined);assert.equal(body.headers,undefined);assert.equal(body.withCredentials,undefined);
+        assert.equal(config.withCredentials,true);assert.ok(!!config.headers.Authorization);
+        return response(config,200,'');
+    };
+    await updateUser({user:{userId:123,nickname:'synthetic-update'}});
+});
+
+test('profile update never treats a logical error response as success', async () => {
+    fixture();
+    respond = async config => response(config,200,{success:false,message:'Synthetic rejection'});
+    await assert.rejects(updateUser({user:{userId:123,nickname:'synthetic-update'}}));
+});
+
+test('address mutations reject logical failures even with HTTP 200', async () => {
+    fixture();respond=async config=>response(config,200,{success:false,message:'Synthetic rejection'});
+    await assert.rejects(addressApi.addAddress(123,{}));
+    await assert.rejects(addressApi.deleteAddress(123,456));
+    await assert.rejects(addressApi.setDefaultAddress(123,456));
+});
+test('address list rejects invalid response shapes', async()=>{
+    fixture();respond=async config=>response(config,200,{success:true,data:[]});
+    await assert.rejects(addressApi.getUserAddress(123));
+});
+test('address default patch and delete send ownership params', async()=>{
+    fixture();let methods=[];
+    respond=async config=>{methods.push(config.method);assert.equal(config.params.userId,123);assert.ok(!!config.headers.Authorization);return response(config,200,'');};
+    await addressApi.setDefaultAddress(123,456);await addressApi.deleteAddress(123,456);
+    assert.deepEqual(methods,['patch','delete']);
+});
+
+test('pet updates send JSON and credentials as config rather than a header',async()=>{
+    fixture();respond=async config=>{const body=JSON.parse(config.data);assert.equal(body.name,'Synthetic pet');assert.equal(config.headers.getContentType(),'application/json');assert.equal(config.headers.withCredentials,undefined);assert.equal(config.withCredentials,true);return response(config,200,{id:456});};
+    await petApi.updatePetById(456,{name:'Synthetic pet',breedId:123});
+});
+test('pet API rejects logical errors instead of reporting successful mutation',async()=>{
+    fixture();respond=async config=>response(config,200,{success:false,message:'Synthetic failure'});
+    await assert.rejects(petApi.addPet(123,[]));await assert.rejects(petApi.updatePetById(456,{}));await assert.rejects(petApi.deletePetById(456));
+});
+test('pet list rejects invalid response shape',async()=>{
+    fixture();respond=async config=>response(config,200,{success:true,data:[]});await assert.rejects(petApi.getPetByUserId(123));
+});
+test('pet taxonomy rejects malformed or failed responses',async()=>{
+    fixture();respond=async config=>response(config,200,{success:false,data:[]});await assert.rejects(petTypes.getPetTypeBreed());
+});

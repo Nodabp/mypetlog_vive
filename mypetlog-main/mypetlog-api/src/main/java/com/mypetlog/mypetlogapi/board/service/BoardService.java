@@ -12,14 +12,13 @@ import com.mypetlog.mypetlogapi.board.dto.BoardSearchRequest;
 import com.mypetlog.mypetlogapi.repository.boardRepository.*;
 import com.mypetlog.mypetlogapi.repository.loginRepository.UserAPIRepository;
 import com.querydsl.core.BooleanBuilder;
-import com.querydsl.core.types.dsl.PathBuilder;
+import com.mypetlog.mypetlogapi.search.SearchSortPolicy;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -119,8 +118,7 @@ public class BoardService {
 
     // petType 또는 category 기준 게시글 조회 ( 아래에 서치 기능을 추가한 메서드 존재 )
     public PageResponse<BoardDTO> findBoards(Long petTypeId, Long categoryId, SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = SearchSortPolicy.BOARD.pageable(request);
 
         Page<BoardDTO> pageData = boardAPIRepository.findByPetTypeOrCategory(petTypeId, categoryId, pageable)
                 .map(this::toDTO);
@@ -130,8 +128,7 @@ public class BoardService {
 
     public PageResponse<BoardDTO> searchBoards(Long petTypeId, Long categoryId, BoardSearchRequest request) {
 
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = SearchSortPolicy.BOARD.pageable(request);
 
         // Q클래스 로딩 및 BooleanBuilder 선언.
         QBoard board = QBoard.board;
@@ -175,12 +172,7 @@ public class BoardService {
                 .limit(pageable.getPageSize());
 
         // 정렬 처리
-        for (Sort.Order order : pageable.getSort()) {
-            PathBuilder<Board> pathBuilder = new PathBuilder<>(Board.class, "board");
-            query.orderBy(order.isAscending()
-                    ? pathBuilder.getComparable(order.getProperty(), Comparable.class).asc()
-                    : pathBuilder.getComparable(order.getProperty(), Comparable.class).desc());
-        }
+        SearchSortPolicy.BOARD.apply(query, pageable.getSort());
 
         List<BoardDTO> content = query.fetch().stream()
                 .map(this::toDTO)
@@ -198,9 +190,7 @@ public class BoardService {
 
     // 전체 게시판 조회 (페이징)
     public PageResponse<BoardDTO> findBoardAll(SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc()
-        );
+        Pageable pageable = SearchSortPolicy.BOARD.pageable(request);
         Page<BoardDTO> pageData = boardAPIRepository.findAll(pageable)
                 .map(this::toDTO);
 
@@ -242,9 +232,7 @@ public class BoardService {
 
     // 내가 작성한 게시글 조회 (페이징 + 검색)
     public PageResponse<BoardDTO> searchMyBoards(Long userId, BoardSearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc()
-        );
+        Pageable pageable = SearchSortPolicy.BOARD.pageable(request);
 
         // QueryDSL Q클래스
         QBoard board = QBoard.board;
@@ -293,12 +281,7 @@ public class BoardService {
                 .limit(pageable.getPageSize());
 
         // 정렬 처리
-        for (Sort.Order order : pageable.getSort()) {
-            PathBuilder<Board> pathBuilder = new PathBuilder<>(Board.class, "board");
-            query.orderBy(order.isAscending()
-                    ? pathBuilder.getComparable(order.getProperty(), Comparable.class).asc()
-                    : pathBuilder.getComparable(order.getProperty(), Comparable.class).desc());
-        }
+        SearchSortPolicy.BOARD.apply(query, pageable.getSort());
 
         List<BoardDTO> content = query.fetch().stream()
                 .map(this::toDTO)

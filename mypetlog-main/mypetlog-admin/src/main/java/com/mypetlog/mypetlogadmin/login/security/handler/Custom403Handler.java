@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogadmin.login.security.handler;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.mypetlog.common.core.api.ApiResponse;
 import com.mypetlog.common.core.error.ErrorCode;
 import jakarta.servlet.ServletException;

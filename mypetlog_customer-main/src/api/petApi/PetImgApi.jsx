@@ -14,6 +14,7 @@ export const uploadPetImage = async (petId, fileData) => {
         },
         withCredentials: true,
     });
+    if(!res.data?.success)throw new Error('반려동물 이미지 업로드 실패');
     return res.data;
 };
 
@@ -27,5 +28,6 @@ export const deletePetImage = async (petId) => {
         },
         withCredentials: true,
     });
+    if(!res.data?.success)throw new Error('반려동물 이미지 삭제 실패');
     return res.data;
 };

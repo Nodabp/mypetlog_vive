@@ -8,6 +8,7 @@
 **/out/
 **/bin/
 **/.cache/
+/.tools/
 
 # Local configuration and credentials (examples remain trackable)
 **/.env

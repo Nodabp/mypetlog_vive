@@ -1,6 +1,7 @@
 import { create } from "zustand";
+import {removeAccessToken} from './tokenStore.jsx';
 
-export const useUserStore = create((set, get) => ({
+export const useUserStore = create((set) => ({
     user: null,
     rememberMe: false,
 
@@ -8,11 +9,14 @@ export const useUserStore = create((set, get) => ({
         set({ user, rememberMe });
 
         const storage = rememberMe ? localStorage : sessionStorage;
+        const other = rememberMe ? sessionStorage : localStorage;
+        other.removeItem('user');
         storage.setItem("user", JSON.stringify(user));
         localStorage.setItem("rememberMe", rememberMe ? "true" : "false");
     },
 
     clearUser: () => {
+        removeAccessToken();
         set({ user: null, rememberMe: false });
         localStorage.removeItem("user");
         localStorage.removeItem("rememberMe");
@@ -27,6 +31,11 @@ export const useUserStore = create((set, get) => ({
         const remember = localStorage.getItem("rememberMe") === "true";
         const storage = remember ? localStorage : sessionStorage;
         const storedUser = storage.getItem("user");
-        if (storedUser) set({ user: JSON.parse(storedUser), rememberMe: remember });
+        try {
+            set({ user: storedUser ? JSON.parse(storedUser) : null, rememberMe: remember });
+        } catch {
+            storage.removeItem('user');
+            set({ user: null, rememberMe: false });
+        }
     },
 }));

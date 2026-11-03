@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogapi.shop.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import com.mypetlog.common.core.error.CustomException;
 import com.mypetlog.common.core.error.ErrorCode;
 import com.mypetlog.entity.embed.Money;
@@ -18,7 +18,7 @@ import com.mypetlog.mypetlogapi.repository.shopRepository.*;
 import com.mypetlog.mypetlogapi.shop.dto.order.CreateOrderRequest;
 import com.mypetlog.mypetlogapi.shop.dto.order.ShopOrderItemDetailDTO;
 import com.mypetlog.mypetlogapi.shop.dto.order.ShopOrderResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.mypetlog.mypetlogapi.shop.util.DiscountCalculator;
 import com.mypetlog.mypetlogapi.shop.util.DiscountResult;
 import lombok.RequiredArgsConstructor;
@@ -127,7 +127,7 @@ public class ShopOrderItemService {
             if (option != null) {
                 try {
                     optionJson = objectMapper.writeValueAsString(option);
-                } catch (JsonProcessingException e) {
+                } catch (JacksonException e) {
                     log.warn("옵션 직렬화 실패: {}", e.getMessage());
                 }
             }

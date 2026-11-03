@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogapi.login;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.mypetlog.common.core.security.JwtTokenProvider;
 import com.mypetlog.entity.user.*;
 import com.mypetlog.mypetlogapi.repository.loginRepository.*;
@@ -12,8 +12,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.http.*;
+import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Duration;
@@ -24,9 +31,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Opt-in only: real HTTP/security/JPA, synthetic rows, dedicated disposable local MySQL. */
 @EnabledIfEnvironmentVariable(named = "MYPETLOG_RUN_AUTH_TESTS", matches = "true")
+@org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"server.address=127.0.0.1", "spring.jpa.hibernate.ddl-auto=validate"})
 @ExtendWith(OutputCaptureExtension.class)
+@AutoConfigureMockMvc(print = org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint.NONE)
 class LocalAuthenticationIntegrationTest {
     static {
         if (!"jdbc:mysql://127.0.0.1:13306/mypetlog_integration".equals(System.getenv("SPRING_DATASOURCE_URL"))) {
@@ -42,6 +51,7 @@ class LocalAuthenticationIntegrationTest {
     @Autowired UserRoleRepository userRoles;
     @Autowired AuthTokenAPIRepository tokens;
     @Autowired JwtTokenProvider jwt;
+    @Autowired MockMvc mvc;
 
     private Users user;
     private Role role;
@@ -211,6 +221,20 @@ class LocalAuthenticationIntegrationTest {
         Login login = login(false);
         request(HttpMethod.POST, "/api/auth/logout", null, login.access, login.refresh);
         unauthorized(request(HttpMethod.POST, "/api/auth/refresh", null, null, login.refresh));
+    }
+
+    @Test
+    void expiredAccessIsUnauthorizedEvenWithExistingSession() throws Exception {
+        login(false);
+        String expired = jwt.createAccessToken(user.getEmail(), List.of(role.getCode()), Duration.ofMinutes(-2));
+        sensitive.add(expired);
+        var principal = User.withUsername(user.getEmail()).password("unused").roles("USER").build();
+        var authentication = new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("SPRING_SECURITY_CONTEXT", new SecurityContextImpl(authentication));
+        var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/auth/me").session(session).header(HttpHeaders.AUTHORIZATION, "Bearer " + expired)).andReturn();
+        assertEquals(401, result.getResponse().getStatus(), "Expired bearer must not fall back to an authenticated session");
     }
 
     @Test

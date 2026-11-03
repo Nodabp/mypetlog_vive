@@ -86,7 +86,7 @@ public class ApiSecurityConfig {
                         .accessDeniedHandler(custom403Handler)
                 )
                 .addFilterBefore(
-                        new JwtAuthenticationFilter(jwtTokenProvider, authTokenAPIRepository, userDetailsService),
+                        new JwtAuthenticationFilter(jwtTokenProvider, authTokenAPIRepository, userDetailsService, custom401Handler),
                         UsernamePasswordAuthenticationFilter.class
                 );
 

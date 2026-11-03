@@ -1,6 +1,7 @@
 import axios from "axios";
 import { API_SERVER_HOST } from "../apiSource.js";
 import { getAccessToken } from "../../hooks/store/tokenStore.jsx";
+import { refreshAccess } from '../../config/apiConfig.jsx';
 
 const prefix = `${API_SERVER_HOST}/api/auth`;
 
@@ -44,13 +45,5 @@ export const postLogout = async () => {
 };
 
 export const refreshRes = async () => {
-    const res = await axios.post(
-        `${prefix}/refresh`,
-        null,
-        {
-            headers: { "Content-Type": "application/json" },
-            withCredentials: true, // 브라우저가 refreshToken 쿠키를 보내도록
-        }
-    );
-    return res;
+    return refreshAccess();
 };

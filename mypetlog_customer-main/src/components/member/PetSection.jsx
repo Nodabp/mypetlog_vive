@@ -11,6 +11,9 @@ export function PetSection() {
     const user = useUserStore().user;
     const [pets, setPets] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [failed,setFailed]=useState(false);
+    const [reload,setReload]=useState(0);
+    const [deleting,setDeleting]=useState(false);
 
     // 모달 상태
     const [modalOpen, setModalOpen] = useState(false);
@@ -25,18 +28,18 @@ export function PetSection() {
         const fetchPets = async () => {
             try {
                 setLoading(true);
+                setFailed(false);
                 const data = await getPetByUserId(user.id);
                 setPets(data || []);
-            } catch (error) {
-                console.error("펫 정보 불러오기 실패:", error);
-                setPets([]);
+            } catch {
+                setFailed(true);
             } finally {
                 setLoading(false);
             }
         };
 
         fetchPets();
-    }, [user]);
+    }, [user?.id,reload]);
 
     // 삭제 클릭 시 모달 열기
     const handleDeleteClick = (petId) => {
@@ -48,24 +51,27 @@ export function PetSection() {
 
     // 삭제 실행
     const handleConfirmDelete = async () => {
-        if (!targetPetId) return;
+        if (!targetPetId || deleting) return;
+        setDeleting(true);
+        let deleted=false;
         try {
             await deletePetById(targetPetId);
-            setPets((prevPets) => prevPets.filter((pet) => pet.id !== targetPetId));
+            deleted=true;
+            setPets(await getPetByUserId(user.id));
 
             // 성공 모달
             setModalMessage("펫 정보가 성공적으로 삭제되었습니다.");
             setConfirmMode(false);
             setModalOpen(true);
-        } catch (error) {
-            console.error("펫 삭제 실패:", error);
-
+        } catch {
             // 실패 모달
-            setModalMessage("펫 삭제 중 오류가 발생했습니다.");
+            setModalMessage(deleted?'삭제는 완료됐지만 목록을 불러오지 못했습니다. 다시 불러와 주세요.':"펫 삭제 중 오류가 발생했습니다.");
+            if(deleted)setFailed(true);
             setConfirmMode(false);
             setModalOpen(true);
         } finally {
             setTargetPetId(null);
+            setDeleting(false);
         }
     };
 
@@ -83,7 +89,7 @@ export function PetSection() {
                 </Link>
             </div>
 
-            {pets.length === 0 ? (
+            {loading ? <p role="status">펫 정보를 불러오는 중입니다.</p> : failed ? <div role="alert">펫 정보를 불러오지 못했습니다. <button onClick={()=>setReload(value=>value+1)}>다시 불러오기</button></div> : pets.length === 0 ? (
                 <div className="flex justify-center items-center bg-indigo-50 p-6 rounded-2xl shadow-md text-gray-500 font-semibold mb-10">
                     등록된 펫이 없습니다. 먼저 펫을 등록해주세요.
                 </div>
@@ -111,13 +117,12 @@ export function PetSection() {
                             <div className="flex items-center justify-between mb-2">
                                 <div className="text-indigo-400 font-semibold text-lg">Pet Information</div>
                                 <div className="flex gap-3">
-                                    <Link to={`/mypage/modifypetinfo/${pet.id}`}>
+                                    <Link to={`/mypage/modifypetinfo/${pet.id}`} aria-label={`${pet.name} 정보 수정`}>
                                         <BiEditAlt className="text-2xl text-gray-500 cursor-pointer hover:text-indigo-500" />
                                     </Link>
-                                    <AiOutlineCloseCircle
+                                    <button aria-label={`${pet.name} 삭제`} disabled={deleting} onClick={()=>handleDeleteClick(pet.id)}><AiOutlineCloseCircle
                                         className="text-2xl text-gray-500 cursor-pointer hover:text-red-500"
-                                        onClick={() => handleDeleteClick(pet.id)}
-                                    />
+                                    /></button>
                                 </div>
                             </div>
 
@@ -130,7 +135,7 @@ export function PetSection() {
                                 </div>
                                 <div>
                                     <p className="font-bold">Breed</p>
-                                    <p>{user.nickname}</p>
+                                    <p>{pet.breedName || '품종 정보 없음'}</p>
                                 </div>
                                 <div>
                                     <p className="font-bold">Gender</p>

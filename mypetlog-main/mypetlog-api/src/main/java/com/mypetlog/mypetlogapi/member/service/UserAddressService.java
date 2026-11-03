@@ -44,7 +44,9 @@ public class UserAddressService {
         Users user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
-        if (Boolean.TRUE.equals(request.getIsDefault())) {
+        boolean makeDefault = Boolean.TRUE.equals(request.getIsDefault())
+                || userAddressRepository.findByUserIdAndIsDefaultTrue(userId).isEmpty();
+        if (makeDefault) {
             userAddressRepository.clearDefaultByUser(userId);
         }
 
@@ -60,7 +62,7 @@ public class UserAddressService {
                 .receiverName(request.getReceiverName())
                 .receiverPhone(request.getReceiverPhone())
                 .deliveryMemo(request.getDeliveryMemo())
-                .isDefault(request.getIsDefault())
+                .isDefault(makeDefault)
                 .build();
 
         userAddressRepository.save(newAddress);
@@ -70,6 +72,7 @@ public class UserAddressService {
     public void deleteAddress(Long userId, Long addressId) {
         UserAddress address = userAddressRepository.findByIdAndUser_Id(addressId, userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ADDRESS_NOT_FOUND));
+        if (Boolean.TRUE.equals(address.getIsDefault())) throw new CustomException(ErrorCode.INVALID_INPUT);
         userAddressRepository.delete(address);
     }
 
@@ -77,6 +80,8 @@ public class UserAddressService {
     public void setDefault(Long userId, Long addressId) {
         UserAddress address = userAddressRepository.findByIdAndUser_Id(addressId, userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ADDRESS_NOT_FOUND));
+
+        if (Boolean.TRUE.equals(address.getIsDefault())) return;
 
         userAddressRepository.clearDefaultByUser(userId);
         address.setIsDefault(true);
