@@ -87,7 +87,7 @@ DB 선택 테스트에는 실제 어드민 로그인·게시판 작성/수정/�
 ./scripts/verification/InvokeVerification.ps1 -Mode LocalDb -MySqlBin 'C:/Program Files/MySQL/MySQL Server 8.0/bin' -Offline
 ```
 
-`LocalDb`는 인증·가입·내 정보/배송지·반려동물·정렬 검색 통합 테스트와 두 contextLoads를 실행한다.
+`LocalDb`는 인증·가입·내 정보/배송지·반려동물·정렬 검색·어드민 게시판·장바구니/주문 소유권 통합 테스트와 두 contextLoads를 실행한다.
 JAR도 빌드하고 실제 기동 후 어드민 `/login` 200, API 미인증 POST 401, `/v3/api-docs` 200과 기본 nosniff 보안 헤더를 확인한다.
 `-Mode All`은 Core와 LocalDb를 순서대로 실행한다. Gradle 검증을 동일 작업 폴더에서 동시에 실행하지 않는다.
 
@@ -136,4 +136,4 @@ DB는 다음 조건으로 **미리 준비된 폐기 가능한 전용 인스턴�
 | 주문 목록·검색 | id, createdAt, updatedAt, totalAmount.amount, discountAmount.amount, usedPoint, status, receiverName |
 
 QueryDSL 검색에서는 문자열 동적 경로 대신 위 키에 연결된 Q클래스 표현식을 사용한다.
-주문 소유권·전체 API 권한 및 다른 페이지 처리 API의 정렬 정책은 이 변경의 해결 범위가 아니다.
+장바구니·주문 소유권 검수 범위와 외부 결제 대역의 한계는 `docs/SHOP_OWNERSHIP_VERIFICATION_2026-11-03.md`를 참고한다. 전체 API 권한 및 다른 페이지 처리 API의 정렬 정책은 별도 검수가 필요하다.

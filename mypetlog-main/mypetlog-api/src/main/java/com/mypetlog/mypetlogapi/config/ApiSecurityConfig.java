@@ -70,6 +70,7 @@ public class ApiSecurityConfig {
                                         "/api/auth/logout",
                                         "/api/signup"
                                 ).permitAll()
+                                .requestMatchers("/api/shop/orders/**", "/api/shop/cart/**", "/api/order/items/**", "/api/payment/**").authenticated()
                                 .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
 
 //                        .requestMatchers("/api/admin/**").hasRole("ADMIN")

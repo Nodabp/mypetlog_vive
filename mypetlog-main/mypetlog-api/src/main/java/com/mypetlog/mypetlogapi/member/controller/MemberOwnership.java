@@ -14,12 +14,16 @@ public class MemberOwnership {
     private final UserAPIRepository users;
 
     public void requireOwner(Authentication authentication, Long userId) {
+        if (!currentUserId(authentication).equals(userId)) throw new CustomException(ErrorCode.NO_PERMISSION);
+    }
+
+    public Long currentUserId(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) {
             throw new CustomException(ErrorCode.UNAUTHORIZED);
         }
         var user = users.findByEmail(authentication.getName())
                 .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
-        if (!user.getId().equals(userId)) throw new CustomException(ErrorCode.NO_PERMISSION);
+        return user.getId();
     }
 }

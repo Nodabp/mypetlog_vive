@@ -40,7 +40,7 @@ class SearchSortHttpTest {
         var mvc = MockMvcBuilders.standaloneSetup(
                 new BoardController(boards, mock(BoardFileService.class), mock(UserQueryService.class)),
                 new ShopProductController(products, mock(ShopCategoryService.class)),
-                new ShopOrderController(orders))
+                new ShopOrderController(orders, mock(com.mypetlog.mypetlogapi.shop.security.ShopOwnership.class)))
                 .setControllerAdvice(new SearchSortExceptionHandler()).build();
         mvc.perform(get(route).param("sortBy", "id INTERSECT SELECT x FROM Users x"))
                 .andExpect(status().isBadRequest())

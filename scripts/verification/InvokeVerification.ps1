@@ -198,6 +198,7 @@ try {
         $localSuites = @('com.mypetlog.mypetlogapi.login.LocalAuthenticationIntegrationTest',
             'com.mypetlog.mypetlogapi.login.LocalSignupIntegrationTest','com.mypetlog.mypetlogapi.login.LocalUserInfoIntegrationTest',
             'com.mypetlog.mypetlogapi.login.LocalPetIntegrationTest','com.mypetlog.mypetlogapi.search.LocalSearchSortIntegrationTest',
+            'com.mypetlog.mypetlogapi.shop.LocalShopOwnershipIntegrationTest',
             'com.mypetlog.mypetlogapi.MypetlogApiApplicationTests')
         $arguments = $gradle + @(':mypetlog-api:test')
         foreach ($suite in $localSuites) { $arguments += @('--tests', $suite) }

@@ -23,6 +23,10 @@ const {updateUser} = await server.ssrLoadModule('/src/api/myPageApi/MyPageApi.js
 const addressApi = await server.ssrLoadModule('/src/api/myPageApi/UserAddressApi.js');
 const petApi = await server.ssrLoadModule('/src/api/petApi/PetApi.jsx');
 const petTypes = await server.ssrLoadModule('/src/api/petApi/PetTypeNBreed.jsx');
+const cartApi = await server.ssrLoadModule('/src/api/shopApi/shopCartItemApi.js');
+const orderApi = await server.ssrLoadModule('/src/api/shopApi/shopOrderApi.js');
+const orderItemApi = await server.ssrLoadModule('/src/api/shopApi/shopOrderItemApi.js');
+const paymentApi = await server.ssrLoadModule('/src/api/paymentApi/tossApi.jsx');
 after(() => server.close());
 const url = path => `http://127.0.0.1:8081/api/${path}`;
 function response(config, status=200, data={success:true}) {
@@ -152,4 +156,49 @@ test('pet list rejects invalid response shape',async()=>{
 });
 test('pet taxonomy rejects malformed or failed responses',async()=>{
     fixture();respond=async config=>response(config,200,{success:false,data:[]});await assert.rejects(petTypes.getPetTypeBreed());
+});
+
+test('cart and order requests carry credentials and preserve ownership parameters',async()=>{
+    fixture();const seen=[];
+    respond=async config=>{
+        assert.equal(config.headers.Authorization,'Bearer old-access');
+        assert.equal(config.withCredentials,true);seen.push(config);return response(config);
+    };
+    await cartApi.getCartItems(123);await cartApi.addToCart({userId:123,productId:456,quantity:2});
+    await cartApi.modifyToCart({userId:123,productId:456,quantity:3});
+    await cartApi.removeOneFromCart(789);await cartApi.removeAllFromCart(123);
+    await orderApi.getOrderDetails(456);await orderApi.getUserOrders(123,{page:1});
+    await orderItemApi.createOrder(123,{receiverName:'synthetic'});await orderItemApi.cancelOrder(456);
+    await paymentApi.getAmount(456);
+    assert.equal(seen.length,10);
+    assert.ok(seen[0].url.endsWith('/shop/cart/123'));
+    assert.equal(JSON.parse(seen[1].data).userId,123);
+    assert.equal(JSON.parse(seen[2].data).quantity,3);
+    assert.equal(seen[3].params.cartId,789);
+    assert.ok(seen[4].url.endsWith('/123/remove'));
+    assert.equal(seen[6].params.page,1);assert.equal(seen[7].params.userId,123);
+    assert.ok(seen[8].url.endsWith('/456/cancel'));assert.ok(seen[9].url.endsWith('/456/amount'));
+});
+
+test('shop ownership rejection is propagated without refresh or identity changes',async()=>{
+    fixture();let calls=0;
+    respond=async config=>{calls++;assert.ok(!config.url.endsWith('/refresh'));return response(config,403);};
+    await assert.rejects(cartApi.getCartItems(999));await assert.rejects(cartApi.removeOneFromCart(999));
+    await assert.rejects(orderApi.getOrderDetails(999));await assert.rejects(orderItemApi.cancelOrder(999));
+    await assert.rejects(paymentApi.getAmount(999));assert.equal(calls,5);
+    assert.equal(getAccessToken(),'old-access');assert.equal(useUserStore.getState().user.nickname,'synthetic');
+});
+
+test('payment confirmation sends frontend string amount and keeps HTTP rejection unsuccessful',async()=>{
+    fixture();const originalFetch=globalThis.fetch;
+    try {
+        globalThis.fetch=async(endpoint,config)=>{
+            assert.equal(endpoint,url('payment/confirm'));assert.equal(config.method,'POST');
+            assert.equal(config.credentials,'include');assert.equal(config.headers.Authorization,'Bearer old-access');
+            assert.deepEqual(JSON.parse(config.body),{paymentKey:'synthetic-key',orderId:'mypetlog1234567890_456',amount:'200',orderStatus:'PAID'});
+            return {ok:false,json:async()=>({success:false,code:'NO_PERMISSION'})};
+        };
+        const result=await paymentApi.confirmPayment({paymentKey:'synthetic-key',orderId:'mypetlog1234567890_456',amount:'200'},'PAID');
+        assert.equal(result.ok,false);assert.equal(result.data.code,'NO_PERMISSION');
+    } finally {globalThis.fetch=originalFetch;}
 });
