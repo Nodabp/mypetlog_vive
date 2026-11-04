@@ -38,4 +38,17 @@ public class PaymentController {
         ownership.order(authentication,orderId);
         return ResponseEntity.ok(new OrderAmountResponse(orderId,shopOrderItemService.calculateTotalAmount(orderId)));
     }
+
+    @GetMapping("/{orderId}/status")
+    public PaymentApprovalLedger.Progress progress(@PathVariable String orderId,Authentication authentication) {
+        Long id=ShopOrderIds.parse(orderId);ownership.order(authentication,id);
+        return confirmService.progress(id);
+    }
+
+    @PostMapping("/{orderId}/reconcile")
+    public ResponseEntity<JSONObject> reconcile(@PathVariable String orderId,Authentication authentication) {
+        Long id=ShopOrderIds.parse(orderId);ownership.order(authentication,id);
+        var result=confirmService.reconcile(id);
+        return ResponseEntity.status(result.status()).body(result.body());
+    }
 }

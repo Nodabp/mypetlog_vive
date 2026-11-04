@@ -138,7 +138,7 @@ try {
         Invoke-Checked 'frontend-build' $node @((Join-Path $PSScriptRoot 'BuildFrontend.mjs')) $frontend
         $arguments = $gradle + @(':mypetlog-common-core:test','--tests','*SettingsPropertiesTest','--tests','*RuntimeSettingsValidatorTest','--tests','*JsonUtilsContractTest',
             ':mypetlog-api:test','--tests','*ApiSettingsConfigurationTest','--tests','*ProfileIsolationTest',
-            '--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest','--tests','*ShopApprovalReplayTest','--tests','*OrderPaymentAmountTest',
+            '--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest','--tests','*ShopApprovalReplayTest','--tests','*OrderPaymentAmountTest','--tests','*ApprovalAttemptTest',
             ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest','--tests','*AdminSecurityContractTest','--tests','*AdminAccountIdentityTest',
             ':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'core-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
@@ -150,6 +150,7 @@ try {
             'com.mypetlog.mypetlogapi.shop.ShopCancellationStateTest',
             'com.mypetlog.mypetlogapi.shop.ShopPointRefundTest',
             'com.mypetlog.mypetlogapi.shop.ShopApprovalReplayTest','com.mypetlog.mypetlogapi.shop.OrderPaymentAmountTest',
+            'com.mypetlog.mypetlogapi.shop.ApprovalAttemptTest',
             'com.mypetlog.mypetlogadmin.config.AdminSettingsConfigurationTest','com.mypetlog.mypetlogadmin.config.AdminProfileIsolationTest',
             'com.mypetlog.mypetlogadmin.config.AdminTemplateContractTest',
             'com.mypetlog.mypetlogadmin.config.AdminSecurityContractTest',

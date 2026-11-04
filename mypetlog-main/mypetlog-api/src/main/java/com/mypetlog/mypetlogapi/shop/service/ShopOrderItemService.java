@@ -53,6 +53,7 @@ public class ShopOrderItemService {
     private final ShopProductAPIRepository productRepo;
     private final ShopStockHistoryAPIRepository stockRepo;
     private final OrderInventory inventory;
+    private final PaymentApprovalLedger approvals;
     private final ShopCouponIssueAPIRepository couponRepo;
     private final ShopUserCouponService couponService;
     private final ShopPointService pointService;
@@ -310,6 +311,7 @@ public class ShopOrderItemService {
         if (!paid && order.getStatus() != ShopOrder.Status.CREATED) {
             throw new CustomException(ErrorCode.ORDER_STATE_CONFLICT);
         }
+        approvals.requireCancellationAllowed(order);
 
         // Reject insufficient or inconsistent point balances before contacting the provider.
         // Any later exception rolls this adjustment back with the cancellation transaction.

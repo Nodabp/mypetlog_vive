@@ -9,6 +9,7 @@ export function SuccessPage() {
     const [searchParams] = useSearchParams();
 
     useEffect(() => {
+        let active = true;
         const baseData = {
             orderId: searchParams.get("orderId"),
             amount: searchParams.get("amount"),
@@ -17,9 +18,10 @@ export function SuccessPage() {
 
         async function confirmAndNotify() {
             const { ok, data } = await confirmPayment(baseData, "payReceive");
+            if (!active) return;
 
             if (!ok) {
-                navigate(paymentFailurePath(data));
+                navigate(paymentFailurePath(data, baseData.orderId));
                 return;
             }
 
@@ -27,6 +29,7 @@ export function SuccessPage() {
         }
 
         confirmAndNotify();
+        return () => { active = false; };
     }, []);
 
     return (

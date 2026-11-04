@@ -218,7 +218,30 @@ test('ambiguous payment network failure is not retried or treated as completion'
 
 test('payment failure guidance uses the registered route and preserves encoded text',()=>{
     const message='상태 확인 & 문의? order=123 #보존';
-    const target=new URL(paymentResult.paymentFailurePath({message,code:'PAYMENT_REVIEW_REQUIRED'}),window.location.origin);
+    const target=new URL(paymentResult.paymentFailurePath({message,code:'PAYMENT_REVIEW_REQUIRED'},'mypetlog1234567890_456'),window.location.origin);
     assert.equal(target.pathname,'/toss/fail');assert.equal(target.searchParams.get('message'),message);
     assert.equal(target.searchParams.get('code'),'PAYMENT_REVIEW_REQUIRED');assert.equal(target.hash,'');
+    assert.equal(target.searchParams.get('orderId'),'mypetlog1234567890_456');
+});
+
+test('concurrent browser confirmations share one in-flight request',async()=>{
+    fixture();const originalFetch=globalThis.fetch;let calls=0;let release;
+    try {
+        globalThis.fetch=async()=>{calls++;return new Promise(resolve=>{release=resolve;});};
+        const data={paymentKey:'synthetic-dedup-key',orderId:'mypetlog1234567890_456',amount:'200'};
+        const first=paymentApi.confirmPayment(data,'payReceive');const second=paymentApi.confirmPayment(data,'payReceive');
+        assert.equal(calls,1);release({ok:true,json:async()=>({processed:true})});
+        const result=await Promise.all([first,second]);assert.ok(result.every(value=>value.ok));
+    } finally {globalThis.fetch=originalFetch;}
+});
+test('HTTP success without processed payment is not completion',async()=>{
+    fixture();const originalFetch=globalThis.fetch;
+    try {globalThis.fetch=async()=>({ok:true,json:async()=>({processed:false,status:'APPROVAL_PENDING'})});
+        assert.equal((await paymentApi.confirmPayment({paymentKey:'synthetic-pending-key',orderId:'mypetlog1234567890_456',amount:'200'})).ok,false);
+    } finally {globalThis.fetch=originalFetch;}
+});
+test('progress and reconciliation requests keep credentials without calling approval',async()=>{
+    fixture();const seen=[];respond=async config=>{assert.equal(config.headers.Authorization,'Bearer old-access');assert.equal(config.withCredentials,true);seen.push(config);return response(config,200,{status:'APPROVAL_REVIEW',processed:false});};
+    await paymentApi.getPaymentProgress('mypetlog1234567890_456');await paymentApi.reconcilePayment('mypetlog1234567890_456');
+    assert.deepEqual(seen.map(config=>config.method),['get','post']);assert.ok(seen[0].url.endsWith('/456/status') || seen[0].url.endsWith('_456/status'));assert.ok(seen[1].url.endsWith('_456/reconcile'));
 });

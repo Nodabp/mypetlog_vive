@@ -19,13 +19,25 @@ public class PaymentConfirmationGateway {
     public record Result(int status, JSONObject body) {}
     public Result confirm(JSONObject request) throws Exception {
         var connection=(HttpURLConnection)URI.create("https://api.tosspayments.com/v1/payments/confirm").toURL().openConnection();
+        return exchange(connection,request);
+    }
+    public Result lookup(String paymentKey) throws Exception {
+        String segment=java.net.URLEncoder.encode(paymentKey,StandardCharsets.UTF_8).replace("+","%20");
+        var connection=(HttpURLConnection)URI.create("https://api.tosspayments.com/v1/payments/"+segment).toURL().openConnection();
+        return exchange(connection,null);
+    }
+    private Result exchange(HttpURLConnection connection,JSONObject request) throws Exception {
         try {
+            connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(10000);connection.setReadTimeout(30000);
             connection.setRequestProperty("Authorization","Basic "+Base64.getEncoder().encodeToString((properties.getSecretKey()+":").getBytes(StandardCharsets.UTF_8)));
             connection.setRequestProperty("Content-Type","application/json");
-            connection.setRequestProperty("Idempotency-Key",idempotencyKey(request.get("orderId").toString()));
-            connection.setRequestMethod("POST");connection.setDoOutput(true);
-            try(var output=connection.getOutputStream()){output.write(request.toJSONString().getBytes(StandardCharsets.UTF_8));}
+            connection.setRequestMethod(request==null?"GET":"POST");
+            if(request!=null){
+                connection.setRequestProperty("Idempotency-Key",idempotencyKey(request.get("orderId").toString()));
+                connection.setDoOutput(true);
+                try(var output=connection.getOutputStream()){output.write(request.toJSONString().getBytes(StandardCharsets.UTF_8));}
+            }
             int status=connection.getResponseCode();
             try(var input=status==200?connection.getInputStream():connection.getErrorStream();var reader=new InputStreamReader(input,StandardCharsets.UTF_8)){
                 return new Result(status,(JSONObject)new JSONParser().parse(reader));

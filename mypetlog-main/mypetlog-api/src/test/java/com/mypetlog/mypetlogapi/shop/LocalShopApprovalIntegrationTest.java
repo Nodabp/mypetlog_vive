@@ -36,9 +36,14 @@ class LocalShopApprovalIntegrationTest {
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired TossConfirmService service;
+    @Autowired ShopOrderItemService orderService;
     @Autowired MockMvc mvc;
     @MockitoBean PaymentConfirmationGateway gateway;
     @MockitoSpyBean ShopPointService points;
+    @MockitoSpyBean PaymentApprovalLedger ledger;
+    @MockitoBean java.time.Clock paymentClock;
+    @MockitoBean org.springframework.web.reactive.function.client.WebClient.Builder webClientBuilder;
+    final java.util.concurrent.atomic.AtomicLong now=new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
     Long userId,productId,categoryId,vendorId,orderId,pointId;
     String email;
     TransactionTemplate tx;
@@ -49,6 +54,8 @@ class LocalShopApprovalIntegrationTest {
     PaymentConfirmationGateway.Result confirm(){return service.confirmPayment(key,providerId(),150);}
 
     @BeforeEach void fixture() throws Exception {
+        clearInvocations(webClientBuilder);
+        when(paymentClock.millis()).thenAnswer(call->now.get());
         tx=new TransactionTemplate(transactionManager);email="approval-"+UUID.randomUUID()+"@example.invalid";
         tx.executeWithoutResult(status->{
             var user=Users.builder().email(email).nickname("Synthetic approval").enabled(true).locked(false).build();em.persist(user);userId=user.getId();
@@ -63,6 +70,7 @@ class LocalShopApprovalIntegrationTest {
             em.persist(ShopOrderItem.builder().order(order).product(product).quantity(2).unitPrice(new Money(new BigDecimal("100"),"KRW")).build());
         });
         when(gateway.confirm(any())).thenAnswer(call->new PaymentConfirmationGateway.Result(200,receipt()));
+        when(gateway.lookup(anyString())).thenAnswer(call->new PaymentConfirmationGateway.Result(200,receipt()));
     }
 
     @AfterEach void cleanup() {
@@ -82,7 +90,10 @@ class LocalShopApprovalIntegrationTest {
             em.flush();
         });
     }
-    void assertSettled(int stock,long balance,long logs){tx.executeWithoutResult(status->{assertEquals(stock,em.find(ShopProduct.class,productId).getStock());assertEquals(balance,em.find(ShopPoint.class,pointId).getBalance());assertEquals(logs,count("ShopPaymentLog"));assertEquals(logs,count("ShopPointHistory"));assertEquals(logs,em.createQuery("select count(h) from ShopStockHistory h where h.product.id=:id",Long.class).setParameter("id",productId).getSingleResult());});}
+    void assertData(int stock,long balance,long payments,long pointRows,long stockRows){tx.executeWithoutResult(status->{assertEquals(stock,em.find(ShopProduct.class,productId).getStock());assertEquals(balance,em.find(ShopPoint.class,pointId).getBalance());assertEquals(payments,count("ShopPaymentLog"));assertEquals(pointRows,count("ShopPointHistory"));assertEquals(stockRows,em.createQuery("select count(h) from ShopStockHistory h where h.product.id=:id",Long.class).setParameter("id",productId).getSingleResult());});}
+    void assertSettled(int stock,long balance,long rows){assertData(stock,balance,rows,rows,rows);}
+    void assertHeld(){assertData(98,0,1,0,1);assertEquals(PaymentApprovalLedger.REVIEW,attemptState());}
+    String attemptState(){return tx.execute(status->em.createQuery("select p.status from ShopPaymentLog p where p.order.id=:id",String.class).setParameter("id",orderId).getSingleResult());}
     long count(String entity){return em.createQuery("select count(e) from "+entity+" e where e.order.id=:id",Long.class).setParameter("id",orderId).getSingleResult();}
     void assertCreated(){assertEquals(ShopOrder.Status.CREATED,tx.execute(status->em.find(ShopOrder.class,orderId).getStatus()));}
 
@@ -96,19 +107,20 @@ class LocalShopApprovalIntegrationTest {
         tx.executeWithoutResult(status->{var log=em.createQuery("select p from ShopPaymentLog p where p.order.id=:id",ShopPaymentLog.class).setParameter("id",orderId).getSingleResult();assertFalse(log.getRawPayload().contains("privateProviderField"));assertTrue(log.getRawPayload().length()<=400);});
     }
     @Test void stockShortageStopsBeforeProvider(){tx.executeWithoutResult(status->em.find(ShopProduct.class,productId).setStock(1));assertThrows(CustomException.class,this::confirm);assertSettled(1,0,0);assertCreated();verifyNoInteractions(gateway);}
-    @Test void rejectedProviderDoesNotSettle() throws Exception {when(gateway.confirm(any())).thenReturn(new PaymentConfirmationGateway.Result(400,new JSONObject()));assertEquals(400,confirm().status());assertSettled(100,0,0);assertCreated();}
-    @Test void mismatchedReceiptDoesNotSettle() throws Exception {var body=receipt();body.put("totalAmount",200);when(gateway.confirm(any())).thenReturn(new PaymentConfirmationGateway.Result(200,body));assertEquals(ErrorCode.PAYMENT_REVIEW_REQUIRED,assertThrows(CustomException.class,this::confirm).getErrorCode());assertSettled(100,0,0);assertCreated();}
+    @Test void rejectedProviderDoesNotSettle() throws Exception {when(gateway.confirm(any())).thenReturn(new PaymentConfirmationGateway.Result(400,new JSONObject()));assertEquals(400,confirm().status());assertHeld();assertCreated();}
+    @Test void mismatchedReceiptDoesNotSettle() throws Exception {var body=receipt();body.put("totalAmount",200);when(gateway.confirm(any())).thenReturn(new PaymentConfirmationGateway.Result(200,body));assertEquals(ErrorCode.PAYMENT_REVIEW_REQUIRED,assertThrows(CustomException.class,this::confirm).getErrorCode());assertHeld();assertCreated();}
     @Test void localFailureRollsBackAndSameReceiptCanRecoverOnce() throws Exception {
         doAnswer(call->{call.callRealMethod();throw new IllegalStateException("synthetic-local-failure");})
                 .when(points).earnPoint(eq(userId),eq(7L),anyString(),any());
-        assertThrows(IllegalStateException.class,this::confirm);assertSettled(100,0,0);assertCreated();
-        reset(points);assertEquals(200,confirm().status());assertEquals(200,confirm().status());assertSettled(98,7,1);verify(gateway,times(2)).confirm(any());
+        assertThrows(CustomException.class,this::confirm);assertHeld();assertCreated();
+        assertThrows(CustomException.class,this::confirm);
+        reset(points);assertEquals(200,service.reconcile(orderId).status());assertEquals(200,confirm().status());assertSettled(98,7,1);verify(gateway,times(1)).confirm(any());verify(gateway,times(1)).lookup(key);
     }
     @Test void concurrentSameOrderApprovalsOnlyContactProviderOnce() throws Exception {
         var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
         when(gateway.confirm(any())).thenAnswer(call->{entered.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IllegalStateException("Synthetic gateway wait timed out");return new PaymentConfirmationGateway.Result(200,receipt());});
         var executor=Executors.newFixedThreadPool(2);
-        try {var first=executor.submit(this::confirm);assertTrue(entered.await(10,TimeUnit.SECONDS));var second=executor.submit(this::confirm);release.countDown();assertEquals(200,first.get(20,TimeUnit.SECONDS).status());assertEquals(200,second.get(20,TimeUnit.SECONDS).status());}
+        try {var first=executor.submit(this::confirm);assertTrue(entered.await(10,TimeUnit.SECONDS));var second=executor.submit(this::confirm);var pending=assertThrows(ExecutionException.class,()->second.get(10,TimeUnit.SECONDS));assertEquals(ErrorCode.PAYMENT_PROCESSING,((CustomException)pending.getCause()).getErrorCode());release.countDown();assertEquals(200,first.get(20,TimeUnit.SECONDS).status());}
         finally {release.countDown();executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
         assertSettled(98,7,1);verify(gateway,times(1)).confirm(any());
     }
@@ -117,7 +129,7 @@ class LocalShopApprovalIntegrationTest {
 
     @Test void missingPointAccountIsPreparedBeforeProvider() throws Exception {
         tx.executeWithoutResult(status->em.remove(em.find(ShopPoint.class,pointId)));
-        when(gateway.confirm(any())).thenAnswer(call->{assertEquals(0L,em.createQuery("select p.balance from ShopPoint p where p.user.id=:id",Long.class).setParameter("id",userId).getSingleResult());return new PaymentConfirmationGateway.Result(200,receipt());});
+        when(gateway.confirm(any())).thenAnswer(call->{assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());assertEquals(0L,tx.<Long>execute(status->em.createQuery("select p.balance from ShopPoint p where p.user.id=:id",Long.class).setParameter("id",userId).getSingleResult()).longValue());return new PaymentConfirmationGateway.Result(200,receipt());});
         assertEquals(200,confirm().status());
         pointId=tx.execute(status->em.createQuery("select p.id from ShopPoint p where p.user.id=:id",Long.class).setParameter("id",userId).getSingleResult());
         assertSettled(98,7,1);
@@ -126,6 +138,86 @@ class LocalShopApprovalIntegrationTest {
         tx.executeWithoutResult(status->em.find(ShopPoint.class,pointId).setBalance(Long.MAX_VALUE));
         assertEquals(ErrorCode.PAYMENT_REVIEW_REQUIRED,assertThrows(CustomException.class,this::confirm).getErrorCode());
         assertSettled(100,Long.MAX_VALUE,0);assertCreated();verifyNoInteractions(gateway);
+    }
+
+    ApprovalAttempt prepared(){var decision=ledger.begin(key,providerId(),150);assertNull(decision.error());assertNotNull(decision.ticket());return decision.ticket();}
+    void expire(){now.addAndGet(120001L);}
+
+    @Test void durableHoldIsCommittedBeforeProviderWithoutOpenTransaction() throws Exception {
+        when(gateway.confirm(any())).thenAnswer(call->{
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            assertData(98,0,1,0,1);assertCreated();assertEquals(PaymentApprovalLedger.PENDING,attemptState());
+            return new PaymentConfirmationGateway.Result(200,receipt());
+        });
+        confirm();assertSettled(98,7,1);
+    }
+    @Test void timeoutBlocksReapprovalAndCancellationUntilLookupRecovery() throws Exception {
+        when(gateway.confirm(any())).thenThrow(new java.io.IOException("Synthetic response loss"));
+        assertThrows(CustomException.class,this::confirm);assertHeld();
+        assertThrows(CustomException.class,this::confirm);assertThrows(CustomException.class,()->orderService.cancelOrder(orderId));
+        mvc.perform(get("/api/payment/"+orderId+"/status").with(user(email).roles("USER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.canReconcile").value(true)).andExpect(jsonPath("$.processed").value(false));
+        mvc.perform(post("/api/payment/"+providerId()+"/reconcile").with(user(email).roles("USER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.processed").value(true));
+        assertSettled(98,7,1);verify(gateway,times(1)).confirm(any());verify(gateway,times(1)).lookup(key);verifyNoInteractions(webClientBuilder);
+    }
+    @Test void freshFacadeRecoversDurablePendingAttemptAfterLeaseExpires() throws Exception {
+        prepared();var restarted=new TossConfirmService(ledger,gateway);
+        assertEquals(ErrorCode.PAYMENT_PROCESSING,assertThrows(CustomException.class,()->restarted.confirmPayment(key,providerId(),150)).getErrorCode());
+        expire();assertEquals(200,restarted.reconcile(orderId).status());assertSettled(98,7,1);
+        verify(gateway,never()).confirm(any());verify(gateway,times(1)).lookup(key);
+    }
+    @Test void supersededWorkerCannotSettleOrOverwriteNewReconciliationClaim() {
+        var old=prepared();expire();var current=ledger.claimReconciliation(orderId).ticket();assertNotEquals(old.claim(),current.claim());
+        assertThrows(CustomException.class,()->ledger.settle(old,receipt()));ledger.markReview(old);
+        assertEquals(PaymentApprovalLedger.RECONCILING,attemptState());assertData(98,0,1,0,1);
+        ledger.settle(current,receipt());assertSettled(98,7,1);
+    }
+    @Test void missingPaymentLookupDoesNotReleaseReservedStock() throws Exception {
+        prepared();expire();when(gateway.lookup(key)).thenReturn(new PaymentConfirmationGateway.Result(404,new JSONObject()));
+        assertThrows(CustomException.class,()->service.reconcile(orderId));assertHeld();verify(gateway,never()).confirm(any());
+    }
+    @Test void provenTerminalFailureReleasesHoldOnceAndAllowsUnpaidCancellation() throws Exception {
+        prepared();expire();var body=receipt();body.put("status","ABORTED");when(gateway.lookup(key)).thenReturn(new PaymentConfirmationGateway.Result(200,body));
+        assertEquals(false,service.reconcile(orderId).body().get("processed"));assertEquals(PaymentApprovalLedger.DECLINED,attemptState());
+        service.reconcile(orderId);assertData(100,0,1,0,2);orderService.cancelOrder(orderId);
+        assertEquals(ShopOrder.Status.CANCELED,tx.execute(status->em.find(ShopOrder.class,orderId).getStatus()));
+        assertData(100,0,1,0,2);verify(gateway,times(1)).lookup(key);verify(gateway,never()).confirm(any());verifyNoInteractions(webClientBuilder);
+    }
+    @Test void partialCancellationLookupKeepsReservationForReview() throws Exception {
+        prepared();expire();var body=receipt();body.put("status","PARTIAL_CANCELED");body.put("balanceAmount",75);
+        when(gateway.lookup(key)).thenReturn(new PaymentConfirmationGateway.Result(200,body));
+        assertThrows(CustomException.class,()->service.reconcile(orderId));assertHeld();
+    }
+    @Test void reviewMarkerFailureStillLeavesRecoverableDurablePendingAttempt() throws Exception {
+        when(gateway.confirm(any())).thenThrow(new java.io.IOException());doThrow(new IllegalStateException("Synthetic DB failure")).when(ledger).markReview(any());
+        assertThrows(CustomException.class,this::confirm);assertEquals(PaymentApprovalLedger.PENDING,attemptState());assertData(98,0,1,0,1);
+        reset(ledger);expire();new TossConfirmService(ledger,gateway).reconcile(orderId);assertSettled(98,7,1);
+    }
+    @Test void changedOrderSnapshotBlocksLookupAndAutomaticRecovery() throws Exception {
+        prepared();expire();tx.executeWithoutResult(status->em.find(ShopOrder.class,orderId).setTotalAmount(new Money(new BigDecimal("151"),"KRW")));
+        assertThrows(CustomException.class,()->service.reconcile(orderId));assertData(98,0,1,0,1);verify(gateway,never()).lookup(anyString());
+    }
+    @Test void concurrentReconciliationOnlyLooksUpAndSettlesOnce() throws Exception {
+        prepared();expire();var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
+        when(gateway.lookup(key)).thenAnswer(call->{entered.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IllegalStateException("Synthetic wait timed out");return new PaymentConfirmationGateway.Result(200,receipt());});
+        var executor=Executors.newFixedThreadPool(2);
+        try{var first=executor.submit(()->service.reconcile(orderId));assertTrue(entered.await(10,TimeUnit.SECONDS));var other=executor.submit(()->service.reconcile(orderId));var error=assertThrows(ExecutionException.class,()->other.get(10,TimeUnit.SECONDS));assertEquals(ErrorCode.PAYMENT_PROCESSING,((CustomException)error.getCause()).getErrorCode());release.countDown();assertEquals(200,first.get(20,TimeUnit.SECONDS).status());}
+        finally{release.countDown();executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
+        assertSettled(98,7,1);verify(gateway,times(1)).lookup(key);verify(gateway,never()).confirm(any());
+    }
+
+    @Test void legacyPaidReceiptCanReplayWithoutNewEffects() {
+        tx.executeWithoutResult(status->{var order=em.find(ShopOrder.class,orderId);order.setStatus(ShopOrder.Status.PAID);
+            em.find(ShopProduct.class,productId).setStock(98);em.find(ShopPoint.class,pointId).setBalance(7L);
+            em.persist(ShopPaymentLog.builder().order(order).method("TOSS").status("PAID").pgTransactionId(key).rawPayload(receipt().toJSONString()).build());});
+        assertEquals(200,confirm().status());assertData(98,7,1,0,0);verifyNoInteractions(gateway);
+    }
+    @Test void legacyPaidLogOnCreatedOrderBlocksUnpaidCancellation() {
+        tx.executeWithoutResult(status->em.persist(ShopPaymentLog.builder().order(em.find(ShopOrder.class,orderId))
+                .method("TOSS").status("PAID").pgTransactionId(key).rawPayload(receipt().toJSONString()).build()));
+        assertThrows(CustomException.class,()->orderService.cancelOrder(orderId));assertData(100,0,1,0,0);assertCreated();
+        verifyNoInteractions(gateway,webClientBuilder);
     }
 
     @Test void competingOrdersCannotOversellSharedStock() throws Exception {

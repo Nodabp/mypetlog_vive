@@ -223,6 +223,21 @@ class LocalShopOwnershipIntegrationTest {
     @Test void publicProductCatalogueRemainsPublic() throws Exception {
         mvc.perform(get("/api/shop/products")).andExpect(status().isOk());
     }
+    @Test void recoveryEndpointsRequireAuthenticationAndOwnership() throws Exception {
+        mvc.perform(get("/api/payment/"+ownOrder.getId()+"/status")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/payment/"+ownOrder.getId()+"/reconcile")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/payment/"+otherOrder.getId()+"/status").with(actor())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/payment/"+otherOrder.getId()+"/reconcile").with(actor())).andExpect(status().isForbidden());
+        verifyNoInteractions(settlement,gateway);
+    }
+    @Test void ownerCanReadProgressAndRequestReadOnlyProviderReconciliation() throws Exception {
+        when(settlement.progress(ownOrder.getId())).thenReturn(new PaymentApprovalLedger.Progress("APPROVAL_REVIEW",false,true,false,"Synthetic review"));
+        var result=new JSONObject();result.put("processed",true);
+        when(settlement.reconcile(ownOrder.getId())).thenReturn(new PaymentConfirmationGateway.Result(200,result));
+        mvc.perform(get("/api/payment/"+ownOrder.getId()+"/status").with(actor())).andExpect(status().isOk()).andExpect(jsonPath("$.canReconcile").value(true));
+        mvc.perform(post("/api/payment/mypetlog1234567890_"+ownOrder.getId()+"/reconcile").with(actor())).andExpect(status().isOk()).andExpect(jsonPath("$.processed").value(true));
+        verifyNoInteractions(gateway);
+    }
     @Test void realLoginJwtAllowsOnlyItsOwnCart() throws Exception {
         String password="Synthetic-shop!"+UUID.randomUUID();
         actor.setPasswordHash(encoder.encode(password));

@@ -26,6 +26,7 @@ class ShopCancellationStateTest {
     @Mock ShopPointService pointService;
     @Mock WebClient.Builder webClientBuilder;
     @Mock jakarta.persistence.EntityManager entityManager;
+    @Mock PaymentApprovalLedger approvals;
     @InjectMocks ShopOrderItemService service;
 
     private ShopOrder order(ShopOrder.Status status) {
