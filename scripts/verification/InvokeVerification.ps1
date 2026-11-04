@@ -138,7 +138,7 @@ try {
         Invoke-Checked 'frontend-build' $node @((Join-Path $PSScriptRoot 'BuildFrontend.mjs')) $frontend
         $arguments = $gradle + @(':mypetlog-common-core:test','--tests','*SettingsPropertiesTest','--tests','*RuntimeSettingsValidatorTest','--tests','*JsonUtilsContractTest',
             ':mypetlog-api:test','--tests','*ApiSettingsConfigurationTest','--tests','*ProfileIsolationTest',
-            '--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest',
+            '--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest',
             ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest','--tests','*AdminSecurityContractTest','--tests','*AdminAccountIdentityTest',
             ':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'core-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
@@ -148,6 +148,7 @@ try {
             'com.mypetlog.mypetlogapi.config.ApiSettingsConfigurationTest','com.mypetlog.mypetlogapi.config.ProfileIsolationTest',
             'com.mypetlog.mypetlogapi.search.SearchSortPolicyTest','com.mypetlog.mypetlogapi.search.SearchSortHttpTest',
             'com.mypetlog.mypetlogapi.shop.ShopCancellationStateTest',
+            'com.mypetlog.mypetlogapi.shop.ShopPointRefundTest',
             'com.mypetlog.mypetlogadmin.config.AdminSettingsConfigurationTest','com.mypetlog.mypetlogadmin.config.AdminProfileIsolationTest',
             'com.mypetlog.mypetlogadmin.config.AdminTemplateContractTest',
             'com.mypetlog.mypetlogadmin.config.AdminSecurityContractTest',

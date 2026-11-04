@@ -26,6 +26,41 @@ public class ShopPointService {
     private final ShopPointAPIRepository pointRepo;
     private final ShopPointHistoryAPIRepository historyRepo;
     private final UserQueryService userQueryService;
+    private final jakarta.persistence.EntityManager entityManager;
+
+    private java.util.Optional<ShopPoint> lockedPoint(Long userId) {
+        var result=pointRepo.findForUpdateByUserId(userId);
+        result.ifPresent(entityManager::refresh);
+        return result;
+    }
+
+    /** Called within the order cancellation transaction, before any external refund. */
+    public void refundOrderPoints(ShopOrder order) {
+        var point=lockedPoint(order.getUsers().getId()).orElse(null);
+        long used=0,earned=0;
+        try {
+            for(var entry:historyRepo.findByOrderId(order.getId())) {
+                if(entry.getUser()==null || !order.getUsers().getId().equals(entry.getUser().getId())
+                        || entry.getAmount()==null || entry.getAmount()<0) throw review();
+                if(entry.getType()==ShopPointHistory.Type.USE) used=Math.addExact(used,entry.getAmount());
+                else if(entry.getType()==ShopPointHistory.Type.EARN) earned=Math.addExact(earned,entry.getAmount());
+                else throw review();
+            }
+            long requested=order.getUsedPoint()==null?0:order.getUsedPoint();
+            if(requested<0 || used!=requested) throw review();
+            if(point==null) {if(used!=0 || earned!=0) throw review();return;}
+            if(point.getBalance()==null || point.getBalance()<0) throw review();
+            long restored=Math.subtractExact(Math.addExact(point.getBalance(),used),earned);
+            if(restored<0) throw review();
+            point.setBalance(restored);pointRepo.save(point);
+            if(used>0) historyRepo.save(ShopPointHistory.builder().user(order.getUsers()).order(order)
+                    .type(ShopPointHistory.Type.EARN).amount(used).description("주문 취소 - 사용 포인트 복원").build());
+            if(earned>0) historyRepo.save(ShopPointHistory.builder().user(order.getUsers()).order(order)
+                    .type(ShopPointHistory.Type.EXPIRE).amount(earned).description("주문 취소 - 적립 포인트 회수").build());
+        } catch(ArithmeticException exception) {throw review();}
+    }
+
+    private CustomException review(){return new CustomException(ErrorCode.REFUND_REVIEW_REQUIRED);}
 
     // 현재 사용자 포인트 조회
     public ShopPointDTO getPointBalance(Long userId) {
@@ -42,7 +77,7 @@ public class ShopPointService {
     // 포인트 적립 (주문 기준)
     public void earnPoint(Long userId, Long amount, String description, ShopOrder order) {
         Users user = userQueryService.getCurrentUser(userId);
-        ShopPoint point = pointRepo.findByUserId(userId)
+        ShopPoint point = lockedPoint(userId)
                 .orElseGet(() -> ShopPoint.builder().user(user).balance(0L).build());
 
         point.setBalance(point.getBalance() + amount);
@@ -61,7 +96,7 @@ public class ShopPointService {
 
     // 포인트 사용
     public void usePoint(Long userId, Long amount, String description, ShopOrder order) {
-        ShopPoint point = pointRepo.findByUserId(userId)
+        ShopPoint point = lockedPoint(userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.INSUFFICIENT_POINT));
 
         if (point.getBalance() < amount) {
@@ -85,7 +120,7 @@ public class ShopPointService {
     // 포인트 취소/회수 (주문 취소 시)
     public void cancelPoint(Long userId, Long amount, String description, ShopOrder order) {
         Users user = userQueryService.getCurrentUser(userId);
-        ShopPoint point = pointRepo.findByUserId(userId)
+        ShopPoint point = lockedPoint(userId)
                 .orElseGet(() -> ShopPoint.builder().user(user).balance(0L).build());
 
         point.setBalance(point.getBalance() + amount);

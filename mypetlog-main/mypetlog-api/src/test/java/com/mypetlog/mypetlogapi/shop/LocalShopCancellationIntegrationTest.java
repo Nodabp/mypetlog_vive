@@ -33,6 +33,7 @@ class LocalShopCancellationIntegrationTest {
     static {if(!"jdbc:mysql://127.0.0.1:13306/mypetlog_integration".equals(System.getenv("SPRING_DATASOURCE_URL")))throw new IllegalStateException("Dedicated local DB required");}
     @Autowired EntityManager em;
     @Autowired MockMvc mvc;
+    @Autowired ShopOrderItemService orders;
     @MockitoBean WebClient.Builder webClientBuilder;
     @MockitoBean PaymentConfirmationGateway gateway;
     private ShopOrder order;
@@ -84,6 +85,48 @@ class LocalShopCancellationIntegrationTest {
         assertEquals(80L,em.find(ShopPoint.class,point.getId()).getBalance());
         assertEquals(1L,em.createQuery("select count(h) from ShopPointHistory h where h.order.id=:id",Long.class)
                 .setParameter("id",order.getId()).getSingleResult());
+        verifyNoInteractions(webClientBuilder,gateway);
+    }
+
+    @Test void cancellationRecoversActualHistoricalRewardsOnlyOnce() throws Exception {
+        em.persist(ShopPointHistory.builder().user(order.getUsers()).order(order).type(ShopPointHistory.Type.EARN)
+                .amount(30L).description("Synthetic historical rewards").build());em.flush();
+        Long id=order.getId();
+        mvc.perform(post("/api/order/items/"+id+"/cancel").with(user(email).roles("USER"))).andExpect(status().isOk());
+        em.flush();em.clear();
+        assertEquals(70L,em.find(ShopPoint.class,point.getId()).getBalance());
+        mvc.perform(post("/api/order/items/"+id+"/cancel").with(user(email).roles("USER"))).andExpect(status().isOk());
+        em.flush();em.clear();
+        assertEquals(70L,em.find(ShopPoint.class,point.getId()).getBalance());
+        assertEquals(4L,em.createQuery("select count(h) from ShopPointHistory h where h.order.id=:id",Long.class)
+                .setParameter("id",id).getSingleResult());
+        verifyNoInteractions(webClientBuilder,gateway);
+    }
+
+    @Test void insufficientRewardBalanceStopsPaidRefundBeforeAnyProviderCall() throws Exception {
+        point.setBalance(0L);order.setStatus(ShopOrder.Status.PAID);
+        em.persist(ShopPointHistory.builder().user(order.getUsers()).order(order).type(ShopPointHistory.Type.EARN)
+                .amount(30L).description("Synthetic spent rewards").build());em.flush();
+        mvc.perform(post("/api/order/items/"+order.getId()+"/cancel").with(user(email).roles("USER")))
+                .andExpect(status().isConflict());
+        assertEquals(0L,point.getBalance());assertEquals(ShopOrder.Status.PAID,order.getStatus());
+        verifyNoInteractions(webClientBuilder,gateway);
+    }
+
+    @Test void creatingUnpaidOrderDoesNotEarnRewards() {
+        var suffix=UUID.randomUUID().toString();
+        var vendor=com.mypetlog.entity.support.Vendor.builder().name("Synthetic "+suffix).type("SHOP").approved(true).build();em.persist(vendor);
+        var category=ShopCategory.builder().name("Synthetic "+suffix).active(true).build();em.persist(category);
+        var product=ShopProduct.builder().vendor(vendor).category(category).name("Synthetic "+suffix)
+                .price(new Money(new BigDecimal("100"),"KRW")).stock(100).active(true).build();em.persist(product);
+        em.persist(ShopCartItem.builder().users(order.getUsers()).product(product).quantity(2).build());em.flush();
+        var request=new com.mypetlog.mypetlogapi.shop.dto.order.CreateOrderRequest();
+        request.setCurrency("KRW");request.setUsedPoints(0L);request.setReceiverName("Synthetic recipient");
+        var created=orders.createOrderFromCart(order.getUsers().getId(),request);em.flush();em.clear();
+        assertEquals(ShopOrder.Status.CREATED,em.find(ShopOrder.class,created.getOrderId()).getStatus());
+        assertEquals(80L,em.find(ShopPoint.class,point.getId()).getBalance());
+        assertEquals(0L,em.createQuery("select count(h) from ShopPointHistory h where h.order.id=:id",Long.class)
+                .setParameter("id",created.getOrderId()).getSingleResult());
         verifyNoInteractions(webClientBuilder,gateway);
     }
 }

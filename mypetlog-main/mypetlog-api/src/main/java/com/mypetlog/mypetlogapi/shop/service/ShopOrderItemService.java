@@ -222,11 +222,7 @@ public class ShopOrderItemService {
         order.setDiscountAmount(new Money(totalDiscount, request.getCurrency()));
         orderRepo.save(order);
 
-        // 10. 포인트 적립 (예: 결제금액의 5%)
-        long earnPoint = finalAmount.multiply(new BigDecimal("0.05")).longValue();
-        if (earnPoint > 0) {
-            pointService.earnPoint(user.getId(), earnPoint, "주문 적립", order);
-        }
+        // Rewards are earned after payment, not while creating an unpaid order.
 
         // 11. 장바구니 비우기
         cartRepo.deleteAll(cartItems);
@@ -370,6 +366,10 @@ public class ShopOrderItemService {
             throw new CustomException(ErrorCode.ORDER_STATE_CONFLICT);
         }
 
+        // Reject insufficient or inconsistent point balances before contacting the provider.
+        // Any later exception rolls this adjustment back with the cancellation transaction.
+        pointService.refundOrderPoints(order);
+
         ShopPaymentLog paymentLog = null;
 
         if (paid) {
@@ -430,19 +430,6 @@ public class ShopOrderItemService {
             coupon.setUsedAt(null);
             coupon.setOrder(null);
             couponRepo.save(coupon);
-        }
-
-        // 7. 사용 포인트 롤백
-        if (order.getUsedPoint() != null && order.getUsedPoint() > 0) {
-            pointService.cancelPoint(order.getUsers().getId(), order.getUsedPoint(), "주문 취소 - 사용 포인트 복원", order);
-        }
-
-        // 8. 적립 포인트 회수
-        long earnedPoint = paid && order.getTotalAmount() != null
-                ? order.getTotalAmount().getAmount().multiply(new BigDecimal("0.05")).longValue()
-                : 0L;
-        if (earnedPoint > 0) {
-            pointService.cancelPoint(order.getUsers().getId(), earnedPoint, "주문 취소 - 적립 포인트 회수", order);
         }
 
         // 9. 주문 상태 변경

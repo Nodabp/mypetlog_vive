@@ -44,7 +44,7 @@ class ShopCancellationStateTest {
         service.cancelOrder(22L);
         assertEquals(100,product.getStock());
         assertEquals(ShopOrder.Status.CANCELED,order.getStatus());
-        verify(pointService).cancelPoint(11L,20L,"주문 취소 - 사용 포인트 복원",order);
+        verify(pointService).refundOrderPoints(order);
         verifyNoMoreInteractions(pointService);
         verifyNoInteractions(stockRepo,webClientBuilder);
     }
@@ -68,5 +68,14 @@ class ShopCancellationStateTest {
             assertEquals(status,order.getStatus());
         }
         verifyNoInteractions(orderItemRepo,stockRepo,couponRepo,pointService,webClientBuilder);
+    }
+
+    @Test void pointReviewStopsPaidCancellationBeforeProvider() {
+        var order=order(ShopOrder.Status.PAID);
+        doThrow(new CustomException(com.mypetlog.common.core.error.ErrorCode.REFUND_REVIEW_REQUIRED))
+                .when(pointService).refundOrderPoints(order);
+        assertThrows(CustomException.class,()->service.cancelOrder(22L));
+        assertEquals(ShopOrder.Status.PAID,order.getStatus());
+        verifyNoInteractions(webClientBuilder,orderItemRepo,stockRepo,couponRepo);
     }
 }
