@@ -21,6 +21,8 @@ ShopPointRefundTest는 실제 이력 기준 복원·차감, 잔액 부족 시 �
 
 `InvokeVerification.ps1 -Mode All -Offline` 결과 프런트 18개 + Core 98개 + DB 통합 106개 = 222개가 실패·오류·건너뜀 없이 통과했다. 린트·프로덕션 빌드·실제 JAR의 CSRF/미인증/OpenAPI/nosniff 검사도 통과했다. 결과는 Git 제외 `mypetlog-main/build/verification/runs/20261104-114720-716/`에 있다.
 
+후속 화면 확인에서 Checkout이 서버의 수동 확인 안내를 숨기고 일반 실패만 표시하는 것을 발견했다. 서버 메시지를 표시하도록 보완하고, 409 안내가 API 클라이언트에서 보존되고 새로고침 재시도를 유발하지 않는지 기존 프런트 테스트에 포함했다. 최종 프런트 18개·린트·빌드를 다시 통과했다. 로그는 Git 제외 `mypetlog-main/build/verification/point-frontend-*.log`에 있다.
+
 ## 남은 범위
 
 승인·후처리 서비스에 남은 중복 포인트 적립과 재고 차감, 승인 금액 계산, 실제 PG API 경로 및 멱등키 연동, PG 성공 후 DB 실패의 대사·복구는 후속 검수다. 이번 변경은 이러한 승인 흐름을 완성한 것이 아니다. 실제 병렬 부하·장애 주입과 운영 데이터 보정도 수행하지 않았다.

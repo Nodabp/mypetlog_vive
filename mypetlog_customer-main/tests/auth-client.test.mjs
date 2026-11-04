@@ -180,11 +180,13 @@ test('cart and order requests carry credentials and preserve ownership parameter
     assert.ok(seen[8].url.endsWith('/456/cancel'));assert.ok(seen[9].url.endsWith('/456/amount'));
 });
 
-test('shop ownership rejection is propagated without refresh or identity changes',async()=>{
+test('shop ownership and manual review rejections preserve messages without refresh',async()=>{
     fixture();let calls=0;
-    respond=async config=>{calls++;assert.ok(!config.url.endsWith('/refresh'));return response(config,403);};
+    const reviewMessage='포인트 내역 또는 잔액 확인이 필요해 자동 취소를 중단했습니다. 수동 확인이 필요합니다.';
+    respond=async config=>{calls++;assert.ok(!config.url.endsWith('/refresh'));return response(config,config.url.endsWith('/cancel')?409:403,{success:false,message:reviewMessage});};
     await assert.rejects(cartApi.getCartItems(999));await assert.rejects(cartApi.removeOneFromCart(999));
-    await assert.rejects(orderApi.getOrderDetails(999));await assert.rejects(orderItemApi.cancelOrder(999));
+    await assert.rejects(orderApi.getOrderDetails(999));
+    await assert.rejects(orderItemApi.cancelOrder(999),error=>{assert.equal(error.response.status,409);assert.equal(error.response.data.message,reviewMessage);return true;});
     await assert.rejects(paymentApi.getAmount(999));assert.equal(calls,5);
     assert.equal(getAccessToken(),'old-access');assert.equal(useUserStore.getState().user.nickname,'synthetic');
 });

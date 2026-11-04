@@ -76,7 +76,8 @@ export function CheckoutPage() {
                 navigate("/")
             })
             .catch(err => {
-                toast.error("주문 취소실패")
+                toast.error(typeof err.response?.data?.message === "string"
+                    ? err.response.data.message : "주문 취소실패")
                 console.error(err)
             });
     };
