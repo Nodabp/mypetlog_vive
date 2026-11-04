@@ -8,6 +8,7 @@ public enum ErrorCode {
 
     // 에러코드 1번 서버오류및 입력 검증 관련
     INVALID_INPUT(HttpStatus.BAD_REQUEST, "잘못된 입력입니다."),
+    ORDER_STATE_CONFLICT(HttpStatus.CONFLICT, "현재 주문 상태에서는 취소할 수 없습니다."),
     FILE_NOT_FOUND(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
     INVALID_OPTION_JSON(HttpStatus.BAD_REQUEST, "옵션 JSON 형식이 올바르지 않습니다."),

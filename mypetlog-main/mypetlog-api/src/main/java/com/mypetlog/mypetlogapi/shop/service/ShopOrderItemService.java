@@ -43,6 +43,8 @@ import java.util.stream.IntStream;
 @Transactional
 public class ShopOrderItemService {
 
+    private final jakarta.persistence.EntityManager entityManager;
+
 
     private final WebClient.Builder webClientBuilder;
     private final ShopCartItemAPIRepository cartRepo;
@@ -355,12 +357,22 @@ public class ShopOrderItemService {
     @Transactional
     public void cancelOrder(Long orderId) {
         // 1. 주문 조회
-        ShopOrder order = orderRepo.findById(orderId)
+        ShopOrder order = orderRepo.findForCancellation(orderId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
+        // Ownership checks/OSIV may already have loaded an older state in this context.
+        entityManager.refresh(order);
+
+        if (order.getStatus() == ShopOrder.Status.CANCELED || order.getStatus() == ShopOrder.Status.REFUNDED) {
+            return;
+        }
+        boolean paid = order.getStatus() == ShopOrder.Status.PAID;
+        if (!paid && order.getStatus() != ShopOrder.Status.CREATED) {
+            throw new CustomException(ErrorCode.ORDER_STATE_CONFLICT);
+        }
 
         ShopPaymentLog paymentLog = null;
 
-        if (order.getStatus() == ShopOrder.Status.PAID) {
+        if (paid) {
             // 2. 가장 최신 결제 로그 조회
             paymentLog = paymentLogRepo
                     .findTopByOrderIdOrderByCreatedAtDesc(orderId)
@@ -400,7 +412,7 @@ public class ShopOrderItemService {
         }
 
         // 5. 재고 복원
-        for (ShopOrderItem item : orderItemRepo.findByOrderId(orderId)) {
+        if (paid) for (ShopOrderItem item : orderItemRepo.findByOrderId(orderId)) {
             ShopProduct product = item.getProduct();
             product.setStock(product.getStock() + item.getQuantity());
             stockRepo.save(ShopStockHistory.builder()
@@ -426,7 +438,7 @@ public class ShopOrderItemService {
         }
 
         // 8. 적립 포인트 회수
-        long earnedPoint = order.getTotalAmount() != null
+        long earnedPoint = paid && order.getTotalAmount() != null
                 ? order.getTotalAmount().getAmount().multiply(new BigDecimal("0.05")).longValue()
                 : 0L;
         if (earnedPoint > 0) {
@@ -434,7 +446,7 @@ public class ShopOrderItemService {
         }
 
         // 9. 주문 상태 변경
-        order.setStatus(ShopOrder.Status.REFUNDED);
+        order.setStatus(paid ? ShopOrder.Status.REFUNDED : ShopOrder.Status.CANCELED);
         orderRepo.save(order);
     }
 

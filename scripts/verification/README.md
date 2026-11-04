@@ -87,7 +87,7 @@ DB 선택 테스트에는 실제 어드민 로그인·게시판 작성/수정/�
 ./scripts/verification/InvokeVerification.ps1 -Mode LocalDb -MySqlBin 'C:/Program Files/MySQL/MySQL Server 8.0/bin' -Offline
 ```
 
-`LocalDb`는 인증·가입·내 정보/배송지·반려동물·정렬 검색·어드민 게시판·장바구니/주문 소유권 통합 테스트와 두 contextLoads를 실행한다.
+`LocalDb`는 인증·가입·내 정보/배송지·반려동물·정렬 검색·어드민 게시판·장바구니/주문 소유권·주문 취소 상태 통합 테스트와 두 contextLoads를 실행한다.
 JAR도 빌드하고 실제 기동 후 어드민 `/login` 200, API 미인증 POST 401, `/v3/api-docs` 200과 기본 nosniff 보안 헤더를 확인한다.
 `-Mode All`은 Core와 LocalDb를 순서대로 실행한다. Gradle 검증을 동일 작업 폴더에서 동시에 실행하지 않는다.
 

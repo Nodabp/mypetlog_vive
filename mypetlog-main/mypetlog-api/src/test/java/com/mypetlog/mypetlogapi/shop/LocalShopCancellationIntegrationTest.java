@@ -1,0 +1,89 @@
+package com.mypetlog.mypetlogapi.shop;
+
+import com.mypetlog.entity.embed.Money;
+import com.mypetlog.entity.shop.*;
+import com.mypetlog.entity.shop.point.*;
+import com.mypetlog.entity.user.Users;
+import com.mypetlog.mypetlogapi.shop.service.*;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.test.web.servlet.MockMvc;
+import java.math.BigDecimal;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.clearInvocations;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@EnabledIfEnvironmentVariable(named="MYPETLOG_RUN_AUTH_TESTS",matches="true")
+@SpringBootTest(properties="spring.jpa.hibernate.ddl-auto=validate")
+@AutoConfigureMockMvc(print=MockMvcPrint.NONE)
+@Transactional
+class LocalShopCancellationIntegrationTest {
+    static {if(!"jdbc:mysql://127.0.0.1:13306/mypetlog_integration".equals(System.getenv("SPRING_DATASOURCE_URL")))throw new IllegalStateException("Dedicated local DB required");}
+    @Autowired EntityManager em;
+    @Autowired MockMvc mvc;
+    @MockitoBean WebClient.Builder webClientBuilder;
+    @MockitoBean PaymentConfirmationGateway gateway;
+    private ShopOrder order;
+    private ShopPoint point;
+    private String email;
+
+    @BeforeEach void fixture() {
+        // Application startup builds the shared client; measure cancellation calls only.
+        clearInvocations(webClientBuilder,gateway);
+        email="cancel-"+UUID.randomUUID()+"@example.invalid";
+        var user=Users.builder().email(email)
+                .nickname("Synthetic cancellation").enabled(true).locked(false).build();em.persist(user);
+        point=ShopPoint.builder().user(user).balance(80L).build();em.persist(point);
+        order=ShopOrder.builder().users(user).status(ShopOrder.Status.CREATED).usedPoint(20L)
+                .totalAmount(new Money(new BigDecimal("200"),"KRW"))
+                .discountAmount(new Money(new BigDecimal("20"),"KRW")).build();em.persist(order);
+        em.persist(ShopPointHistory.builder().user(user).order(order).type(ShopPointHistory.Type.USE)
+                .amount(20L).description("Synthetic use").build());em.flush();
+    }
+
+    @Test void unpaidCancellationRestoresUsedPointsExactlyOnceInDatabase() throws Exception {
+        Long id=order.getId();
+        mvc.perform(post("/api/order/items/"+id+"/cancel").with(user(email).roles("USER"))).andExpect(status().isOk());em.flush();em.clear();
+        assertEquals(ShopOrder.Status.CANCELED,em.find(ShopOrder.class,id).getStatus());
+        assertEquals(100L,em.find(ShopPoint.class,point.getId()).getBalance());
+        mvc.perform(post("/api/order/items/"+id+"/cancel").with(user(email).roles("USER"))).andExpect(status().isOk());em.flush();em.clear();
+        assertEquals(100L,em.find(ShopPoint.class,point.getId()).getBalance());
+        assertEquals(2L,em.createQuery("select count(h) from ShopPointHistory h where h.order.id=:id",Long.class)
+                .setParameter("id",id).getSingleResult());
+        verifyNoInteractions(webClientBuilder,gateway);
+    }
+
+    @Test void fulfillmentRejectionLeavesDatabaseUnchanged() throws Exception {
+        order.setStatus(ShopOrder.Status.SHIPPED);em.flush();
+        mvc.perform(post("/api/order/items/"+order.getId()+"/cancel").with(user(email).roles("USER"))).andExpect(status().isConflict());
+        // The participating transaction is rollback-only after rejection; inspect its unchanged state.
+        assertEquals(ShopOrder.Status.SHIPPED,order.getStatus());assertEquals(80L,point.getBalance());
+        verifyNoInteractions(webClientBuilder,gateway);
+    }
+
+    @Test void staleManagedOrderCannotRepeatCompletedCancellation() throws Exception {
+        em.createQuery("update ShopOrder o set o.status=:status where o.id=:id")
+                .setParameter("status",ShopOrder.Status.CANCELED).setParameter("id",order.getId()).executeUpdate();
+        assertEquals(ShopOrder.Status.CREATED,order.getStatus());
+        mvc.perform(post("/api/order/items/"+order.getId()+"/cancel").with(user(email).roles("USER")))
+                .andExpect(status().isOk());
+        em.flush();em.clear();
+        assertEquals(ShopOrder.Status.CANCELED,em.find(ShopOrder.class,order.getId()).getStatus());
+        assertEquals(80L,em.find(ShopPoint.class,point.getId()).getBalance());
+        assertEquals(1L,em.createQuery("select count(h) from ShopPointHistory h where h.order.id=:id",Long.class)
+                .setParameter("id",order.getId()).getSingleResult());
+        verifyNoInteractions(webClientBuilder,gateway);
+    }
+}
