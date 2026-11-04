@@ -40,7 +40,7 @@ import java.util.stream.IntStream;
 @Log4j2
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 public class ShopOrderItemService {
 
     private final jakarta.persistence.EntityManager entityManager;
@@ -52,6 +52,7 @@ public class ShopOrderItemService {
     private final ShopOrderItemAPIRepository orderItemRepo;
     private final ShopProductAPIRepository productRepo;
     private final ShopStockHistoryAPIRepository stockRepo;
+    private final OrderInventory inventory;
     private final ShopCouponIssueAPIRepository couponRepo;
     private final ShopUserCouponService couponService;
     private final ShopPointService pointService;
@@ -66,7 +67,7 @@ public class ShopOrderItemService {
 
     private final TossProperties tossProperties;
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public ShopOrderResponse createOrderFromCart(Long userid, CreateOrderRequest request) {
 
         // 0. 유저 조회
@@ -293,70 +294,14 @@ public class ShopOrderItemService {
                 .build();
     }
 
-    /* 토스 결제 승인 */
-    public void approveTossPayment(String paymentKey, Long orderId) {
-
-        WebClient client = webClientBuilder
-                .baseUrl("https://api.tosspayments.com/v2")
-                .build();
-
-        ShopOrder order = orderRepo.findById(orderId)
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-
-        String responseBody = client.post()
-                .uri("/payments/{paymentKey}", paymentKey)
-                .headers(headers -> headers.setBasicAuth(tossProperties.getSecretKey(), ""))
-                .bodyValue("{}")
-                .retrieve()
-                .onStatus(HttpStatusCode::isError, clientResponse ->
-                        clientResponse.bodyToMono(String.class)
-                                .flatMap(error -> Mono.error(new CustomException(ErrorCode.PAYMENT_FAIL)))
-                )
-                .bodyToMono(String.class)
-                .block(); // 동기 처리
-
-        // 결제 로그 저장
-        ShopPaymentLog log = ShopPaymentLog.builder()
-                .order(order)
-                .method("TOSS")
-                .status("PAID")
-                .pgTransactionId(paymentKey)
-                .rawPayload(responseBody)
-                .build();
-        paymentLogRepo.save(log);
-
-        // 주문 상태 변경
-        order.setStatus(ShopOrder.Status.PAID);
-        orderRepo.save(order);
-
-        // 재고 차감
-        for (ShopOrderItem item : orderItemRepo.findByOrderId(orderId)) {
-            ShopProduct product = item.getProduct();
-            product.setStock(product.getStock() - item.getQuantity());
-            stockRepo.save(ShopStockHistory.builder()
-                    .product(product)
-                    .changeQty(-item.getQuantity())
-                    .reason("ORDER")
-                    .changedBy(order.getUsers())
-                    .build());
-        }
-
-        // 포인트 적립
-        long earnAmount = order.getTotalAmount().getAmount()
-                .multiply(new BigDecimal("0.05")).longValue();
-        if (earnAmount > 0) {
-            pointService.earnPoint(order.getUsers().getId(), earnAmount, "주문 적립", order);
-        }
-    }
-
     /* 주문 취소(결제 취소 + 재고/쿠폰/포인트 롤백) */
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void cancelOrder(Long orderId) {
         // 1. 주문 조회
         ShopOrder order = orderRepo.findForCancellation(orderId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
         // Ownership checks/OSIV may already have loaded an older state in this context.
-        entityManager.refresh(order);
+        entityManager.refresh(order,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
 
         if (order.getStatus() == ShopOrder.Status.CANCELED || order.getStatus() == ShopOrder.Status.REFUNDED) {
             return;
@@ -370,6 +315,7 @@ public class ShopOrderItemService {
         // Any later exception rolls this adjustment back with the cancellation transaction.
         pointService.refundOrderPoints(order);
 
+        var allocations = paid ? inventory.lock(orderId, false) : java.util.List.<OrderInventory.Allocation>of();
         ShopPaymentLog paymentLog = null;
 
         if (paid) {
@@ -411,17 +357,7 @@ public class ShopOrderItemService {
             paymentLogRepo.save(refundLog);
         }
 
-        // 5. 재고 복원
-        if (paid) for (ShopOrderItem item : orderItemRepo.findByOrderId(orderId)) {
-            ShopProduct product = item.getProduct();
-            product.setStock(product.getStock() + item.getQuantity());
-            stockRepo.save(ShopStockHistory.builder()
-                    .product(product)
-                    .changeQty(item.getQuantity())
-                    .reason("REFUND")
-                    .changedBy(order.getUsers())
-                    .build());
-        }
+        if (paid) inventory.apply(order, allocations, false);
 
         // 6. 쿠폰 롤백
         if (order.getCouponIssue() != null && Boolean.TRUE.equals(order.getCouponIssue().getUsed())) {
@@ -438,9 +374,7 @@ public class ShopOrderItemService {
     }
 
     public long calculateTotalAmount(Long orderId) {
-        List<ShopOrderItem> items = orderItemRepo.findByOrderId(orderId);
-        return items.stream()
-                .mapToLong(item -> item.getQuantity() * item.getUnitPrice().getAmount().longValue())
-                .sum();
+        return OrderPaymentAmount.value(orderRepo.findById(orderId)
+                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND)));
     }
 }

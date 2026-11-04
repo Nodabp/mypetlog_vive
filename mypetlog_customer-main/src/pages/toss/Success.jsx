@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {confirmPayment} from "../../api/paymentApi/tossApi.jsx";
+import {paymentFailurePath} from "./paymentResult.js";
 
 
 export function SuccessPage() {
@@ -18,8 +19,7 @@ export function SuccessPage() {
             const { ok, data } = await confirmPayment(baseData, "payReceive");
 
             if (!ok) {
-                await confirmPayment(baseData, "orderFail");
-                navigate(`/fail?message=${data.message}&code=${data.code}`);
+                navigate(paymentFailurePath(data));
                 return;
             }
 

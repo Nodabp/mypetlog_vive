@@ -138,7 +138,7 @@ try {
         Invoke-Checked 'frontend-build' $node @((Join-Path $PSScriptRoot 'BuildFrontend.mjs')) $frontend
         $arguments = $gradle + @(':mypetlog-common-core:test','--tests','*SettingsPropertiesTest','--tests','*RuntimeSettingsValidatorTest','--tests','*JsonUtilsContractTest',
             ':mypetlog-api:test','--tests','*ApiSettingsConfigurationTest','--tests','*ProfileIsolationTest',
-            '--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest',
+            '--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest','--tests','*ShopApprovalReplayTest','--tests','*OrderPaymentAmountTest',
             ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest','--tests','*AdminSecurityContractTest','--tests','*AdminAccountIdentityTest',
             ':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'core-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
@@ -149,6 +149,7 @@ try {
             'com.mypetlog.mypetlogapi.search.SearchSortPolicyTest','com.mypetlog.mypetlogapi.search.SearchSortHttpTest',
             'com.mypetlog.mypetlogapi.shop.ShopCancellationStateTest',
             'com.mypetlog.mypetlogapi.shop.ShopPointRefundTest',
+            'com.mypetlog.mypetlogapi.shop.ShopApprovalReplayTest','com.mypetlog.mypetlogapi.shop.OrderPaymentAmountTest',
             'com.mypetlog.mypetlogadmin.config.AdminSettingsConfigurationTest','com.mypetlog.mypetlogadmin.config.AdminProfileIsolationTest',
             'com.mypetlog.mypetlogadmin.config.AdminTemplateContractTest',
             'com.mypetlog.mypetlogadmin.config.AdminSecurityContractTest',
@@ -202,6 +203,7 @@ try {
             'com.mypetlog.mypetlogapi.login.LocalPetIntegrationTest','com.mypetlog.mypetlogapi.search.LocalSearchSortIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopOwnershipIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopCancellationIntegrationTest',
+            'com.mypetlog.mypetlogapi.shop.LocalShopApprovalIntegrationTest',
             'com.mypetlog.mypetlogapi.MypetlogApiApplicationTests')
         $arguments = $gradle + @(':mypetlog-api:test')
         foreach ($suite in $localSuites) { $arguments += @('--tests', $suite) }

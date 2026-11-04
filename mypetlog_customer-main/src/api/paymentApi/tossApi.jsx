@@ -18,9 +18,11 @@ export async function confirmPayment(data, status) {
         });
         const json = await response.json();
         return { ok: response.ok, data: json };
-    } catch (error) {
-        console.log("결제 확인 요청 실패", error);
-        return { ok: false, data: { message: "Network Error", code: 500 } };
+    } catch {
+        return { ok: false, data: {
+            message: "결제 결과를 확인하지 못했습니다. 결제 내역 확인 후 문의해 주세요.",
+            code: "PAYMENT_REVIEW_REQUIRED",
+        } };
     }
 }
 

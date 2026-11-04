@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 public class ShopPointService {
 
     private final ShopPointAPIRepository pointRepo;
@@ -30,7 +30,7 @@ public class ShopPointService {
 
     private java.util.Optional<ShopPoint> lockedPoint(Long userId) {
         var result=pointRepo.findForUpdateByUserId(userId);
-        result.ifPresent(entityManager::refresh);
+        result.ifPresent(point->entityManager.refresh(point,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE));
         return result;
     }
 
@@ -61,6 +61,24 @@ public class ShopPointService {
     }
 
     private CustomException review(){return new CustomException(ErrorCode.REFUND_REVIEW_REQUIRED);}
+
+    public void prepareOrderReward(ShopOrder order,long reward) {
+        try {
+            long used=0;
+            for(var entry:historyRepo.findByOrderId(order.getId())) {
+                if(entry.getUser()==null || !order.getUsers().getId().equals(entry.getUser().getId())
+                        || entry.getType()!=ShopPointHistory.Type.USE || entry.getAmount()==null || entry.getAmount()<0)
+                    throw new CustomException(ErrorCode.PAYMENT_REVIEW_REQUIRED);
+                used=Math.addExact(used,entry.getAmount());
+            }
+            if(used!=(order.getUsedPoint()==null?0:order.getUsedPoint()) || reward<0)
+                throw new CustomException(ErrorCode.PAYMENT_REVIEW_REQUIRED);
+            var point=lockedPoint(order.getUsers().getId()).orElseGet(()->pointRepo.saveAndFlush(
+                    ShopPoint.builder().user(order.getUsers()).balance(0L).build()));
+            if(point.getBalance()==null || point.getBalance()<0 || Math.addExact(point.getBalance(),reward)<0)
+                throw new CustomException(ErrorCode.PAYMENT_REVIEW_REQUIRED);
+        } catch(ArithmeticException exception){throw new CustomException(ErrorCode.PAYMENT_REVIEW_REQUIRED);}
+    }
 
     // 현재 사용자 포인트 조회
     public ShopPointDTO getPointBalance(Long userId) {

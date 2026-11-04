@@ -23,6 +23,7 @@ public class PaymentConfirmationGateway {
             connection.setConnectTimeout(10000);connection.setReadTimeout(30000);
             connection.setRequestProperty("Authorization","Basic "+Base64.getEncoder().encodeToString((properties.getSecretKey()+":").getBytes(StandardCharsets.UTF_8)));
             connection.setRequestProperty("Content-Type","application/json");
+            connection.setRequestProperty("Idempotency-Key",idempotencyKey(request.get("orderId").toString()));
             connection.setRequestMethod("POST");connection.setDoOutput(true);
             try(var output=connection.getOutputStream()){output.write(request.toJSONString().getBytes(StandardCharsets.UTF_8));}
             int status=connection.getResponseCode();
@@ -30,5 +31,8 @@ public class PaymentConfirmationGateway {
                 return new Result(status,(JSONObject)new JSONParser().parse(reader));
             }
         } finally {connection.disconnect();}
+    }
+    public static String idempotencyKey(String orderId) {
+        return java.util.UUID.nameUUIDFromBytes(("mypetlog-confirm:"+orderId).getBytes(StandardCharsets.UTF_8)).toString();
     }
 }

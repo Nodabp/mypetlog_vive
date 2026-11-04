@@ -27,6 +27,7 @@ const cartApi = await server.ssrLoadModule('/src/api/shopApi/shopCartItemApi.js'
 const orderApi = await server.ssrLoadModule('/src/api/shopApi/shopOrderApi.js');
 const orderItemApi = await server.ssrLoadModule('/src/api/shopApi/shopOrderItemApi.js');
 const paymentApi = await server.ssrLoadModule('/src/api/paymentApi/tossApi.jsx');
+const paymentResult = await server.ssrLoadModule('/src/pages/toss/paymentResult.js');
 after(() => server.close());
 const url = path => `http://127.0.0.1:8081/api/${path}`;
 function response(config, status=200, data={success:true}) {
@@ -203,4 +204,21 @@ test('payment confirmation sends frontend string amount and keeps HTTP rejection
         const result=await paymentApi.confirmPayment({paymentKey:'synthetic-key',orderId:'mypetlog1234567890_456',amount:'200'},'PAID');
         assert.equal(result.ok,false);assert.equal(result.data.code,'NO_PERMISSION');
     } finally {globalThis.fetch=originalFetch;}
+});
+
+test('ambiguous payment network failure is not retried or treated as completion',async()=>{
+    fixture();const originalFetch=globalThis.fetch;let calls=0;
+    try {
+        globalThis.fetch=async()=>{calls++;throw new Error('Synthetic connection loss');};
+        const result=await paymentApi.confirmPayment({paymentKey:'synthetic-key',orderId:'mypetlog1234567890_456',amount:'200'},'payReceive');
+        assert.equal(calls,1);assert.equal(result.ok,false);assert.equal(result.data.code,'PAYMENT_REVIEW_REQUIRED');
+        assert.match(result.data.message,/결제 내역 확인/);
+    } finally {globalThis.fetch=originalFetch;}
+});
+
+test('payment failure guidance uses the registered route and preserves encoded text',()=>{
+    const message='상태 확인 & 문의? order=123 #보존';
+    const target=new URL(paymentResult.paymentFailurePath({message,code:'PAYMENT_REVIEW_REQUIRED'}),window.location.origin);
+    assert.equal(target.pathname,'/toss/fail');assert.equal(target.searchParams.get('message'),message);
+    assert.equal(target.searchParams.get('code'),'PAYMENT_REVIEW_REQUIRED');assert.equal(target.hash,'');
 });

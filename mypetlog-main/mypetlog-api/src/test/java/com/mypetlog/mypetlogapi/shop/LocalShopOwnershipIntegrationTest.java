@@ -68,9 +68,10 @@ class LocalShopOwnershipIntegrationTest {
         em.flush();
         when(financial.calculateTotalAmount(anyLong())).thenReturn(200L);
         when(financial.createOrderFromCart(eq(actor.getId()),any())).thenReturn(ShopOrderResponse.builder().orderId(ownOrder.getId()).build());
-        when(settlement.confirmPayment(anyString(),anyLong())).thenReturn(true);
+
         var body=new JSONObject();body.put("status","SYNTHETIC");
-        when(gateway.confirm(any())).thenReturn(new PaymentConfirmationGateway.Result(200,body));
+        body.put("processed",true);
+        when(settlement.confirmPayment(anyString(),anyString(),anyLong())).thenReturn(new PaymentConfirmationGateway.Result(200,body));
     }
     private Money money(){return new Money(new BigDecimal("100.0000"),"KRW");}
     private ShopOrder order(Users owner,String recipient){
@@ -205,8 +206,8 @@ class LocalShopOwnershipIntegrationTest {
     @Test void ownedConfirmationDispatchesThroughFakeGatewayOnly() throws Exception {
         mvc.perform(post("/api/payment/confirm").with(actor()).contentType(MediaType.APPLICATION_JSON).content(confirmation(ownOrder.getId(),200)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.processed").value(true));
-        verify(gateway).confirm(argThat(body->body.get("orderId").equals("mypetlog1234567890_"+ownOrder.getId())));
-        verify(financial).approveTossPayment("synthetic-payment-key",ownOrder.getId());verify(settlement).confirmPayment("synthetic-payment-key",ownOrder.getId());
+        verify(settlement).confirmPayment("synthetic-payment-key","mypetlog1234567890_"+ownOrder.getId(),200L);
+        verifyNoInteractions(gateway);
     }
     @Test void wrongAmountAndMalformedConfirmationNeverCallGateway() throws Exception {
         mvc.perform(post("/api/payment/confirm").with(actor()).contentType(MediaType.APPLICATION_JSON).content(confirmation(ownOrder.getId(),201))).andExpect(status().isBadRequest());
@@ -214,10 +215,10 @@ class LocalShopOwnershipIntegrationTest {
         verifyNoInteractions(gateway,settlement);
     }
     @Test void providerFailureDoesNotLeakInternalDetails() throws Exception {
-        when(gateway.confirm(any())).thenThrow(new java.io.IOException("synthetic-private-error"));
+        when(settlement.confirmPayment(anyString(),anyString(),anyLong())).thenThrow(new IllegalStateException("synthetic-private-error"));
         mvc.perform(post("/api/payment/confirm").with(actor()).contentType(MediaType.APPLICATION_JSON).content(confirmation(ownOrder.getId(),200)))
                 .andExpect(status().isInternalServerError()).andExpect(content().string(not(containsString("synthetic-private-error"))));
-        verify(financial,never()).approveTossPayment(anyString(),anyLong());verifyNoInteractions(settlement);
+        verify(financial,never()).cancelOrder(anyLong());verifyNoInteractions(gateway);
     }
     @Test void publicProductCatalogueRemainsPublic() throws Exception {
         mvc.perform(get("/api/shop/products")).andExpect(status().isOk());
