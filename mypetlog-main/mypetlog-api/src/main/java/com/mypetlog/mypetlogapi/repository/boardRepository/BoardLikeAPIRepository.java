@@ -11,5 +11,8 @@ public interface BoardLikeAPIRepository extends JpaRepository<BoardLike, Long> {
     Long countByBoardId(Long boardId);
     boolean existsByBoardIdAndUsersId(Long boardId, Long userId);
 
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("delete from BoardLike l where l.board.id=:boardId")
+    void deleteForBoard(@org.springframework.data.repository.query.Param("boardId") Long boardId);
     BoardLike findByBoard(Board board);
 }

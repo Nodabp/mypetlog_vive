@@ -5,35 +5,37 @@ export default function PageComponent({ serverData, movePage }) {
         <div className="m-4 sm:m-6 flex flex-wrap justify-center gap-1 sm:gap-2">
             {/* 이전 버튼 */}
             {serverData.hasPrev && (
-                <div
+                <button type="button"
                     className="px-2 py-1 sm:px-3 sm:py-2 border rounded disabled:opacity-50 cursor-pointer hover:bg-gray-200 text-sm sm:text-base"
                     onClick={() => movePage(serverData.current - 1)}
                 >
                     Prev
-                </div>
+                </button>
             )}
 
             {/* 페이지 번호 */}
             {serverData.pageNumList.map((pageNum) => (
-                <div
+                <button type="button"
                     key={pageNum}
+                    aria-label={`${pageNum} 페이지`}
+                    aria-current={serverData.current === pageNum ? "page" : undefined}
                     className={`px-2 py-1 sm:px-3 sm:py-2 border rounded cursor-pointer text-sm sm:text-base
                     ${serverData.current === pageNum ? "bg-indigo-500 text-white" : "bg-white text-gray-700"}
                     hover:bg-indigo-100`}
                     onClick={() => movePage(pageNum)}
                 >
                     {pageNum}
-                </div>
+                </button>
             ))}
 
             {/* 다음 버튼 */}
             {serverData.hasNext && (
-                <div
+                <button type="button"
                     className="px-2 py-1 sm:px-3 sm:py-2 border rounded disabled:opacity-50 cursor-pointer hover:bg-gray-200 text-sm sm:text-base"
                     onClick={() => movePage(serverData.current + 1)}
                 >
                     Next
-                </div>
+                </button>
             )}
         </div>
     );

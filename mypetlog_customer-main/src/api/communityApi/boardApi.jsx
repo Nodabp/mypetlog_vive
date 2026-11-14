@@ -4,6 +4,15 @@ import {getAccessToken} from "../../hooks/store/tokenStore.jsx";
 
 const prefix = `${API_SERVER_HOST}/api/boards`
 
+export const replaceBoardImages = async (boardId, files) => {
+    const form = new FormData();
+    files.forEach(file => form.append('files', file));
+    const response = await axios.put(`${prefix}/${boardId}/files`, form, {
+        headers: {Authorization: `Bearer ${getAccessToken()}`}, withCredentials: true,
+    });
+    return response.data;
+};
+
 export const getOne = async (id) => {
     const res = await axios.get(`${prefix}/${id}`, {
         headers: {

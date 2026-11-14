@@ -38,7 +38,7 @@ class SearchSortHttpTest {
                 mock(ShopDiscountPolicyAPIRepository.class));
         var orders = new ShopOrderService(orderRepo, mock(ShopOrderItemAPIRepository.class), query);
         var mvc = MockMvcBuilders.standaloneSetup(
-                new BoardController(boards, mock(BoardFileService.class), mock(UserQueryService.class)),
+                new BoardController(boards, mock(BoardFileService.class), mock(com.mypetlog.mypetlogapi.board.security.CommunityOwnership.class)),
                 new ShopProductController(products, mock(ShopCategoryService.class)),
                 new ShopOrderController(orders, mock(com.mypetlog.mypetlogapi.shop.security.ShopOwnership.class)))
                 .setControllerAdvice(new SearchSortExceptionHandler()).build();

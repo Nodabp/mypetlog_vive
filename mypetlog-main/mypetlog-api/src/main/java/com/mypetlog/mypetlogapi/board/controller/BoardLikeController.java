@@ -17,12 +17,14 @@ import org.springframework.web.bind.annotation.*;
 public class BoardLikeController {
 
     private final BoardLikeService boardLikeService;
+    private final com.mypetlog.mypetlogapi.board.security.CommunityOwnership ownership;
 
     @Operation(summary = "게시글 좋아요 등록", description = "특정 게시글에 좋아요를 추가합니다.")
     @PostMapping
     public ResponseEntity<ApiResponse<BoardLikeDTO>> like(@PathVariable Long boardId,
-                                                          @RequestParam Long userId
+                                                          @RequestParam Long userId, org.springframework.security.core.Authentication auth
     ) {
+        userId=ownership.author(auth, userId);
         BoardLikeDTO dto = BoardLikeDTO.builder()
                 .boardId(boardId)
                 .userId(userId)
@@ -35,8 +37,9 @@ public class BoardLikeController {
     @DeleteMapping("/{userId}")
     public ResponseEntity<ApiResponse<Void>> unlike(
             @PathVariable Long boardId,
-            @PathVariable Long userId
+            @PathVariable Long userId, org.springframework.security.core.Authentication auth
     ) {
+        ownership.author(auth, userId);
         boardLikeService.unlike(boardId, userId);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
@@ -46,8 +49,9 @@ public class BoardLikeController {
     @GetMapping("/check")
     public ResponseEntity<ApiResponse<Boolean>> hasLiked(
             @PathVariable Long boardId,
-            @RequestParam Long userId
+            @RequestParam Long userId, org.springframework.security.core.Authentication auth
     ) {
+        ownership.author(auth, userId);
         boolean liked = boardLikeService.hasUserLiked(boardId, userId);
         return ResponseEntity.ok(ApiResponse.success(liked));
     }

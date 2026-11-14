@@ -45,6 +45,9 @@ axios.interceptors.request.use(async config => {
         if (refreshPromise) await refreshPromise;
         const token = getAccessToken();
         if (token) config.headers.Authorization = `Bearer ${token}`;
+        else if (/^Bearer\s*(?:null|undefined)?$/i.test(config.headers.Authorization ?? '')) {
+            delete config.headers.Authorization;
+        }
     }
     return config;
 });

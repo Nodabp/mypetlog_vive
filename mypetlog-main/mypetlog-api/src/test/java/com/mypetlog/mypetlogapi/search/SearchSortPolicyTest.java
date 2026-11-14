@@ -60,6 +60,10 @@ class SearchSortPolicyTest {
         request.setPage(null);
         request.setSize(-1);
         request.setAsc(null);
+        if (policy == SearchSortPolicy.BOARD || policy == SearchSortPolicy.COMMENT) {
+            assertThrows(com.mypetlog.common.core.error.CustomException.class, () -> policy.pageable(request));
+            return;
+        }
         var pageable = policy.pageable(request);
         assertEquals(0, pageable.getPageNumber());
         assertEquals(10, pageable.getPageSize());

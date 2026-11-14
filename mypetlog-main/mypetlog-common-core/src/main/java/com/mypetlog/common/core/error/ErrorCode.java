@@ -48,6 +48,7 @@ public enum ErrorCode {
     PAYMENT_AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "가격이 틀립니다."),
 
     // 에러코드 6번 마켓(댓글/찜/거래) 관련 추가
+    COMMENT_HAS_REPLIES(HttpStatus.CONFLICT, "답글이 있는 댓글은 삭제할 수 없습니다."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
     NO_PERMISSION(HttpStatus.FORBIDDEN, "권한이 없습니다."),
     FAVORITE_NOT_FOUND(HttpStatus.NOT_FOUND, "찜 내역을 찾을 수 없습니다."),

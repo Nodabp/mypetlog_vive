@@ -11,6 +11,12 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface BoardCommentAPIRepository extends JpaRepository<BoardComment, Long> {
+    Long countByBoardId(Long boardId);
+    boolean existsByParentId(Long parentId);
+    @Modifying @Query("update BoardComment c set c.parent=null where c.board.id=:boardId")
+    void detachParents(@Param("boardId") Long boardId);
+    @Modifying @Query("delete from BoardComment c where c.board.id=:boardId")
+    void deleteForBoard(@Param("boardId") Long boardId);
     // 페이징 적용
     Page<BoardComment> findByBoardId(Long boardId, Pageable pageable);
     // 비페이징

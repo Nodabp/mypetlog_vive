@@ -1,3 +1,4 @@
+import {photoSelectionError} from '../src/components/common/photoPolicy.js';
 import {test, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
@@ -28,6 +29,7 @@ const orderApi = await server.ssrLoadModule('/src/api/shopApi/shopOrderApi.js');
 const orderItemApi = await server.ssrLoadModule('/src/api/shopApi/shopOrderItemApi.js');
 const paymentApi = await server.ssrLoadModule('/src/api/paymentApi/tossApi.jsx');
 const paymentResult = await server.ssrLoadModule('/src/pages/toss/paymentResult.js');
+const boardApi = await server.ssrLoadModule('/src/api/communityApi/boardApi.jsx');
 after(() => server.close());
 const url = path => `http://127.0.0.1:8081/api/${path}`;
 function response(config, status=200, data={success:true}) {
@@ -244,4 +246,33 @@ test('progress and reconciliation requests keep credentials without calling appr
     fixture();const seen=[];respond=async config=>{assert.equal(config.headers.Authorization,'Bearer old-access');assert.equal(config.withCredentials,true);seen.push(config);return response(config,200,{status:'APPROVAL_REVIEW',processed:false});};
     await paymentApi.getPaymentProgress('mypetlog1234567890_456');await paymentApi.reconcilePayment('mypetlog1234567890_456');
     assert.deepEqual(seen.map(config=>config.method),['get','post']);assert.ok(seen[0].url.endsWith('/456/status') || seen[0].url.endsWith('_456/status'));assert.ok(seen[1].url.endsWith('_456/reconcile'));
+});
+
+test('photo selection accepts supported photos and rejects documents, disguised types, empty and oversized files', () => {
+    const photo = {name: '사진.JPG', type: 'image/jpeg', size: 1024};
+    assert.equal(photoSelectionError([photo]), '');
+    assert.equal(photoSelectionError([{...photo, type: ''}]), '');
+    for (const file of [
+        {...photo, name: 'document.pdf'}, {...photo, name: 'vector.svg', type: 'image/svg+xml'},
+        {...photo, type: 'application/pdf'}, {...photo, size: 0}, {...photo, size: 10 * 1024 * 1024 + 1},
+    ]) assert.notEqual(photoSelectionError([file]), '');
+    assert.notEqual(photoSelectionError(Array(6).fill(photo)), '');
+    assert.notEqual(photoSelectionError([photo, photo], 1), '');
+    assert.equal(photoSelectionError([{...photo, size: 10 * 1024 * 1024}]), '');
+});
+
+test('community photo replacement sends one authenticated PUT and preserves server failures', async () => {
+    fixture();
+    const photo = new File(['synthetic'], 'photo.png', {type:'image/png'});
+    respond = async config => {
+        assert.equal(config.method, 'put');
+        assert.equal(config.url, url('boards/601/files'));
+        assert.equal(config.headers.Authorization, 'Bearer old-access');
+        assert.equal(config.data.getAll('files').length, 1);
+        assert.equal(config.data.get('files').name, 'photo.png');
+        return response(config, 200, [{fileName:'new.png'}]);
+    };
+    assert.equal((await boardApi.replaceBoardImages(601, [photo]))[0].fileName, 'new.png');
+    respond = async config => response(config,403,{success:false,message:'권한이 없습니다.'});
+    await assert.rejects(() => boardApi.replaceBoardImages(601,[photo]), error => error.response.status === 403);
 });

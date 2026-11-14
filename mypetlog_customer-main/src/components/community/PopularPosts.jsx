@@ -3,9 +3,15 @@ import { ImFire } from "react-icons/im";
 import { FaCircleUser, FaCommentDots } from "react-icons/fa6";
 import { IoHeart } from "react-icons/io5";
 
-export default function PopularPosts({ popularPosts, categoryMap }) {
+export default function PopularPosts({ popularPosts, categoryMap, loading = false, error = false }) {
+    if (loading) {
+        return <div role="status" className="text-center text-gray-500 py-6">인기글 데이터를 불러오는 중입니다...</div>;
+    }
+    if (error) {
+        return <div role="alert" className="text-center text-gray-500 py-6">인기글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>;
+    }
     if (!popularPosts || popularPosts.length === 0) {
-        return <div className="text-center text-gray-500 py-6">인기글 데이터를 불러오는 중입니다...</div>;
+        return <div className="text-center text-gray-500 py-6">아직 인기글이 없습니다.</div>;
     }
 
     return (

@@ -7,14 +7,24 @@ import com.mypetlog.mypetlogapi.board.dto.BoardLikeDTO;
 import com.mypetlog.mypetlogapi.repository.boardRepository.BoardAPIRepository;
 import com.mypetlog.mypetlogapi.repository.boardRepository.BoardLikeAPIRepository;
 import com.mypetlog.mypetlogapi.repository.loginRepository.UserAPIRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(isolation=Isolation.READ_COMMITTED)
 public class BoardLikeService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+    private Board lockBoard(Long id) {
+        com.mypetlog.mypetlogapi.board.security.CommunityOwnership.positive(id);
+        Board board=boardAPIRepository.findForUpdate(id).orElseThrow(()->new com.mypetlog.common.core.error.CustomException(com.mypetlog.common.core.error.ErrorCode.BOARD_NOT_FOUND));
+        entityManager.refresh(board);
+        return board;
+    }
+
 
     private final BoardLikeAPIRepository BoardLikeAPIRepository;
     private final BoardAPIRepository boardAPIRepository;
@@ -43,17 +53,11 @@ public class BoardLikeService {
 
     // 좋아요 달기
     public BoardLikeDTO like(BoardLikeDTO dto) {
-        if (BoardLikeAPIRepository.findByBoardIdAndUsersId(dto.getBoardId(), dto.getUserId()).isPresent()) {
-            throw new RuntimeException("이미 좋아요를 눌렀습니다");
-        }
-
-        BoardLike savedLike = BoardLikeAPIRepository.save(toEntity(dto));
-
-        // likeCount 증가
-        Board board = savedLike.getBoard();
-        board.setLikeCount(board.getLikeCount() + 1);
-        boardAPIRepository.save(board);
-
+        Board board=lockBoard(dto.getBoardId());
+        var existing=BoardLikeAPIRepository.findByBoardIdAndUsersId(dto.getBoardId(),dto.getUserId());
+        if(existing.isPresent()) return toDTO(existing.get());
+        BoardLike savedLike=BoardLikeAPIRepository.saveAndFlush(toEntity(dto));
+        board.setLikeCount(BoardLikeAPIRepository.countByBoardId(board.getId()));
         return toDTO(savedLike);
     }
 
@@ -64,14 +68,10 @@ public class BoardLikeService {
 
     // 좋아요 취소
     public void unlike(Long boardId, Long userId) {
-        BoardLike like = BoardLikeAPIRepository.findByBoardIdAndUsersId(boardId, userId)
-                .orElseThrow(() -> new RuntimeException("좋아요를 누른 기록이 없습니다"));
-
-        BoardLikeAPIRepository.delete(like);
-
-        Board board = like.getBoard();
-        board.setLikeCount(Math.max(0, board.getLikeCount() - 1));
-        boardAPIRepository.save(board);
+        Board board=lockBoard(boardId);
+        BoardLikeAPIRepository.findByBoardIdAndUsersId(boardId,userId).ifPresent(BoardLikeAPIRepository::delete);
+        BoardLikeAPIRepository.flush();
+        board.setLikeCount(BoardLikeAPIRepository.countByBoardId(boardId));
     }
 
     // 게시글 좋아요 수

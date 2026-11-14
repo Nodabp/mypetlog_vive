@@ -15,7 +15,8 @@ import com.querydsl.core.BooleanBuilder;
 import com.mypetlog.mypetlogapi.search.SearchSortPolicy;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,8 +30,17 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(isolation=Isolation.READ_COMMITTED)
 public class BoardService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+    private Board lockBoard(Long id) {
+        com.mypetlog.mypetlogapi.board.security.CommunityOwnership.positive(id);
+        Board board=boardAPIRepository.findForUpdate(id).orElseThrow(()->new com.mypetlog.common.core.error.CustomException(com.mypetlog.common.core.error.ErrorCode.BOARD_NOT_FOUND));
+        entityManager.refresh(board);
+        return board;
+    }
+
 
     private final BoardAPIRepository boardAPIRepository;
     private final BoardCategoryAPIRepository boardCategoryAPIRepository;
@@ -44,7 +54,7 @@ public class BoardService {
         BoardCategory category = null;
         if (dto.getCategoryId() != null) {
             category = boardCategoryAPIRepository.findById(dto.getCategoryId())
-                    .orElseThrow(() -> new RuntimeException("카테고리 못찾음"));
+                    .orElseThrow(() -> new com.mypetlog.common.core.error.CustomException(com.mypetlog.common.core.error.ErrorCode.INVALID_INPUT));
         }
 
         Users author = userAPIRepository.findById(dto.getAuthorId())
@@ -53,7 +63,7 @@ public class BoardService {
         PetType petType = null;
         if (dto.getPetTypesId() != null) {
             petType = boardPetTypeAPIRepository.findById(dto.getPetTypesId())
-                    .orElseThrow(() -> new RuntimeException("PetType을 찾을 수 없음"));
+                    .orElseThrow(() -> new com.mypetlog.common.core.error.CustomException(com.mypetlog.common.core.error.ErrorCode.INVALID_INPUT));
         }
 
 
@@ -63,9 +73,9 @@ public class BoardService {
                 .category(category)
                 .author(author)
                 .petType(petType)
-                .viewCount(dto.getViewCount() != null ? dto.getViewCount() : 0L)
-                .likeCount(dto.getLikeCount() != null ? dto.getLikeCount() : 0L)
-                .commentCount(dto.getCommentCount() != null ? dto.getCommentCount() : 0L)
+                .viewCount(0L)
+                .likeCount(0L)
+                .commentCount(0L)
                 .build();
     }
 
@@ -88,6 +98,7 @@ public class BoardService {
 
     // 인기글 조회
     public List<BoardDTO> getPopularBoards(int days, int limit) {
+        if(days<1 || days>365 || limit<1 || limit>50) throw new com.mypetlog.common.core.error.CustomException(com.mypetlog.common.core.error.ErrorCode.INVALID_INPUT);
         LocalDateTime since = LocalDateTime.now().minusDays(days);
         Pageable pageable = PaginationUtils.createPageable(1, limit); // 1-based 처리
         List<Board> boards = boardAPIRepository.findTopPopularBoards(since, pageable);
@@ -103,8 +114,8 @@ public class BoardService {
 
     // 게시판 단건 조회
     public BoardDTO findBoardById(Long id) {
-        Board board = boardAPIRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("게시판을 찾을 수 없음"));
+        Board board = lockBoard(id);
+        board.setViewCount(board.getViewCount() + 1);
         return toDTO(board);
     }
 
@@ -199,16 +210,15 @@ public class BoardService {
 
     // 게시판 수정
     public BoardDTO updateBoard(Long id, BoardDTO dto) {
-        Board board = boardAPIRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("게시판을 찾을 수 없음"));
+        Board board = lockBoard(id);
 
         board.setTitle(dto.getTitle());
         board.setContent(dto.getContent());
-        board.setViewCount(dto.getViewCount());
+
 
         if (dto.getCategoryId() != null) {
             BoardCategory category = boardCategoryAPIRepository.findById(dto.getCategoryId())
-                    .orElseThrow(() -> new RuntimeException("카테고리를 찾을 수 없음"));
+                    .orElseThrow(() -> new com.mypetlog.common.core.error.CustomException(com.mypetlog.common.core.error.ErrorCode.INVALID_INPUT));
             board.setCategory(category);
         }
 
@@ -217,15 +227,10 @@ public class BoardService {
 
     // 게시판 삭제
     public void deleteBoard(Long id) {
-        Board board = boardAPIRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
-
-        boardCommentAPIRepository.deleteAllByBoard_Id(board.getId());
-
-        BoardLike like = boardLikeAPIRepository.findByBoard(board);
-        if (like != null) {
-            boardLikeAPIRepository.delete(like);
-        }
+        Board board = lockBoard(id);
+        boardCommentAPIRepository.detachParents(id);
+        boardCommentAPIRepository.deleteForBoard(id);
+        boardLikeAPIRepository.deleteForBoard(id);
 
         boardAPIRepository.delete(board);
     }

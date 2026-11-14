@@ -24,6 +24,11 @@ public enum SearchSortPolicy {
             entry("viewCount", QBoard.board.viewCount),
             entry("likeCount", QBoard.board.likeCount),
             entry("commentCount", QBoard.board.commentCount))),
+    COMMENT(Map.ofEntries(
+            entry("id", com.mypetlog.entity.board.QBoardComment.boardComment.id),
+            entry("createdAt", com.mypetlog.entity.board.QBoardComment.boardComment.createdAt),
+            entry("updatedAt", com.mypetlog.entity.board.QBoardComment.boardComment.updatedAt),
+            entry("content", com.mypetlog.entity.board.QBoardComment.boardComment.content))),
     PRODUCT(Map.ofEntries(
             entry("id", QShopProduct.shopProduct.id),
             entry("createdAt", QShopProduct.shopProduct.createdAt),
@@ -49,6 +54,8 @@ public enum SearchSortPolicy {
     }
 
     public Pageable pageable(SearchRequest request) {
+        if ((this==BOARD || this==COMMENT) && (request.getPage()==null || request.getPage()<1 || request.getSize()==null || request.getSize()<1 || request.getSize()>100))
+            throw new com.mypetlog.common.core.error.CustomException(com.mypetlog.common.core.error.ErrorCode.INVALID_INPUT);
         expression(request.getSortBy());
         return PaginationUtils.createPageable(request.getPage(), request.getSize(),
                 request.getSortBy(), Boolean.TRUE.equals(request.getAsc()));
