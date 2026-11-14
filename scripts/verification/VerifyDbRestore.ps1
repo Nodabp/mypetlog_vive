@@ -35,9 +35,23 @@ New-Item -ItemType Directory -Path $run -Force | Out-Null
 $summary = [ordered]@{status='running'; mysql=$mysql.version; source='mypetlog_integration'}
 $process = $null
 function Query([string]$Sql, [string]$Database='mypetlog_integration') {
-    $result = & (Join-Path $mysql.bin 'mysql.exe') "--defaults-file=$InstanceDirectory/admin-client.cnf" --batch --raw --skip-column-names "--database=$Database" "--execute=$Sql" 2>(Join-Path $run 'client.err.log')
-    if($LASTEXITCODE -ne 0){throw 'Disposable database query failed; inspect the ignored client log.'}
-    return $result
+    $queryStart=[Diagnostics.ProcessStartInfo]::new((Join-Path $mysql.bin 'mysql.exe'))
+    foreach($argument in @("--defaults-file=$InstanceDirectory/admin-client.cnf",'--batch','--raw','--skip-column-names',"--database=$Database","--execute=$Sql")){$queryStart.ArgumentList.Add($argument)}
+    $queryStart.UseShellExecute=$false; $queryStart.CreateNoWindow=$true
+    $queryStart.RedirectStandardOutput=$true; $queryStart.RedirectStandardError=$true
+    $queryStart.StandardOutputEncoding=[Text.UTF8Encoding]::new($false)
+    $query=[Diagnostics.Process]::Start($queryStart)
+    try {
+        $queryOutput=$query.StandardOutput.ReadToEndAsync(); $queryError=$query.StandardError.ReadToEndAsync()
+        if(-not $query.WaitForExit(30000)){
+            $query.Kill(); $query.WaitForExit()
+            throw 'Disposable database query timed out.'
+        }
+        $output=$queryOutput.GetAwaiter().GetResult()
+        [IO.File]::WriteAllText((Join-Path $run 'client.err.log'),$queryError.GetAwaiter().GetResult())
+        if($query.ExitCode -ne 0){throw 'Disposable database query failed; inspect the ignored client log.'}
+        if($output.Length -gt 0){return $output.TrimEnd([char[]]"`r`n") -split '\r?\n'}
+    } finally { $query.Dispose() }
 }
 try {
     $process=Start-Process (Join-Path $mysql.bin 'mysqld.exe') -ArgumentList "--defaults-file=`"$InstanceDirectory/my.ini`"" -WindowStyle Hidden -PassThru
@@ -78,6 +92,7 @@ try {
         if($table -notmatch '^[a-zA-Z0-9_]+$'){throw 'Unexpected verification table name.'}
         $sourceCount=(Query "SELECT COUNT(*) FROM $table") -join ''
         $restoredCount=(Query "SELECT COUNT(*) FROM $table" $target) -join ''
+        if($sourceCount -notmatch '^\d+$' -or $restoredCount -notmatch '^\d+$'){throw "Missing or invalid row count for $table."}
         if($sourceCount -cne $restoredCount){throw "Restored row count differs for $table (source=$sourceCount; restored=$restoredCount)."}
     }
     $fixture="SELECT id,HEX(content),CAST(amount AS CHAR),DATE_FORMAT(moment,'%Y-%m-%d %H:%i:%s.%f'),optional_value IS NULL,HEX(optional_value),HEX(bytes) FROM $probe ORDER BY id"

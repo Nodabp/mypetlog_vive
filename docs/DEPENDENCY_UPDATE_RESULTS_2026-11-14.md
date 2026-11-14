@@ -111,9 +111,20 @@ admin과 API의 testImplementation을 공통 minaVersion=2.2.10으로 통일했�
 | 백엔드 개별 라이브러리 | 129bea5 |
 | QueryDSL 7.7 | b930b0d |
 | MINA 테스트 보안 정렬 | 8b81c76 |
+| 최종 잠금 파일에서 npm 12 채택 | f259879 |
 
 ## 최종 npm 12 채택
 
 최신화된 최종 package/lock만 별도 복사한 폴더에서 npm 12.2.2의 lock 갱신 및 새 `npm ci --ignore-scripts`가 모두 성공했다. 초기 EALLOWREMOTE는 이 의존성 구성에서 더 이상 재현되지 않았다. 정확한 npm 내부 원인까지 확정한 것은 아니며 allow-remote/allow-scripts 제한을 완화하지 않았다.
 
 프로젝트 npm pin/engines/packageManager와 실행 안내를 **12.2.2**로 정렬했다. 실제 프로젝트에서도 npm 12 lock 갱신·새 ci·인증 테스트 34개·lint 오류 0·검증용 build·audit 0건을 확인했다. lockfile 차이는 루트 npm engine 변경뿐이고 선택된 의존성 버전은 그대로다. 앞선 npm 11 기반 독립 캐시 검증과 최종 npm 12 기반 검증을 구분해 기록한다.
+
+## 커밋 소스 독립 재현과 복구 검사 보강
+
+`8b81c76`의 Git archive만 `.tools/dependency-repro-20261114-141701`에 풀었다. 개인 설정·미커밋/미추적 소스·node_modules·과거 생성 Q클래스를 복사하지 않았다. 공식 Node/JDK/MySQL 다운로드 ZIP만 재사용해 SHA256을 재검증했고 Gradle/npm 캐시는 빈 경로에서 새로 채웠다.
+
+파이프라인 `20261114-141706-717`의 설치·66 엔티티 스키마 생성·프론트 32개·Core 172개·LocalDb 246개(백엔드 418개)·JAR smoke는 통과했다. 작업 폴더의 34/441과 다른 이유는 기존 미커밋 쿠폰 테스트/기능을 이 복사본에 포함하지 않았기 때문이다. 커밋 소스 lint는 오류 0/경고 44개다.
+
+마지막 복구 비교에서 `chat_participants` 행 수 조회 결과가 source=0/restored=빈 값으로 들어와 **전체 파이프라인은 실패**했다. 서버/덤프/복구 클라이언트 오류 로그에는 원인 메시지가 없었다. 동일 전용 DB에서 새 스키마로 복구 단계를 한 번 재실행한 `20261114-142503-073`은 68 테이블 비교를 통과했지만 최초 누락 원인까지 확정하지는 않았다. 실패 기록을 성공으로 바꾸지 않았다.
+
+VerifyDbRestore의 Query를 ProcessStartInfo의 독립 stdout/stderr·프로세스 ExitCode 수집으로 바꾸고 30초 제한을 뒀다. 양쪽 COUNT 결과가 숫자인지 먼저 검사해 빈 결과끼리 같아도 통과하지 못하게 했다. 원본 전용 합성 DB의 새 복구 스키마에서 `20261114-142603-849`는 68 테이블 구조/행 수와 Unicode/decimal/마이크로초/NULL/binary 비교를 통과했다. 최종 npm 12 커밋 소스의 전체 파이프라인에서 다시 확인한다.
