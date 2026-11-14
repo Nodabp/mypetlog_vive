@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface FileUploadRepository extends JpaRepository<FileUpload, Long> {
+    List<FileUpload> findByTargetTypeIgnoreCaseAndTargetIdAndDeletedAtIsNull(String targetType, Long targetId);
     List<FileUpload> findByTargetTypeAndTargetId(String targetType, Long targetId);
     Optional<FileUpload> findByStoragePath(String storagePath);
 }

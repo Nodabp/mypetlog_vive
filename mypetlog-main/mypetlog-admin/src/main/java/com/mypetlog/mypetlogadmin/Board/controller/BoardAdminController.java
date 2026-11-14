@@ -104,6 +104,9 @@ public class BoardAdminController {
         } catch (DataIntegrityViolationException ex) {
             flash.addFlashAttribute("errorMessage", "연결된 데이터가 있어 삭제할 수 없습니다.");
             return "redirect:/admin/board/" + id;
+        } catch (com.mypetlog.common.core.error.CustomException ex) {
+            flash.addFlashAttribute("errorMessage", "사진을 정리하지 못해 게시글을 삭제하지 않았습니다. 다시 시도해 주세요.");
+            return "redirect:/admin/board/" + id;
         }
         flash.addFlashAttribute("successMessage", "게시글을 삭제했습니다.");
         return "redirect:/admin/board/list";

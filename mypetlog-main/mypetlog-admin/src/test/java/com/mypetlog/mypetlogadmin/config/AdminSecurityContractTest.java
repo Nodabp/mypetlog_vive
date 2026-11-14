@@ -27,8 +27,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 
-@WebMvcTest({LayOutController.class, BoardAdminController.class})
+@WebMvcTest({LayOutController.class, BoardAdminController.class,
+        com.mypetlog.mypetlogadmin.member.controller.MemberController.class})
 @Import({AdminSecurityConfig.class, Custom401Handler.class, Custom403Handler.class})
 class AdminSecurityContractTest {
     @Autowired MockMvc mvc;
@@ -45,6 +48,40 @@ class AdminSecurityContractTest {
     @Test void loginFormIncludesCsrfToken() throws Exception {
         var result = mvc.perform(get("/login")).andExpect(status().isOk()).andReturn();
         assertPostFormWithToken(result.getResponse().getContentAsString(), "/login");
+    }
+
+    @Test void legacyDemoRedirectsToWorkspace() throws Exception {
+        mvc.perform(get("/index2").with(user("administrator").roles("ADMIN")))
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test void boardScreensRenderWithNewShellAndPreserveFormContracts() throws Exception {
+        var board = BoardDTO.builder().id(2L).title("<script>test</script>")
+                .content("Synthetic content").authorNickname("Synthetic author")
+                .createdAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0)).build();
+        when(boards.findBoardById(2L)).thenReturn(board);
+        when(boards.categories()).thenReturn(List.of());
+        when(boards.petTypes()).thenReturn(List.of());
+        when(boards.getPopularBoards(7, 5)).thenReturn(List.of(board));
+        for (String path : List.of("/admin/board/2", "/admin/board/popular",
+                "/admin/board/create", "/admin/board/2/edit")) {
+            var result = mvc.perform(get(path).with(user("administrator").roles("ADMIN")))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("/css/admin.css")))
+                    .andExpect(content().string(not(containsString("<script>test</script>"))))
+                    .andReturn();
+            if (path.endsWith("create") || path.endsWith("edit")) {
+                assertPostFormWithToken(result.getResponse().getContentAsString(), path);
+            }
+        }
+    }
+
+    @Test void memberPageDoesNotPresentSampleAccountsAsRealUsers() throws Exception {
+        mvc.perform(get("/admin/member/list").with(user("administrator").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("회원 데이터 연동 준비 중")))
+                .andExpect(content().string(containsString("/css/admin.css")))
+                .andExpect(content().string(not(containsString("face1.jpg"))));
     }
 
     @Test void anonymousDashboardRequiresLogin() throws Exception {

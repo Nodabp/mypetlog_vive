@@ -36,6 +36,7 @@ public class BoardService {
     private final BoardCategoryAdminRepository boardCategoryAdminRepository;
     private final UserAdminRepository userAdminRepository;
     private final BoardPetTypeAdminRepository boardPetTypeAdminRepository;
+    private final BoardFileService boardFileService;
 
     private BoardDTO toDTO(Board board) {
         return BoardDTO.builder()
@@ -123,11 +124,13 @@ public class BoardService {
 
     // 게시판 삭제
     public void deleteBoard(Long id) {
-        Board board = boardAdminRepository.findById(id)
+        Board board = boardAdminRepository.findForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."));
 
         boardAdminRepository.delete(board);
         boardAdminRepository.flush();
+        // Reject FK constraints before deleting irreversible file bytes.
+        boardFileService.deleteFilesByBoardId(id);
     }
 
     public record Choice(Long id, String name) {}
