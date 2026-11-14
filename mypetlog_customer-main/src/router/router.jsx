@@ -3,6 +3,7 @@ import Market from "../pages/market/Market.jsx";
 import MarketDetail from "../pages/market/MarketDetail.jsx";
 import MarketForm from "../pages/market/MarketForm.jsx";
 import Layout from "../components/common/Layout.jsx";
+import RouteScrollRestoration from "../components/common/RouteScrollRestoration.jsx";
 import Home from "../pages/home/Home.jsx";
 import Community from "../pages/community/Community.jsx";
 import Board from "../pages/community/Board.jsx";
@@ -35,6 +36,7 @@ import PrivacyPolicy from "../pages/contact/PrivacyPolicy.jsx";
 
 
 const router = createBrowserRouter([
+    { element: <RouteScrollRestoration />, children: [
     {
         element: <Layout />,
         errorElement: <Error errorCode={"404"}/>,
@@ -79,6 +81,7 @@ const router = createBrowserRouter([
     { path: "/login", element: <Login />,errorElement: <Error />, },
     { path: "/oauth/callback", element: <OAuthCallback />,errorElement: <Error />, },
     { path: "/logout", element: <Logout />,errorElement: <Error />, },
+    ] },
 ]);
 
 export default router;
