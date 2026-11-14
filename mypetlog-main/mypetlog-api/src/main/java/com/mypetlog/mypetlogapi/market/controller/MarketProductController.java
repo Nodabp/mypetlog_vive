@@ -12,7 +12,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.Authentication;
+import com.mypetlog.mypetlogapi.market.security.MarketAccess;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 @Tag(name = "MarketProduct API", description = "중고거래 상품 관련 API")
 public class MarketProductController {
+    private final MarketAccess access;
 
     private final MarketProductService marketProductService;
 
@@ -34,8 +36,9 @@ public class MarketProductController {
     @GetMapping("/status")
     public ResponseEntity<ApiResponse<PageResponse<MarketProductDTO>>> getProductsByStatus(
             @RequestParam MarketProduct.Status status,
-            SearchRequest request
+            Authentication authentication, SearchRequest request
     ) {
+        if(status==MarketProduct.Status.HIDDEN) return ResponseEntity.ok(ApiResponse.success(marketProductService.getHiddenProductsBySeller(access.user(authentication).getId(),request)));
         PageResponse<MarketProductDTO> pageResponse = marketProductService.getProductsByStatus(status, request);
         return ResponseEntity.ok(ApiResponse.success(pageResponse));
     }
@@ -43,8 +46,9 @@ public class MarketProductController {
     @Operation(summary = "본인 판매 상품 조회 (페이징)", description = "로그인한 사용자의 판매 상품 목록을 페이징 처리하여 조회합니다.")
     @GetMapping("/my-products")
     public ResponseEntity<ApiResponse<PageResponse<MarketProductDTO>>> getMyProducts(
-            @AuthenticationPrincipal Users user,
+            Authentication authentication,
             SearchRequest request) {
+        Users user=access.user(authentication);
 
         PageResponse<MarketProductDTO> response = marketProductService.getProductsBySeller(user.getId(), request);
         return ResponseEntity.ok(ApiResponse.success(response));
@@ -52,16 +56,19 @@ public class MarketProductController {
 
     @Operation(summary = "상품 단건 조회", description = "상품 ID로 단건 조회합니다.")
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<MarketProductDTO>> getProduct(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<MarketProductDTO>> getProduct(@PathVariable Long id, Authentication authentication) {
+        access.visible(authentication,id);
         MarketProductDTO product = marketProductService.getProduct(id);
         return ResponseEntity.ok(ApiResponse.success(product));
     }
 
     @Operation(summary = "상품 생성", description = "새로운 중고 상품을 등록합니다.")
     @PostMapping
-    public ResponseEntity<ApiResponse<MarketProductDTO>> createProduct(@RequestBody MarketProductDTO dto,
-                                                                       @AuthenticationPrincipal Users user) {
+    public ResponseEntity<ApiResponse<MarketProductDTO>> createProduct(@jakarta.validation.Valid @RequestBody MarketProductDTO dto,
+                                                                       Authentication authentication) {
+        Users user=access.user(authentication);
 
+        if(dto.getSellerId()!=null && !dto.getSellerId().equals(user.getId())) throw new com.mypetlog.common.core.error.CustomException(com.mypetlog.common.core.error.ErrorCode.NO_PERMISSION);
         Money price = new Money();
         price.setAmount(dto.getPrice());
 
@@ -83,7 +90,8 @@ public class MarketProductController {
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<MarketProductDTO>> updateProduct(@PathVariable Long id,
                                                                        @RequestBody MarketProductDTO dto,
-                                                                       @AuthenticationPrincipal Users user) {
+                                                                       Authentication authentication) {
+        Users user=access.user(authentication);
 
         Money price = new Money();
         price.setAmount(dto.getPrice());
@@ -95,7 +103,7 @@ public class MarketProductController {
                 .conditionGrade(dto.getConditionGrade())
                 .status(dto.getStatus() != null
                         ? Enum.valueOf(MarketProduct.Status.class, dto.getStatus())
-                        : MarketProduct.Status.ACTIVE)
+                        : null)
                 .thumbnailUrl(dto.getThumbnailUrl())
                 .build();
 
@@ -107,7 +115,8 @@ public class MarketProductController {
     @Operation(summary = "상품 삭제", description = "로그인한 사용자가 등록한 상품을 삭제합니다.")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteProduct(@PathVariable Long id,
-                                              @AuthenticationPrincipal Users user) {
+                                              Authentication authentication) {
+        Users user=access.user(authentication);
 
         marketProductService.deleteProduct(id, user);
         return ResponseEntity.noContent().build();

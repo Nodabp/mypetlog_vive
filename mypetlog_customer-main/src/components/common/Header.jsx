@@ -6,6 +6,7 @@ import {useUserStore} from "../../hooks/store/useUserStore.js";
 const navItems = [
     {path: "/", label: "홈"},
     {path: "/shop", label: "쇼핑몰"},
+    {path: "/market", label: "중고거래"},
     {path: "/community", label: "커뮤니티"},
     {path: "/contact", label: "고객센터"}
 ];
@@ -109,6 +110,9 @@ export default function Header() {
                     <button
                         className="md:hidden text-gray-600 focus:outline-none cursor-pointer"
                         onClick={toggleMenu}
+                        aria-label={isOpen ? "메뉴 닫기" : "메뉴 열기"}
+                        aria-expanded={isOpen}
+                        aria-controls="mobile-navigation"
                     >
                         {isOpen ? <X size={28}/> : <Menu size={28}/>}
                     </button>
@@ -116,6 +120,8 @@ export default function Header() {
 
                 {/* 모바일 메뉴 드롭다운 */}
                 <div
+                    id="mobile-navigation"
+                    hidden={!isOpen}
                     className={`md:hidden bg-white shadow-inner transition-all duration-300 overflow-hidden ${
                         isOpen ? "max-h-96 py-4" : "max-h-0"
                     }`}

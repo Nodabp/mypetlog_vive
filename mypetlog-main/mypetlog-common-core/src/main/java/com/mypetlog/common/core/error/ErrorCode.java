@@ -52,6 +52,7 @@ public enum ErrorCode {
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
     NO_PERMISSION(HttpStatus.FORBIDDEN, "권한이 없습니다."),
     FAVORITE_NOT_FOUND(HttpStatus.NOT_FOUND, "찜 내역을 찾을 수 없습니다."),
+    MARKET_STATE_CONFLICT(HttpStatus.CONFLICT, "중고거래 상태가 요청을 처리할 수 없습니다."),
     TRANSACTION_NOT_FOUND(HttpStatus.NOT_FOUND, "거래를 찾을 수 없습니다."),
 
     // 에러코드 7번 펫 관련 추가

@@ -1,4 +1,7 @@
 import { createBrowserRouter } from "react-router-dom";
+import Market from "../pages/market/Market.jsx";
+import MarketDetail from "../pages/market/MarketDetail.jsx";
+import MarketForm from "../pages/market/MarketForm.jsx";
 import Layout from "../components/common/Layout.jsx";
 import Home from "../pages/home/Home.jsx";
 import Community from "../pages/community/Community.jsx";
@@ -42,6 +45,10 @@ const router = createBrowserRouter([
             { path: "/community/addpage", element: <AddPage /> },
             { path: "/community/modifypage/:id", element: <ModifyPage /> },
 
+            { path: "/market", element: <Market /> },
+            { path: "/market/new", element: <MarketForm /> },
+            { path: "/market/:id", element: <MarketDetail /> },
+            { path: "/market/:id/edit", element: <MarketForm /> },
             { path: "/shop", element: <Shop />},
             { path: "/shop/product/:id", element: <Product /> },
             { path: "/shop/cart", element: <Cart /> },

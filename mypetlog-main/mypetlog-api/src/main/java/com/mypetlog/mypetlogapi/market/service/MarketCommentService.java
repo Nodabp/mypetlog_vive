@@ -27,6 +27,7 @@ public class MarketCommentService {
 
     // 댓글 등록
     public MarketCommentDTO createComment(Long productId, Users author, String content) {
+        validateContent(content);
         MarketProduct product = productAPIRepository.findById(productId)
                 .orElseThrow(() -> new CustomException(ErrorCode.PRODUCT_NOT_FOUND));
 
@@ -46,9 +47,7 @@ public class MarketCommentService {
         MarketProduct product = productAPIRepository.findById(productId)
                 .orElseThrow(() -> new CustomException(ErrorCode.PRODUCT_NOT_FOUND));
 
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc()
-        );
+        Pageable pageable = MarketPaging.COMMENT.pageable(request);
 
         Page<MarketCommentDTO> pageData = commentAPIRepository.findByProduct(product, pageable)
                 .map(this::toDTO);
@@ -65,6 +64,7 @@ public class MarketCommentService {
             throw new CustomException(ErrorCode.NO_PERMISSION);
         }
 
+        validateContent(content);
         comment.setContent(content);
         MarketComment updated = commentAPIRepository.save(comment);
         return toDTO(updated);
@@ -82,6 +82,9 @@ public class MarketCommentService {
         commentAPIRepository.delete(comment);
     }
 
+    private void validateContent(String content) {
+        if(content==null || content.isBlank() || content.length()>1000) throw new CustomException(ErrorCode.INVALID_INPUT);
+    }
     private MarketCommentDTO toDTO(MarketComment comment) {
         return MarketCommentDTO.builder()
                 .id(comment.getId())
