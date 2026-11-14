@@ -42,3 +42,11 @@ lint 오류 0/경고 42, 인증 테스트 34개, 검증용 build, npm ls peer �
 Motion 공식 가이드의 13/14 JavaScript 전환 및 Lucide v1 브랜드 아이콘 제거 목록을 확인했다. 현재 import에는 제거된 브랜드 아이콘이 없다. framer-motion 14.14.0과 lucide-react 1.73.0으로 갱신하고 참조가 없는 가변 Noto 폰트를 제거했다. 고정 Noto 폰트는 유지한다.
 
 인증 테스트 34개, lint 오류 0, 검증용 build, npm ls 통과, audit 0건. CUA에서 쇼핑 화면의 별 아이콘·이미지·스타일과 완료 화면 Motion 렌더링·카운트다운·홈 자동 복귀를 확인했다. `/toss/complete` 직접 탐색으로 화면만 검사했으며 실제 결제를 수행하거나 승인 성공을 입증한 것이 아니다. API 미기동 상태의 상품 로딩은 이전과 같은 실패 안내다.
+
+## Toss SDK 패키지 정렬
+
+공식 v2 주문서형 위젯 문서와 현재 loadTossPayments/widgets/setAmount/renderPaymentMethods/renderAgreement/requestPayment 호출 형태를 확인했다. v2 SDK를 2.10.0으로 갱신하고 전체 소스/설정 검색에서 참조 없는 deprecated v1 `@tosspayments/sdk`를 제거했다. 결제 기능 코드는 이 묶음에서 변경하지 않았다.
+
+계약 테스트 34개(승인 중복·애매한 네트워크 실패·복구 조회 포함), lint 오류 0, 검증용 build, SDK npm ls 및 audit 0건을 확인했다. 외부 위젯 초기화·실패/취소·실제 테스트 결제는 미수행이며 운영 적용 전 별도 완료 조건이다. SDK npm 패키지가 v2 외부 스크립트를 로드하므로 npm 버전 고정만으로 외부 스크립트까지 고정된다고 보지 않는다.
+
+코드 검토에서 기존 Checkout의 금액 조회와 위젯 초기화가 독립 effect이며 render effect가 amount를 구독하지 않는 것을 발견했다. SDK 갱신으로 새로 생긴 변경은 아니지만 응답 순서에 따른 금액 동기화는 별도 결제 기능 회귀·보완 대상으로 남긴다. 외부 위젯 성공을 검증했다고 주장하지 않는다.
