@@ -36,7 +36,7 @@ Gradle Wrapper 5곳은 SHA256이 지정된 8.14.6이며, Java toolchain 자동 �
 - 프론트 API 대역 테스트, 린트, 검증용 빌드.
 - 공통·API·어드민 설정/프로필 격리, 정렬 정책·HTTP 입력 거부, QueryDSL 수정 배포판의 동적 경로 거부, 저장 JSON·템플릿 이스케이프, 어드민 권한·CSRF·로그아웃 회귀 테스트.
 - API·어드민 실행 JAR 빌드.
-- 전체 Gradle test/build 대신 지정된 테스트 클래스만 실행한다. 고정 DB 데이터에 의존하는 과거 서비스 테스트와 실제 FTP 테스트는 실행하지 않는다.
+- 전체 Gradle test/build 대신 지정된 테스트 클래스만 실행한다. 고정 DB 데이터에 의존하는 과거 서비스 테스트와 운영 FTP 연결 테스트는 실행하지 않는다. 루프백 테스트 FTP의 실제 소켓 전송 검사는 포함한다.
 - Gradle은 매번 `--rerun-tasks`로 선택 테스트를 실제 실행한다. `-Offline`은 기존 캐시 사용을 강제하며, 새 환경에서 의존성이 준비되지 않았다면 실패한다.
 - 새 체크아웃에서는 먼저 `mypetlog_customer-main`에서 `npm ci`로 lockfile의 의존성을 설치하고, Gradle 의존성을 준비한다. 현재 저장소의 취약점 진단 결과도 함께 확인한다. 이 스크립트가 설치 성공이나 취약점 해소를 대신 보증하지 않는다.
 
@@ -88,6 +88,7 @@ DB 선택 테스트에는 실제 어드민 로그인·게시판 작성/수정/�
 ```
 
 `LocalDb`는 인증·가입·내 정보/배송지·반려동물·정렬 검색·어드민 게시판·장바구니/주문 소유권·주문 취소 상태·승인 단일 처리/영속 복구 통합 테스트와 두 contextLoads를 실행한다.
+포인트·개인 리뷰 조회 권한, 리뷰·이미지 소유권, 배송 완료 리뷰·중복 작성·정렬 검사도 포함한다. 실제 FTP는 대역이며 상세 범위는 `docs/SHOP_POINT_REVIEW_ACCESS_2026-11-05.md`에 있다.
 JAR도 빌드하고 실제 기동 후 어드민 `/login` 200, API 미인증 POST 401, `/v3/api-docs` 200과 기본 nosniff 보안 헤더를 확인한다.
 `-Mode All`은 Core와 LocalDb를 순서대로 실행한다. Gradle 검증을 동일 작업 폴더에서 동시에 실행하지 않는다.
 
@@ -123,7 +124,15 @@ DB는 다음 조건으로 **미리 준비된 폐기 가능한 전용 인스턴�
 - 13306·8081·8082 포트가 이미 사용 중이면 중단한다. 기존 서비스를 재사용하거나 종료하지 않는다.
 - 직접 시작한 앱만 종료하고 전용 MySQL을 정상 종료한다. DB 종료 실패는 성공으로 처리하지 않는다.
 
-이 실행 결과는 선택한 로컬 검증이며, 실제 OAuth·FTP·결제·주소 검색 및 전체 브라우저 업무 흐름 성공을 의미하지 않는다.
+Core의 `FtpStorageIntegrationTest`는 루프백 전용 Apache FTP 서버에서 실제 소켓 전송·썸네일·삭제·장애를 검사한다. LocalDb의 `LocalFtpStorageIntegrationTest`는 같은 격리 FTP와 전용 MySQL을 함께 사용해 DB 커밋·롤백 및 삭제 재시도를 검사한다. FTP 서버 라이브러리는 testImplementation으로만 사용한다.
+
+사진 전용 정책·회원/반려동물 공통 업로더·상품 JPG 썸네일 경로 회귀 검사를 포함한다. 관리자 `AdminPhotoUploadTest`도 Core 대상이며 설정으로 일반 파일이 허용되어도 전송 전에 차단하는지 확인한다. 화면 변경과 브라우저 검증 결과는 [사진 업로드 검증 기록](../../docs/PHOTO_UPLOAD_VERIFICATION_2026-11-12.md)을 참고한다.
+
+커뮤니티 사진 교체 실패 시 기존 사진 보존과 교체 API의 소유권·배치 수 제한도 포함한다. 리뷰 사진의 형식 오류 보존과 원본·썸네일 삭제도 검사한다. 실제 브라우저에서 글·리뷰의 사진 전송 실패 후 중복 없는 재시도 결과는 [후속 검증 기록](../../docs/COMMUNITY_REVIEW_PHOTO_VERIFICATION_2026-11-12.md)에 있다.
+
+LocalDb의 실제 FTP·DB 검사에는 회원 프로필 사진 동시 교체와 반려동물 사진 교체 실패·재시도도 포함한다. 브라우저 왕복·삭제 권한·모바일 폼 결과는 [프로필 사진 검증 기록](../../docs/PROFILE_PHOTO_VERIFICATION_2026-11-12.md)에 있다.
+
+이 실행 결과는 선택한 로컬 검증이며, 운영 FTP 서버·외부 공개 URL/CDN·OAuth·결제·주소 검색 및 전체 브라우저 업무 흐름 성공을 의미하지 않는다. 파일 보상 삭제가 실패하거나 프로세스가 중단되는 경우의 영속 복구 큐는 구현하지 않았다.
 
 ## 허용 정렬 필드
 
@@ -132,8 +141,16 @@ DB는 다음 조건으로 **미리 준비된 폐기 가능한 전용 인스턴�
 | 대상 | 허용 sortBy |
 |---|---|
 | 게시판 목록·검색·내 게시글 | id, createdAt, updatedAt, title, viewCount, likeCount, commentCount |
+| 게시글 댓글·내 댓글 | id, createdAt, updatedAt, content |
 | 상품 목록·카테고리·검색 | id, createdAt, updatedAt, name, price.amount, stock, active |
 | 주문 목록·검색 | id, createdAt, updatedAt, totalAmount.amount, discountAmount.amount, usedPoint, status, receiverName |
+| 개인·상품 리뷰·리뷰 검색 | id, createdAt, updatedAt, rating, content |
+| 중고 상품 목록 | id, createdAt, updatedAt, title, price.amount, status |
+| 중고 댓글 | id, createdAt, updatedAt, content |
+| 중고 찜 | id, createdAt, updatedAt |
+| 중고 거래 | id, createdAt, updatedAt, status |
 
 QueryDSL 검색에서는 문자열 동적 경로 대신 위 키에 연결된 Q클래스 표현식을 사용한다.
 장바구니·주문 소유권 검수 범위와 외부 결제 대역의 한계는 `docs/SHOP_OWNERSHIP_VERIFICATION_2026-11-03.md`를 참고한다. 전체 API 권한 및 다른 페이지 처리 API의 정렬 정책은 별도 검수가 필요하다.
+
+관리자 업로더도 `AdminFtpStorageIntegrationTest`에서 루프백 FTP의 원본·썸네일 전송, 배치·저장 실패 보상과 삭제 거부·재시도를 검사한다. `LocalAdminFtpStorageIntegrationTest`는 전용 DB의 실제 롤백, 사진 있는 게시글 삭제, FK 거부 시 사진 보존과 FTP 거부 시 게시글 보존·재시도 안내를 확인한다. 상세 내용은 [관리자 FTP 검증](../../docs/ADMIN_FTP_VERIFICATION_2026-11-13.md)에 있다. 운영 FTP는 사용하지 않는다.

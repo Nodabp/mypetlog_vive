@@ -138,14 +138,16 @@ try {
         Invoke-Checked 'frontend-build' $node @((Join-Path $PSScriptRoot 'BuildFrontend.mjs')) $frontend
         $arguments = $gradle + @(':mypetlog-common-core:test','--tests','*SettingsPropertiesTest','--tests','*RuntimeSettingsValidatorTest','--tests','*JsonUtilsContractTest',
             ':mypetlog-api:test','--tests','*ApiSettingsConfigurationTest','--tests','*ProfileIsolationTest',
-            '--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest','--tests','*ShopApprovalReplayTest','--tests','*OrderPaymentAmountTest','--tests','*ApprovalAttemptTest',
-            ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest','--tests','*AdminSecurityContractTest','--tests','*AdminAccountIdentityTest',
+            '--tests','com.mypetlog.mypetlogapi.file.FtpStorageIntegrationTest','--tests','*ShopProductFileSafetyTest','--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest','--tests','*ShopApprovalReplayTest','--tests','*OrderPaymentAmountTest','--tests','*ApprovalAttemptTest',
+            ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest','--tests','*AdminSecurityContractTest','--tests','*AdminAccountIdentityTest','--tests','*AdminPhotoUploadTest','--tests','*AdminFtpStorageIntegrationTest',
             ':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'core-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
         Save-TestReports 'core-junit' @('com.mypetlog.common.core.config.SettingsPropertiesTest',
             'com.mypetlog.common.core.config.RuntimeSettingsValidatorTest',
             'com.mypetlog.common.core.util.JsonUtilsContractTest',
             'com.mypetlog.mypetlogapi.config.ApiSettingsConfigurationTest','com.mypetlog.mypetlogapi.config.ProfileIsolationTest',
+            'com.mypetlog.mypetlogapi.file.FtpStorageIntegrationTest',
+            'com.mypetlog.mypetlogapi.shop.ShopProductFileSafetyTest',
             'com.mypetlog.mypetlogapi.search.SearchSortPolicyTest','com.mypetlog.mypetlogapi.search.SearchSortHttpTest',
             'com.mypetlog.mypetlogapi.shop.ShopCancellationStateTest',
             'com.mypetlog.mypetlogapi.shop.ShopPointRefundTest',
@@ -154,7 +156,9 @@ try {
             'com.mypetlog.mypetlogadmin.config.AdminSettingsConfigurationTest','com.mypetlog.mypetlogadmin.config.AdminProfileIsolationTest',
             'com.mypetlog.mypetlogadmin.config.AdminTemplateContractTest',
             'com.mypetlog.mypetlogadmin.config.AdminSecurityContractTest',
-            'com.mypetlog.mypetlogadmin.config.AdminAccountIdentityTest')
+            'com.mypetlog.mypetlogadmin.config.AdminAccountIdentityTest',
+            'com.mypetlog.mypetlogadmin.file.AdminPhotoUploadTest',
+            'com.mypetlog.mypetlogadmin.file.AdminFtpStorageIntegrationTest')
     }
     if ($Mode -in @('LocalDb', 'All')) {
         if (-not $MySqlBin) { throw 'LocalDb requires -MySqlBin pointing to the local MySQL bin directory.' }
@@ -200,19 +204,25 @@ try {
         $env:SPRING_JPA_HIBERNATE_DDLAUTO = 'validate'
         $env:MYPETLOG_RUN_AUTH_TESTS = 'true'
         $localSuites = @('com.mypetlog.mypetlogapi.login.LocalAuthenticationIntegrationTest',
+            'com.mypetlog.mypetlogapi.file.LocalFtpStorageIntegrationTest',
+            'com.mypetlog.mypetlogapi.login.LocalSecurityBoundaryIntegrationTest',
+            'com.mypetlog.mypetlogapi.market.LocalMarketAccessIntegrationTest',
             'com.mypetlog.mypetlogapi.login.LocalSignupIntegrationTest','com.mypetlog.mypetlogapi.login.LocalUserInfoIntegrationTest',
             'com.mypetlog.mypetlogapi.login.LocalPetIntegrationTest','com.mypetlog.mypetlogapi.search.LocalSearchSortIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopOwnershipIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopCancellationIntegrationTest',
+            'com.mypetlog.mypetlogapi.shop.LocalShopReviewAccessIntegrationTest',
+            'com.mypetlog.mypetlogapi.board.LocalCommunityAccessIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopApprovalIntegrationTest',
             'com.mypetlog.mypetlogapi.MypetlogApiApplicationTests')
         $arguments = $gradle + @(':mypetlog-api:test')
         foreach ($suite in $localSuites) { $arguments += @('--tests', $suite) }
         $adminSuite = 'com.mypetlog.mypetlogadmin.MypetlogAdminApplicationTests'
         $adminBoardSuite = 'com.mypetlog.mypetlogadmin.Board.LocalAdminBoardIntegrationTest'
-        $arguments += @(':mypetlog-admin:test','--tests',$adminSuite,'--tests',$adminBoardSuite,':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
+        $adminFtpSuite = 'com.mypetlog.mypetlogadmin.file.LocalAdminFtpStorageIntegrationTest'
+        $arguments += @(':mypetlog-admin:test','--tests',$adminSuite,'--tests',$adminBoardSuite,'--tests',$adminFtpSuite,':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'local-db-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
-        Save-TestReports 'local-db-junit' ($localSuites + @($adminSuite, $adminBoardSuite))
+        Save-TestReports 'local-db-junit' ($localSuites + @($adminSuite, $adminBoardSuite, $adminFtpSuite))
         foreach ($module in @('mypetlog-api','mypetlog-admin')) {
             $fixture = (Join-Path $backend "$module/src/test/resources/application-test.properties").Replace('\','/')
             $env:SPRING_CONFIG_IMPORT = "classpath:mypetlog-defaults.properties,file:$fixture"
