@@ -14,3 +14,9 @@
 운영 배포·외부 OAuth/결제·운영 FTP/DB 검증과 원격 CI 성공은 로컬 검사와 별개다.
 
 Core 실행 `20261114-134158-508`: 프론트 34개, lint/build, 백엔드 선택 JUnit 172개(실패·오류·건너뜀 0), API/admin bootJar 모두 통과. 원본 실행 로그는 Git 제외 build에 보관한다.
+
+## React 및 일반 프론트 의존성
+
+React/DOM 19.3.1 및 types 19.3.0, React Query 5.107.1, Zustand 5.1.0, Axios 1.21.1, Router 7.18.5, Day.js 1.11.23, Toastify 11.2.0, react-icons 5.7.0, 사용하는 고정 폰트 5.3.1로 갱신했다. Toss/Motion/Lucide 메이저와 빌드 도구는 별도 묶음으로 유지했다.
+
+인증/API 계약 테스트 34개 통과, lint 오류 0(기존 경고 22), 검증용 Vite 7 build 통과, 설치 시 audit 0건. 500kB 초과 번들 경고는 남아 있으며 코드 분할은 이번 업데이트와 별도다. 실제 브라우저 화면 회귀는 빌드 도구 전환 후 함께 수행할 예정이다.
