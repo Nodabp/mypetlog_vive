@@ -1,6 +1,6 @@
 # MyPetLog 고객 프론트
 
-React 19 / Vite 7 기반 고객 웹. 백엔드는 `../mypetlog-main`에 있습니다.
+React 19 / Vite 8 기반 고객 웹. 백엔드는 `../mypetlog-main`에 있습니다.
 
 ## 개발 실행
 

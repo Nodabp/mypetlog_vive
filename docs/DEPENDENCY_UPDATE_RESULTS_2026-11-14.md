@@ -20,3 +20,11 @@ Core 실행 `20261114-134158-508`: 프론트 34개, lint/build, 백엔드 선택
 React/DOM 19.3.1 및 types 19.3.0, React Query 5.107.1, Zustand 5.1.0, Axios 1.21.1, Router 7.18.5, Day.js 1.11.23, Toastify 11.2.0, react-icons 5.7.0, 사용하는 고정 폰트 5.3.1로 갱신했다. Toss/Motion/Lucide 메이저와 빌드 도구는 별도 묶음으로 유지했다.
 
 인증/API 계약 테스트 34개 통과, lint 오류 0(기존 경고 22), 검증용 Vite 7 build 통과, 설치 시 audit 0건. 500kB 초과 번들 경고는 남아 있으며 코드 분할은 이번 업데이트와 별도다. 실제 브라우저 화면 회귀는 빌드 도구 전환 후 함께 수행할 예정이다.
+
+## Vite 8 빌드 기반
+
+Vite 8.3.8 / plugin-react 6.3.0 / Tailwind 및 Vite 플러그인 4.3.5로 정렬했다. Oxc/Babel/React Compiler peer는 optional이며 현재 설정에 불필요한 패키지를 추가하지 않았다. 기존 Vite 설정을 그대로 사용한다.
+
+`npm ci --ignore-scripts`, 검증용 build, 인증 테스트 34개, lint(오류 0), npm ls의 Vite peer 정렬이 통과했다. audit 0건. 검증용 빌드 단일 관찰 시간은 1.16초였으나 성능 벤치마크 결과로 일반화하지 않는다.
+
+비밀 .env를 제외한 루프백 개발 서버에서 CUA 브라우저로 홈 이미지·한글·스타일, 로그인 링크 이동, `/login` 새로고침 후 폼 렌더링을 확인했다. API 서버 미기동으로 홈 인기글/추천상품은 불러오기 실패 안내를 표시했다. 이 화면 검사는 실제 API/DB 성공을 뜻하지 않는다. 500kB 초과 번들 경고는 남는다.
