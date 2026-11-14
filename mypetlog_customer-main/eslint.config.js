@@ -10,7 +10,7 @@ export default defineConfig([
     files: ['**/*.{js,jsx}'],
     extends: [
       js.configs.recommended,
-      reactHooks.configs['recommended-latest'],
+      reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
     languageOptions: {
@@ -24,6 +24,9 @@ export default defineConfig([
     },
     rules: {
       'no-unused-vars': ['warn', { varsIgnorePattern: '^[A-Z_]' }],
+      // Existing data-loading effects predate Compiler diagnostics. Keep them visible
+      // while their cancellation/loading behavior is migrated with feature tests.
+      'react-hooks/set-state-in-effect': 'warn',
     },
   },
 ])

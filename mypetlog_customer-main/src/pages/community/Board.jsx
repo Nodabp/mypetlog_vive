@@ -88,13 +88,6 @@ export default function Board() {
     const [errorImages, setErrorImages] = useState(false);
     const [errorComments, setErrorComments] = useState(false);
 
-    // 🔹 데이터 불러오기
-    useEffect(() => {
-        fetchPost();
-        fetchImages();
-        fetchLikeInfo();
-    }, [id]);
-
     // 🔹 게시글
     const fetchPost = async () => {
         setLoadingPost(true);
@@ -141,6 +134,13 @@ export default function Board() {
             setLoadingLike(false);
         }
     };
+
+    // 🔹 데이터 불러오기
+    useEffect(() => {
+        fetchPost();
+        fetchImages();
+        fetchLikeInfo();
+    }, [id]);
 
     // 🔹 댓글
     const fetchComments = async (page) => {

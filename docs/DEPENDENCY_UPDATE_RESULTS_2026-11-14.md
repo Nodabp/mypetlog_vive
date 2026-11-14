@@ -28,3 +28,11 @@ Vite 8.3.8 / plugin-react 6.3.0 / Tailwind 및 Vite 플러그인 4.3.5로 정렬
 `npm ci --ignore-scripts`, 검증용 build, 인증 테스트 34개, lint(오류 0), npm ls의 Vite peer 정렬이 통과했다. audit 0건. 검증용 빌드 단일 관찰 시간은 1.16초였으나 성능 벤치마크 결과로 일반화하지 않는다.
 
 비밀 .env를 제외한 루프백 개발 서버에서 CUA 브라우저로 홈 이미지·한글·스타일, 로그인 링크 이동, `/login` 새로고침 후 폼 렌더링을 확인했다. API 서버 미기동으로 홈 인기글/추천상품은 불러오기 실패 안내를 표시했다. 이 화면 검사는 실제 API/DB 성공을 뜻하지 않는다. 500kB 초과 번들 경고는 남는다.
+
+## ESLint 10
+
+ESLint 10.15.0, @eslint/js 10.0.1, Hooks 7.1.1, Refresh 0.5.7, globals 17.14.0으로 갱신했다. Hooks 7의 legacy preset을 flat recommended로 교체했다. 실험적 recommended-latest 대신 안정 recommended를 사용한다.
+
+새 진단 25건 중 게시글 fetch 함수 선언 전 참조 3건은 effect 위치를 선언 뒤로 옮겼고 배송지 memoization 1건은 사용자 ID 스칼라를 캡처하도록 수정했다. 네트워크 로딩·사진 Blob URL 동기화 등 기존 effect의 동기 상태 갱신 진단은 `set-state-in-effect` **한 규칙만 경고로 도입**했다. 다른 Compiler 진단과 Hooks 호출 규칙은 오류를 유지한다. Compiler를 활성화하지 않은 현재 앱의 로딩·취소·권한 동작을 대규모로 바꾸지 않으며 해당 효과 재설계는 기능별 회귀 검증과 함께 진행한다. 경고를 해결 완료로 간주하지 않는다.
+
+lint 오류 0/경고 42, 인증 테스트 34개, 검증용 build, npm ls peer 정렬 통과. 설치 audit 0건. 기존 미커밋 Product/PaymentModal 변경은 이 커밋에 포함하지 않는다.

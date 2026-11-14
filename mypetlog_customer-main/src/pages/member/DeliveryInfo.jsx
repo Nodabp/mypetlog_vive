@@ -7,6 +7,7 @@ import {toast} from 'react-toastify';
 
 export default function DeliveryInfo() {
     const user=useUserStore(state=>state.user);
+    const currentUserId=user?.id;
     const {userId}=useParams();
     const ownsPage=!!user && String(user.id)===userId;
     const [addresses,setAddresses]=useState([]);
@@ -17,11 +18,11 @@ export default function DeliveryInfo() {
         if (!ownsPage) return;
         setLoading(true);setFailed(false);
         try {
-            const rows=await getUserAddress(user.id);
+            const rows=await getUserAddress(currentUserId);
             setAddresses([...rows].sort((a,b)=>Number(b.isDefault)-Number(a.isDefault)||a.id-b.id));
         } catch { setFailed(true);throw new Error('Address reload failed'); }
         finally { setLoading(false); }
-    },[user?.id,ownsPage]);
+    },[currentUserId,ownsPage]);
     useEffect(()=>{fetchAddresses().catch(()=>{});},[fetchAddresses]);
     async function mutate(addressId,remove) {
         if (busy || loading || failed) return;
