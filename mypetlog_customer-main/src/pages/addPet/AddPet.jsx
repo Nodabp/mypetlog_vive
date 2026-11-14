@@ -1,3 +1,4 @@
+import {PHOTO_ACCEPT, photoSelectionError} from '../../components/common/photoPolicy.js';
 import { useEffect, useState } from "react";
 import { getPetTypeBreed } from "../../api/petApi/PetTypeNBreed.jsx";
 import { addPet } from "../../api/petApi/PetApi.jsx";
@@ -55,7 +56,10 @@ export default function AddPet() {
 
     const handleImageChange = (e) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (file) {
+            const error = photoSelectionError([file], 1);
+            if (error) { showModal(error); e.target.value = ''; return; }
             setPreviewImage(URL.createObjectURL(file));
             setImageFile(file);
         } else {
@@ -263,7 +267,7 @@ export default function AddPet() {
                 <h2 className="text-xl font-semibold mb-4 text-gray-700">이미지</h2>
                 <input
                     type="file"
-                    accept="image/*"
+                    accept={PHOTO_ACCEPT}
                     onChange={handleImageChange}
                     className="block w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4
                                file:rounded-lg file:border-0

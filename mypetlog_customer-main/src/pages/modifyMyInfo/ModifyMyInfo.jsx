@@ -1,3 +1,4 @@
+import {PHOTO_ACCEPT, PHOTO_HINT, photoSelectionError} from '../../components/common/photoPolicy.js';
 import {useEffect, useState} from 'react';
 import {Link, Navigate, useParams} from 'react-router-dom';
 import {toast} from 'react-toastify';
@@ -79,23 +80,25 @@ export default function ModifyMyInfo() {
 
     if (!user) return <Navigate to="/login" replace/>;
     if (!ownsPage) return <div role="alert">본인의 정보만 수정할 수 있습니다. <Link to="/mypage">마이페이지로</Link></div>;
-    const inputClass='w-full p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none';
+    const inputClass='w-full min-w-0 max-w-full p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none';
     return <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-8 pb-16">
         <h1 className="text-3xl font-bold mb-10 inline-block pb-2">내 정보 수정</h1>
         {loadError && <div role="alert">주소 정보를 불러오지 못했습니다. <button onClick={() => setReload(value => value + 1)}>다시 불러오기</button></div>}
         {loading && <div role="status">주소 정보를 불러오는 중입니다.</div>}
         <form onSubmit={handleSubmit} className="border border-indigo-100 shadow-md rounded-lg p-6 space-y-6 bg-white">
-            <fieldset disabled={loading || loadError || submitting} className="space-y-6">
+            <fieldset disabled={loading || loadError || submitting} className="min-w-0 space-y-6">
                 <div><label htmlFor="profileImage" className="block mb-2 font-bold text-indigo-400">프로필 이미지</label>
-                    <div className="flex items-center gap-4">
-                        <div className="w-32 h-32 rounded-full border-2 border-indigo-300 overflow-hidden flex justify-center items-center bg-gray-100">
+                    <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center">
+                        <div className="w-32 h-32 shrink-0 rounded-full border-2 border-indigo-300 overflow-hidden flex justify-center items-center bg-gray-100">
                             {preview || user.profileImageUrl ? <img src={preview || user.profileImageUrl} alt="프로필 미리보기" className="w-full h-full object-cover"/> : <span>이미지 없음</span>}
                         </div>
-                        <input id="profileImage" type="file" accept="image/*" onChange={event => {
+                        <input id="profileImage" type="file" accept={PHOTO_ACCEPT} aria-describedby="profile-photo-hint" className="block w-full min-w-0 max-w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-500 file:px-4 file:py-2 file:font-semibold file:text-white hover:file:bg-indigo-600" onChange={event => {
                             const file=event.target.files?.[0]; if (!file) return;
+                            event.target.value = '';
+                            const error=photoSelectionError([file],1); if(error){ toast.error(error); event.target.value=""; return; }
                             setForm(prev => ({...prev,profileImage:file})); setPreview(URL.createObjectURL(file));
                         }}/>
-                    </div></div>
+                    </div><p id="profile-photo-hint" className="mt-3 text-xs leading-5 text-gray-500">{PHOTO_HINT}</p></div>
                 <div><label htmlFor="birthDate" className="block mb-2 font-bold text-indigo-400">생년월일</label>
                     <input id="birthDate" type="date" className={inputClass} value={form.birthDate} onChange={event => setForm(prev => ({...prev,birthDate:event.target.value}))}/></div>
                 <div><label htmlFor="email" className="block mb-2 font-bold text-indigo-400">이메일</label>
