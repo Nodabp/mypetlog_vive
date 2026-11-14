@@ -50,3 +50,13 @@ Motion 공식 가이드의 13/14 JavaScript 전환 및 Lucide v1 브랜드 아�
 계약 테스트 34개(승인 중복·애매한 네트워크 실패·복구 조회 포함), lint 오류 0, 검증용 build, SDK npm ls 및 audit 0건을 확인했다. 외부 위젯 초기화·실패/취소·실제 테스트 결제는 미수행이며 운영 적용 전 별도 완료 조건이다. SDK npm 패키지가 v2 외부 스크립트를 로드하므로 npm 버전 고정만으로 외부 스크립트까지 고정된다고 보지 않는다.
 
 코드 검토에서 기존 Checkout의 금액 조회와 위젯 초기화가 독립 effect이며 render effect가 amount를 구독하지 않는 것을 발견했다. SDK 갱신으로 새로 생긴 변경은 아니지만 응답 순서에 따른 금액 동기화는 별도 결제 기능 회귀·보완 대상으로 남긴다. 외부 위젯 성공을 검증했다고 주장하지 않는다.
+
+## Java 25 / Gradle 9
+
+Microsoft JDK 25.0.5.0.2와 Gradle 9.9.1의 공식 ZIP SHA256을 확인하고 프로젝트 전용 도구·5개 Wrapper 배포 URL/해시/JAR를 정렬했다. Wrapper JAR은 검증된 공식 Gradle 배포본에서 생성했다. 기존 launcher 스크립트(사용자 변경이 있던 root gradlew.bat 포함)는 보존했다.
+
+모든 Java 모듈의 toolchain을 25로 맞추고 entity의 생성 소스 경로를 generatedSourceOutputDirectory API로 옮겼다. common-core/entity 클래스 파일 major 69(Java 25)도 확인했다. .kt 소스 없는 Kotlin 플러그인을 제거했고, 제거 후 드러난 API 두 Java 파일의 JetBrains annotations 의존성을 compileOnly 26.1.0으로 직접 선언했다. NotNull을 런타임 validation annotation으로 교체하지 않았다.
+
+첫 Core `20261114-135453-247`은 누락된 JetBrains annotation 컴파일 실패였다. 수정 후 Core `20261114-135742-202`은 프론트 34개·lint/build, 백엔드 JUnit 172개·API/admin bootJar 통과다. 새 DB 파이프라인의 첫 시도 `20261114-135951-452`는 실행 중이던 이 작업의 Vite 개발 서버가 Windows native module을 잠가 npm ci 단계에서 실패했다. 해당 검증 서버만 종료하고 새 실행으로 재검증한다.
+
+파이프라인 `20261114-140021-125` 전체 통과: 새 MySQL 8.4.13에 엔티티 기반 66 테이블 준비, 프론트 34개·lint/build, Core 172개와 LocalDb 269개 JUnit(실패·오류·건너뜀 0), 실행 JAR의 admin 200/CSRF·잘못된 POST 403·API 미인증 401·OpenAPI 200·nosniff 확인. 백업/복구는 합성 fixture 포함 67 테이블의 구조·행 수, Unicode/decimal/마이크로초/NULL/binary를 비교했다. 기존 캐시를 사용한 작업 폴더 검증이며 독립 캐시나 원격 CI 성공으로 표현하지 않는다.

@@ -7,7 +7,7 @@ CI의 독립 Gradle 캐시는 `-GradleUserHome`으로 준비·앱 검증에 함�
 보고서 누락·비밀 모사 문자열 제외·과거 성공 재사용 거부 검사는 `tests/TestCiReport.ps1`로 실행한다.
 
 프로젝트 루트의 PowerShell 7 이상에서 실행한다. 경로는 스크립트 위치로 계산하므로 다른 폴더에서도 호출할 수 있다.
-`config/toolchain.json`에 고정한 Node 26.13.1·npm 11.20.0·Microsoft JDK 17.0.21.0.2와 설치된 프론트 의존성이 필요하다.
+`config/toolchain.json`에 고정한 Node 26.13.1·npm 11.20.0·Microsoft JDK 25.0.5.0.2와 설치된 프론트 의존성이 필요하다.
 기존 미커밋 변경·로컬 비밀 설정·DB 파일을 보존하며 `clean`이나 의존성 업데이트는 실행하지 않는다.
 
 ## 프로젝트 전용 도구 준비
@@ -24,7 +24,7 @@ Pop-Location
 Windows x64용 공식 ZIP을 고정 SHA256과 대조한 뒤 Git 제외 `.tools`에 준비한다. 공용 설치·전역 PATH·서비스는 바꾸지 않는다.
 검증 스크립트는 해당 로컬 도구를 기본 선택하고 버전을 확인한다. 다른 설치를 쓸 때는 같은 버전의 `-NodeHome`·`-JavaHome`을 지정한다.
 검증 동안만 PATH/JAVA_HOME을 적용하고 종료 시 원래 값을 복구한다.
-Gradle Wrapper 5곳은 SHA256이 지정된 8.14.6이며, Java toolchain 자동 탐색·다운로드를 끄고 JAVA_HOME의 JDK를 사용한다.
+Gradle Wrapper 5곳은 SHA256이 지정된 9.9.1이며, Java toolchain 자동 탐색·다운로드를 끄고 JAVA_HOME의 JDK를 사용한다.
 새 환경의 최초 Gradle 실행은 배포·의존성 준비를 위해 네트워크가 필요하므로 아래 예제의 `-Offline`을 뺀다.
 
 ## DB 없는 검사

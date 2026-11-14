@@ -37,7 +37,7 @@ if (-not $MySqlBin -and (Test-Path (Join-Path $repo '.tools/mysql.local.json')))
     if (-not $InstanceDirectory) { $InstanceDirectory = Join-Path $backend 'build/local-mysql84' }
 }
 if (-not $InstanceDirectory) { $InstanceDirectory = Join-Path $backend 'build/local-mysql' }
-if (-not $JavaHome) { throw 'Pass -JavaHome or set JAVA_HOME to a JDK 17 installation.' }
+if (-not $JavaHome) { throw 'Pass -JavaHome or set JAVA_HOME to a JDK 25 installation.' }
 $java = Join-Path $JavaHome 'bin/java.exe'
 if (-not (Test-Path -LiteralPath $java)) { throw 'The specified JDK is unavailable.' }
 $npm = if ($NodeHome) { Join-Path $NodeHome 'npm.cmd' } else { (Get-Command npm.cmd -ErrorAction Stop).Source }

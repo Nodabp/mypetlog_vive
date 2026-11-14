@@ -1,6 +1,6 @@
 # MyPetLog 백엔드·어드민
 
-Java 17 기반 Gradle 멀티 모듈 프로젝트입니다.
+Java 25 LTS / Gradle 9 기반 멀티 모듈 프로젝트입니다.
 
 local 프로필의 실제 설정은 classpath가 아니라 저장소 루트 `../config/local.properties`에서 읽습니다.
 새 환경은 `../config/local.properties.example`을 복사해 DB 계정과 개발용 외부 서비스 설정을 입력하세요.

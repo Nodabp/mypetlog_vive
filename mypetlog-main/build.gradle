@@ -7,6 +7,9 @@ group = 'com.mypetlog'
 version = '1.0-SNAPSHOT'
 
 allprojects {
+    plugins.withId('java') {
+        java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+    }
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
     }

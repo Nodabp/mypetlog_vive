@@ -7,8 +7,8 @@
 
 프로젝트 도구 버전은 `config/toolchain.json`에 고정돼 있습니다. Windows x64에서는
 `./scripts/verification/InstallToolchain.ps1`로 SHA256 검증된 Node 26.13.1·npm 11.20.0·
-Microsoft JDK 17.0.21.0.2를 Git 제외 `.tools`에 준비할 수 있습니다.
-Gradle Wrapper는 8.14.6입니다. 설정·의존성·DB 검증 실행은 [검증 도구 안내](scripts/verification/README.md)를 참고하세요.
+Microsoft JDK 25.0.5.0.2를 Git 제외 `.tools`에 준비할 수 있습니다.
+Gradle Wrapper는 9.9.1입니다. 설정·의존성·DB 검증 실행은 [검증 도구 안내](scripts/verification/README.md)를 참고하세요.
 백엔드는 Spring Boot 4.1.2·Jackson 3 조합이며 주요 버전은 `mypetlog-main/gradle.properties`에서 관리합니다.
 QueryDSL은 보안 수정이 포함된 `io.github.openfeign.querydsl` 5.6.1 배포판을 사용합니다.
 전환 범위와 검증 결과는 [QueryDSL 보안 검토](docs/QUERYDSL_SECURITY_REVIEW_2026-10-27.md)에 있습니다.
@@ -35,7 +35,7 @@ DB 계정과 외부 서비스 개발용 설정을 입력한 후 실행합니다.
 
 ## 백엔드·어드민 실행
 
-보안 패치된 Java 17이 필요합니다. 아래 명령은 프로젝트 루트에서 실행하며 현재 터미널에만 JAVA_HOME을 지정합니다.
+보안 패치된 Java 25이 필요합니다. 아래 명령은 프로젝트 루트에서 실행하며 현재 터미널에만 JAVA_HOME을 지정합니다.
 
 ```powershell
 $projectTools = Get-Content -Raw .tools/toolchain.local.json | ConvertFrom-Json

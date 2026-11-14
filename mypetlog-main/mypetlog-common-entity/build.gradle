@@ -23,7 +23,7 @@ sourceSets {
 
 tasks.named("compileJava").configure { JavaCompile task ->
     // Q클래스 생성 위치 지정
-    options.annotationProcessorGeneratedSourcesDirectory = querydslDir.get().asFile
+    options.generatedSourceOutputDirectory.set(querydslDir)
 }
 
 dependencies {
