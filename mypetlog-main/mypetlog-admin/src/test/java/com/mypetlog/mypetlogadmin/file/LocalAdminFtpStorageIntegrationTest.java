@@ -40,6 +40,7 @@ class LocalAdminFtpStorageIntegrationTest {
     @Autowired FileUploadRepository repository;
     @Autowired FtpConfig config;
     @Autowired PlatformTransactionManager manager;
+    @Autowired com.mypetlog.common.core.other.FtpRecoveryQueue recoveryQueue;
     @Autowired com.mypetlog.mypetlogadmin.Board.service.BoardService boards;
     @Autowired jakarta.persistence.EntityManager em;
     @Autowired org.springframework.jdbc.core.JdbcTemplate db;
@@ -60,6 +61,9 @@ class LocalAdminFtpStorageIntegrationTest {
             db.update("DELETE FROM users WHERE id=?",userId);
             db.update("DELETE FROM board_categories WHERE id=?",categoryId);
         }
+        tx.executeWithoutResult(s->em.createNativeQuery("update ftp_recovery_tasks set next_attempt_at=:now where endpoint_key=:key")
+                .setParameter("now",java.time.LocalDateTime.now().minusSeconds(1)).setParameter("key",recoveryQueue.endpointKey()).executeUpdate());
+        for(int i=0;i<100 && recoveryQueue.recoverNext();i++) { }
         assertEquals(0,ftp.fileCount());
     }
     @AfterAll static void stop(){ftp.close();}

@@ -20,6 +20,7 @@ public class FtpFileUploader implements FileUploader {
     private final FtpConfig ftpConfig;
     private final ThumbnailConfig thumbnailConfig;
     private final FileUploadRepository fileUploadRepository;
+    private final FtpRecoveryQueue recoveryQueue;
     private record Prepared(MultipartFile file,String path,byte[] thumbnail,String checksum) {}
 
     @Override @Transactional
@@ -63,6 +64,7 @@ public class FtpFileUploader implements FileUploader {
         try {
             List<UploadResult> results=new ArrayList<>();
             for(var item:prepared) {
+                String recoveryId=recoveryQueue.arm(item.path());
                 attempted.add(item.path());
                 try(InputStream in=item.file().getInputStream()){FtpUtils.uploadFile(ftpConfig,item.path(),in);}
                 if(item.thumbnail()!=null) {
@@ -70,6 +72,7 @@ public class FtpFileUploader implements FileUploader {
                     FtpUtils.uploadFile(ftpConfig,thumbnailPath,new ByteArrayInputStream(item.thumbnail()));
                 }
                 results.add(saveMetadata(item,type,id));
+                recoveryQueue.complete(recoveryId);
             }
             return results;
         } catch(Exception failure) {
@@ -102,9 +105,11 @@ public class FtpFileUploader implements FileUploader {
         if(storagePath==null || storagePath.isBlank()) throw new CustomException(ErrorCode.INVALID_INPUT);
         try {
             var metadata=fileUploadRepository.findByStoragePath(storagePath);
+            String recoveryId=recoveryQueue.arm(storagePath);
             boolean original=FtpUtils.deleteFile(ftpConfig,storagePath);
             boolean thumbnail=FtpUtils.deleteFile(ftpConfig,thumbnailPath(storagePath));
             metadata.ifPresent(file->{if(file.getDeletedAt()==null){file.setDeletedAt(LocalDateTime.now());fileUploadRepository.saveAndFlush(file);}});
+            recoveryQueue.complete(recoveryId);
             return original || thumbnail;
         } catch(CustomException failure){throw failure;}
         catch(Exception failure){log.error("FTP deletion failed; metadata stays active for retry",failure);throw new CustomException(ErrorCode.INTERNAL_ERROR);}

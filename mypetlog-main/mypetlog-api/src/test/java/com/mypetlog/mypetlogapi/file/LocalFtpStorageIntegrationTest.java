@@ -39,6 +39,8 @@ class LocalFtpStorageIntegrationTest {
     @Autowired FileUploadRepository repository;
     @Autowired FtpConfig config;
     @Autowired PlatformTransactionManager manager;
+    @Autowired com.mypetlog.common.core.other.FtpRecoveryQueue recoveryQueue;
+    @Autowired jakarta.persistence.EntityManager recoveryEntityManager;
     @Autowired com.mypetlog.mypetlogapi.member.service.UserProfileFileService userPhotos;
     @Autowired com.mypetlog.mypetlogapi.pet.service.PetProfileFileService petPhotos;
     @Autowired com.mypetlog.mypetlogapi.pet.service.PetService petService;
@@ -52,6 +54,9 @@ class LocalFtpStorageIntegrationTest {
         ftp.failStoreAt=-1;ftp.rejectDelete=path->false;config.setPublicBase(ftp.config().getPublicBase());
         for(var file:repository.findByTargetTypeAndTargetId("FTP_IT",id))uploader.deleteFile(file.getStoragePath());
         repository.deleteAll(repository.findByTargetTypeAndTargetId("FTP_IT",id));
+        tx.executeWithoutResult(s->recoveryEntityManager.createNativeQuery("update ftp_recovery_tasks set next_attempt_at=:now where endpoint_key=:key")
+                .setParameter("now",java.time.LocalDateTime.now().minusSeconds(1)).setParameter("key",recoveryQueue.endpointKey()).executeUpdate());
+        for(int i=0;i<100 && recoveryQueue.recoverNext();i++) { }
         assertEquals(0,ftp.fileCount());
     }
     @AfterAll static void stop(){ftp.close();}

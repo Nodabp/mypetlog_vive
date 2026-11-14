@@ -28,7 +28,10 @@ import static org.assertj.core.api.Assertions.*;
 class ApiSettingsConfigurationTest {
     @TestConfiguration(proxyBeanMethods = false)
     @Import(ApiSettingsConfiguration.class)
-    @ComponentScan("com.mypetlog.common.core")
+    // Settings-only harness intentionally has no database or transaction manager.
+    @ComponentScan(value="com.mypetlog.common.core", excludeFilters=@ComponentScan.Filter(
+            type=org.springframework.context.annotation.FilterType.ASSIGNABLE_TYPE,
+            classes={com.mypetlog.common.core.other.FtpRecoveryQueue.class,com.mypetlog.common.core.other.FtpRecoveryScheduling.class}))
     static class ApiScanHarness {}
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()

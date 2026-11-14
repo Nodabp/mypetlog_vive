@@ -205,6 +205,7 @@ try {
         $env:MYPETLOG_RUN_AUTH_TESTS = 'true'
         $localSuites = @('com.mypetlog.mypetlogapi.login.LocalAuthenticationIntegrationTest',
             'com.mypetlog.mypetlogapi.file.LocalFtpStorageIntegrationTest',
+            'com.mypetlog.mypetlogapi.file.LocalFtpRecoveryIntegrationTest',
             'com.mypetlog.mypetlogapi.login.LocalSecurityBoundaryIntegrationTest',
             'com.mypetlog.mypetlogapi.market.LocalMarketAccessIntegrationTest',
             'com.mypetlog.mypetlogapi.login.LocalSignupIntegrationTest','com.mypetlog.mypetlogapi.login.LocalUserInfoIntegrationTest',

@@ -15,7 +15,7 @@ class AdminPhotoUploadTest {
         var config=new ThumbnailConfig();config.setAllowedExtensions(List.of("txt","pdf","svg","png"));
         config.setThumbnailWidth(32);config.setThumbnailHeight(32);config.normalize();
         var repository=mock(FileUploadRepository.class);
-        var uploader=new FtpFileUploader(mock(FtpConfig.class),config,repository);
+        var uploader=new FtpFileUploader(mock(FtpConfig.class),config,repository,mock(FtpRecoveryQueue.class));
         try(var ftp=mockStatic(FtpUtils.class)) {
             for(var file:List.of(new MockMultipartFile("file","doc.txt","text/plain",new byte[]{1}),
                     new MockMultipartFile("file","doc.pdf","image/png",new byte[]{1}),

@@ -30,9 +30,17 @@ class AdminFtpStorageIntegrationTest {
         when(repository.saveAndFlush(any())).thenAnswer(call->{FileUpload file=call.getArgument(0);metadata.put(file.getStoragePath(),file);return file;});
         when(repository.findByStoragePath(anyString())).thenAnswer(call->Optional.ofNullable(metadata.get(call.getArgument(0))));
         var images=new ThumbnailConfig();images.setAllowedExtensions(List.of("png","jpg","jpeg","txt"));images.setThumbnailWidth(32);images.setThumbnailHeight(32);images.setQuality(.85);images.setMaxSizeMb(1);images.normalize();
-        uploader=new FtpFileUploader(config,images,repository);
+        uploader=new FtpFileUploader(config,images,repository,mock(FtpRecoveryQueue.class));
     }
     @AfterEach void stop(){if(ftp!=null)ftp.close();}
+    @Test void queueWriteFailureStopsBeforeAnyFtpTransfer()throws Exception {
+        var queue=mock(FtpRecoveryQueue.class);
+        doThrow(new IllegalStateException("Synthetic queue persistence failure")).when(queue).arm(anyString());
+        var images=new ThumbnailConfig();images.setAllowedExtensions(List.of("png"));images.setThumbnailWidth(32);images.setThumbnailHeight(32);images.normalize();
+        var guarded=new FtpFileUploader(config,images,repository,queue);
+        assertThrows(CustomException.class,()->guarded.upload(image("blocked.png"),"BOARD",10L));
+        assertEquals(0,ftp.connections.get());assertEquals(0,ftp.fileCount());verifyNoInteractions(repository);
+    }
     static byte[] png()throws IOException {var image=new BufferedImage(64,48,BufferedImage.TYPE_INT_RGB);var output=new ByteArrayOutputStream();ImageIO.write(image,"png",output);return output.toByteArray();}
     static MockMultipartFile image(String name)throws IOException{return new MockMultipartFile("files",name,"image/png",png());}
     Path thumb(String path){return ftp.original(StoragePathGenerator.withExtension(StoragePathGenerator.generateThumbnailPath(path),"jpg"));}
