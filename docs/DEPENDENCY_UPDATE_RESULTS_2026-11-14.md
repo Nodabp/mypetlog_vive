@@ -80,3 +80,9 @@ Gradle 실제 runtimeClasspath/annotationProcessor/testRuntimeClasspath 954개 �
 실제 선택 버전 예: Spring 7.0.10, Security 7.1.2, Hibernate 7.4.13.Final, Jackson 3.1.7 및 JJWT용 Jackson 2.21.7. Jackson 2는 무조건 제거할 중복이 아니라 현재 JJWT serializer와의 호환 경계다.
 
 QueryDSL LocalDb `20261114-141219-593`: 269개 테스트(검색·정렬·주문/쿠폰 동시성 포함), 실행 JAR의 admin/CSRF/API 인증/OpenAPI/nosniff 모두 통과. 앞선 Core 172개와 합쳐 해당 전환의 백엔드 검증은 441개다.
+
+## 시험용 MINA 보안 정렬
+
+admin과 API의 testImplementation을 공통 minaVersion=2.2.10으로 통일했다. 시험용 FTPServer 1.2.1은 유지하며 runtime 의존성으로 승격하지 않았다. Core `20261114-141512-293`: 프론트 34개·lint/build, 백엔드 172개·실제 루프백 FTP/사진/장애/보상·bootJar 통과. 로컬 DB FTP·최종 커밋 파일 검증은 다음 독립 재현에서 다시 확인한다.
+
+정렬 후 동일 954개 모듈·구성 항목/고유 231개 Maven 좌표를 OSV에 재조회해 매칭 **0건**을 확인했다. 이전의 admin MINA 2.2.4 좌표가 사라져 고유 좌표가 하나 줄었다. npm audit도 0건이고 npm outdated는 `{}`였다. 버전 공지 매칭이지 실제 공격 가능성 전체를 증명하거나 미공개 취약점 부재를 보장하는 검사는 아니다.

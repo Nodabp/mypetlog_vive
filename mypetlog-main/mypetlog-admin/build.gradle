@@ -53,6 +53,8 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.apache.ftpserver:ftpserver-core:1.2.1'
+    // Align the loopback test FTP server with the patched MINA line used by API tests.
+    testImplementation "org.apache.mina:mina-core:${minaVersion}"
     testImplementation "org.mybatis.spring.boot:mybatis-spring-boot-starter-test:${mybatisVersion}"
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
