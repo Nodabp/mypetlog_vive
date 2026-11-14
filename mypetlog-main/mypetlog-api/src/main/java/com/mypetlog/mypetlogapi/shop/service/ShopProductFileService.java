@@ -4,7 +4,6 @@ import com.mypetlog.common.core.error.CustomException;
 import com.mypetlog.common.core.error.ErrorCode;
 import com.mypetlog.common.core.other.FtpConfig;
 import com.mypetlog.common.core.other.UploadResult;
-import com.mypetlog.common.core.util.FtpUtils;
 import com.mypetlog.common.core.util.StoragePathGenerator;
 import com.mypetlog.mypetlogapi.file.FtpFileUploader;
 import com.mypetlog.mypetlogapi.repository.shopRepository.ShopProductAPIRepository;
@@ -35,6 +34,9 @@ public class ShopProductFileService {
 
     @Transactional
     public ShopProductDTO uploadProductImage(Long productId, MultipartFile file) {
+        if (productId == null || productId < 1 || file == null || file.isEmpty()) {
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        }
         // 1. 상품 조회
         ShopProduct product = shopProductAPIRepository.findById(productId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
@@ -54,7 +56,7 @@ public class ShopProductFileService {
             shopProductImageAPIRepository.save(productImage);
 
             // 4. 썸네일 URL 생성
-            String thumbUrl = StoragePathGenerator.generateThumbnailPath(result.getPublicUrl());
+            String thumbUrl = StoragePathGenerator.withExtension(StoragePathGenerator.generateThumbnailPath(result.getPublicUrl()), "jpg");
 
             // 5. 상품 엔티티에 썸네일 URL 반영
             product.setThumbnailUrl(thumbUrl);
@@ -79,6 +81,8 @@ public class ShopProductFileService {
             productDTO.setImageUrls(imageUrls);
             productDTO.setThumbnailUrl(thumbUrl); // 대표 썸네일 DTO 반영
 
+        } catch (CustomException e) {
+            throw e;
         } catch (Exception e) {
             log.error("상품 이미지 업로드 실패: {}", file.getOriginalFilename(), e);
             throw new CustomException(ErrorCode.INTERNAL_ERROR);
@@ -90,26 +94,14 @@ public class ShopProductFileService {
 
     @Transactional
     public void deleteProductImage(Long productId, String storagePath) {
-        if (productId == null || storagePath == null) {
-            log.warn("상품 이미지 삭제 요청 실패: productId 또는 storagePath가 null입니다.");
-            return;
+        if (productId == null || productId < 1 || storagePath == null || storagePath.isBlank() || storagePath.length() > 255) {
+            throw new CustomException(ErrorCode.INVALID_INPUT);
         }
-
+        // Only an image registered to this product may reach storage deletion.
+        ShopProductImage imageToDelete = shopProductImageAPIRepository.findByProductIdAndImageUrl(productId, storagePath)
+                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
         try {
-            // FTP 원본 삭제
-            boolean deleted = FtpUtils.deleteFile(ftpConfig, storagePath);
-            if (deleted) log.info("원본 파일 삭제 성공: {}", storagePath);
-            else log.warn("원본 파일 삭제 실패: {}", storagePath);
-
-            // 썸네일 삭제
-            String thumbPath = StoragePathGenerator.generateThumbnailPath(storagePath);
-            boolean thumbDeleted = FtpUtils.deleteFile(ftpConfig, thumbPath);
-            if (thumbDeleted) log.info("썸네일 삭제 성공: {}", thumbPath);
-            else log.warn("썸네일 삭제 실패: {}", thumbPath);
-
-            // 삭제할 이미지 엔티티 조회
-            ShopProductImage imageToDelete = shopProductImageAPIRepository.findByProductIdAndImageUrl(productId, storagePath)
-                    .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
+            ftpFileUploader.deleteFile(imageToDelete.getImageUrl());
 
             boolean wasMain = imageToDelete.getIsMain() != null && imageToDelete.getIsMain();
             // 삭제 대상이 대표 이미지인지 확인
@@ -126,6 +118,8 @@ public class ShopProductFileService {
                 });
             }
 
+        } catch (CustomException e) {
+            throw e;
         } catch (Exception e) {
             log.error("상품 이미지 삭제 중 오류 발생: {}", storagePath, e);
             throw new CustomException(ErrorCode.INTERNAL_ERROR);

@@ -1,261 +1,112 @@
 package com.mypetlog.mypetlogapi.file;
 
-import com.mypetlog.common.core.error.CustomException;
-import com.mypetlog.common.core.error.ErrorCode;
-import com.mypetlog.common.core.other.FileUploader;
-import com.mypetlog.common.core.other.FtpConfig;
-import com.mypetlog.common.core.other.ThumbnailConfig;
-import com.mypetlog.common.core.other.UploadResult;
-import com.mypetlog.common.core.util.FileUtils;
-import com.mypetlog.common.core.util.FtpUtils;
-import com.mypetlog.common.core.util.StoragePathGenerator;
-import com.mypetlog.common.core.util.ThumbnailUtils;
+import com.mypetlog.common.core.error.*;
+import com.mypetlog.common.core.other.*;
+import com.mypetlog.common.core.util.*;
 import com.mypetlog.entity.system.FileUpload;
 import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.*;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
+import java.io.*;
 import java.time.LocalDateTime;
 import java.util.*;
 
-@Log4j2
-@Service
-@RequiredArgsConstructor
+@Log4j2 @Service @RequiredArgsConstructor
 public class FtpFileUploader implements FileUploader {
-
     private final FtpConfig ftpConfig;
     private final ThumbnailConfig thumbnailConfig;
     private final FileUploadRepository fileUploadRepository;
+    private record Prepared(MultipartFile file,String path,byte[] thumbnail,String checksum) {}
 
-    @Override
-    @Transactional
-    public UploadResult upload(MultipartFile file, String targetType, Long targetId) {
-
-        String originalFilename = Objects.requireNonNull(file.getOriginalFilename(), "파일 이름이 없습니다.");
-
-        // 검증
-        if (!thumbnailConfig.isExtensionAllowed(originalFilename)) {
-            throw new CustomException(ErrorCode.INVALID_FILE_TYPE);
-        }
-        if (file.getSize() > thumbnailConfig.getMaxSizeBytes()) {
-            throw new CustomException(ErrorCode.FILE_TOO_LARGE);
-        }
-
-        // 저장 경로 생성
-        String storagePath = StoragePathGenerator.generate(targetType, targetId, originalFilename);
-        log.info("원본 저장 경로: {}", storagePath);
-
-        try {
-            // 원본 업로드
-            try (InputStream in = file.getInputStream()) {
-                FtpUtils.uploadFile(ftpConfig, storagePath, in);
-            }
-
-            // 이미지면 썸네일 업로드 (DB에는 저장하지 않음)
-            if (file.getContentType() != null && file.getContentType().startsWith("image/")) {
-                String thumbPath = StoragePathGenerator.withExtension(
-                        StoragePathGenerator.generateThumbnailPath(storagePath),
-                        "jpg"
-                );
-                log.info("썸네일 저장 경로: {}", thumbPath);
-
-                try (InputStream in = file.getInputStream();
-                     ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-
-                    ThumbnailUtils.writeThumbnail(
-                            in,
-                            out,
-                            thumbnailConfig.getThumbnailWidth(),
-                            thumbnailConfig.getThumbnailHeight(),
-                            thumbnailConfig.getQuality(),
-                            true,   // cropToFill
-                            true,   // useExifOrientation
-                            "jpg"   // 출력 포맷
-                    );
-
-                    FtpUtils.uploadFile(ftpConfig, thumbPath, new ByteArrayInputStream(out.toByteArray()));
-                }
-            }
-
-            // 업로드 성공 → 메타데이터 DB 저장
-            String publicUrl = ftpConfig.buildPublicUrl(storagePath);
-            String checksum = FileUtils.calculateChecksum(file);
-            LocalDateTime now = LocalDateTime.now();
-
-            FileUpload entity = new FileUpload();
-            entity.setCreatedAt(now);
-            entity.setUpdatedAt(now);
-            entity.setDeletedAt(null);
-            entity.setChecksum(checksum);
-            entity.setContentType(file.getContentType());
-            entity.setOriginalFilename(originalFilename);
-            entity.setPublicUrl(publicUrl);
-            entity.setSizeBytes(file.getSize());
-            entity.setStoragePath(storagePath);
-            entity.setStorageProvider("FTP"); // 필요 시 ftpConfig에서 제공자명 가져오도록 변경 일단 ftp 업로드라 하드코딩.
-            entity.setTargetId(targetId);
-            entity.setTargetType(targetType);
-
-            fileUploadRepository.save(entity);
-
-            // 클라이언트 응답
-            return UploadResult.builder()
-                    .fileName(storagePath)
-                    .originalFileName(originalFilename)
-                    .publicUrl(publicUrl)
-                    .sizeBytes(file.getSize())
-                    .contentType(file.getContentType())
-                    .checksum(checksum)
-                    .build();
-
-        } catch (Exception e) {
-            log.error("FTP 업로드 중 오류 발생", e);
-            throw new CustomException(ErrorCode.INTERNAL_ERROR);
-        }
+    @Override @Transactional
+    public UploadResult upload(MultipartFile file,String targetType,Long targetId) {
+        return transfer(List.of(prepare(file,targetType,targetId)),targetType,targetId).get(0);
     }
-
-    @Override
-    @Transactional
-    public List<UploadResult> uploadFiles(List<MultipartFile> files, String targetType, Long targetId) {
-        if (files == null || files.isEmpty()) {
-            throw new CustomException(ErrorCode.INVALID_REQUEST);
+    @Override @Transactional
+    public List<UploadResult> uploadFiles(List<MultipartFile> files,String targetType,Long targetId) {
+        if(files==null || files.isEmpty()) throw new CustomException(ErrorCode.INVALID_REQUEST);
+        List<Prepared> prepared=new ArrayList<>();
+        for(var file:files) prepared.add(prepare(file,targetType,targetId));
+        return transfer(prepared,targetType,targetId);
+    }
+    private Prepared prepare(MultipartFile file,String targetType,Long targetId) {
+        if(file==null || file.isEmpty() || targetId==null || targetId<1 || targetType==null || !targetType.matches("[A-Za-z][A-Za-z0-9_-]{0,39}"))
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        String name=file.getOriginalFilename();
+        if(name==null || name.isBlank() || name.length()>150) throw new CustomException(ErrorCode.INVALID_INPUT);
+        if(!thumbnailConfig.isExtensionAllowed(name)) throw new CustomException(ErrorCode.INVALID_FILE_TYPE);
+        if(file.getSize()>thumbnailConfig.getMaxSizeBytes()) throw new CustomException(ErrorCode.FILE_TOO_LARGE);
+        String extension=name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
+        // Configuration must never enable document, SVG or executable uploads.
+        boolean image=Set.of("jpg","jpeg","png","gif","webp","bmp").contains(extension);
+        if(!image) throw new CustomException(ErrorCode.INVALID_FILE_TYPE);
+        byte[] thumbnail=null;
+        if(image) {
+            try(InputStream in=file.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+                ThumbnailUtils.writeThumbnail(in,out,thumbnailConfig.getThumbnailWidth(),thumbnailConfig.getThumbnailHeight(),thumbnailConfig.getQuality(),true,true,"jpg");
+                thumbnail=out.toByteArray();
+            } catch(IOException | IllegalArgumentException failure) {throw new CustomException(ErrorCode.INVALID_FILE_TYPE);}
         }
-
-        Map<MultipartFile, String> filePathMap = new LinkedHashMap<>();
-        Map<String, InputStream> fileStreams = new LinkedHashMap<>();
-        List<UploadResult> results = new ArrayList<>();
-
+        try {return new Prepared(file,StoragePathGenerator.generate(targetType,targetId,name),thumbnail,FileUtils.calculateChecksum(file));}
+        catch(Exception failure){throw new CustomException(ErrorCode.INTERNAL_ERROR);}
+    }
+    private List<UploadResult> transfer(List<Prepared> prepared,String type,Long id) {
+        List<String> attempted=new ArrayList<>();
+        boolean transactional=TransactionSynchronizationManager.isActualTransactionActive() && TransactionSynchronizationManager.isSynchronizationActive();
+        if(transactional) TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization(){
+            @Override public void afterCompletion(int status) {if(status==STATUS_ROLLED_BACK) cleanup(attempted);}
+        });
         try {
-            for (MultipartFile file : files) {
-                validateFile(file);
-                String path = StoragePathGenerator.generate(targetType, targetId, file.getOriginalFilename());
-                filePathMap.put(file, path);
-                fileStreams.put(path, file.getInputStream());
-            }
-
-            FtpUtils.uploadFilesSequential(ftpConfig, fileStreams);
-
-            for (MultipartFile file : files) {
-                String path = filePathMap.get(file);
-                if (isImage(file)) {
-                    processThumbnail(file, path);
+            List<UploadResult> results=new ArrayList<>();
+            for(var item:prepared) {
+                attempted.add(item.path());
+                try(InputStream in=item.file().getInputStream()){FtpUtils.uploadFile(ftpConfig,item.path(),in);}
+                if(item.thumbnail()!=null) {
+                    String thumbnailPath=thumbnailPath(item.path());attempted.add(thumbnailPath);
+                    FtpUtils.uploadFile(ftpConfig,thumbnailPath,new ByteArrayInputStream(item.thumbnail()));
                 }
-                UploadResult result = saveMetadata(file, path, targetType, targetId);
-                results.add(result);
+                results.add(saveMetadata(item,type,id));
             }
-
             return results;
-
-        } catch (Exception e) {
-            log.error("파일 업로드 중 오류 발생", e);
+        } catch(Exception failure) {
+            if(!transactional) cleanup(attempted);
+            log.error("FTP upload failed; uploaded paths require rollback compensation",failure);
+            if(failure instanceof CustomException custom) throw custom;
             throw new CustomException(ErrorCode.INTERNAL_ERROR);
-        } finally {
-            fileStreams.values().forEach(is -> {
-                try {
-                    is.close();
-                } catch (Exception ignore) {
-                }
-            });
         }
     }
-
-
-    @Override
-    @Transactional
+    private void cleanup(List<String> paths) {
+        for(String path:paths) {
+            try {FtpUtils.deleteFile(ftpConfig,path);}
+            catch(Exception cleanupFailure) {log.error("FTP compensation failed; reconciliation required for path {}",path,cleanupFailure);}
+        }
+    }
+    private String thumbnailPath(String original) {
+        return StoragePathGenerator.withExtension(StoragePathGenerator.generateThumbnailPath(original),"jpg");
+    }
+    private UploadResult saveMetadata(Prepared item,String type,Long id) {
+        var file=item.file();var entity=new FileUpload();
+        entity.setChecksum(item.checksum());entity.setContentType(file.getContentType());entity.setOriginalFilename(file.getOriginalFilename());
+        entity.setPublicUrl(ftpConfig.buildPublicUrl(item.path()));entity.setSizeBytes(file.getSize());entity.setStoragePath(item.path());
+        entity.setStorageProvider("FTP");entity.setTargetId(id);entity.setTargetType(type);
+        fileUploadRepository.saveAndFlush(entity);
+        return UploadResult.builder().fileName(item.path()).originalFileName(file.getOriginalFilename()).publicUrl(entity.getPublicUrl())
+                .sizeBytes(file.getSize()).contentType(file.getContentType()).checksum(item.checksum()).build();
+    }
+    @Override @Transactional
     public Boolean deleteFile(String storagePath) {
+        if(storagePath==null || storagePath.isBlank()) throw new CustomException(ErrorCode.INVALID_INPUT);
         try {
-            boolean deletedOriginal = FtpUtils.deleteFile(ftpConfig, storagePath);
-
-            // 썸네일 경로 생성 (jpg 고정)
-            String thumbPath = StoragePathGenerator.withExtension(
-                    StoragePathGenerator.generateThumbnailPath(storagePath),
-                    "jpg"
-            );
-
-            boolean deletedThumb = FtpUtils.deleteFile(ftpConfig, thumbPath);
-
-            // DB soft delete 처리
-            fileUploadRepository.findByStoragePath(storagePath).ifPresent(entity -> {
-                entity.setDeletedAt(LocalDateTime.now());
-                fileUploadRepository.save(entity);
-            });
-
-            return deletedOriginal || deletedThumb; // 둘 중 하나라도 삭제 성공하면 true
-        } catch (Exception e) {
-            log.error("FTP 파일 삭제 중 오류 발생", e);
-            throw new CustomException(ErrorCode.INTERNAL_ERROR);
-        }
+            var metadata=fileUploadRepository.findByStoragePath(storagePath);
+            boolean original=FtpUtils.deleteFile(ftpConfig,storagePath);
+            boolean thumbnail=FtpUtils.deleteFile(ftpConfig,thumbnailPath(storagePath));
+            metadata.ifPresent(file->{if(file.getDeletedAt()==null){file.setDeletedAt(LocalDateTime.now());fileUploadRepository.saveAndFlush(file);}});
+            return original || thumbnail;
+        } catch(CustomException failure){throw failure;}
+        catch(Exception failure){log.error("FTP deletion failed; metadata stays active for retry",failure);throw new CustomException(ErrorCode.INTERNAL_ERROR);}
     }
-
-
-    // 재사용을 위한 분리
-
-    private void validateFile(MultipartFile file) {
-        String name = Objects.requireNonNull(file.getOriginalFilename(), "파일 이름이 없습니다.");
-        if (!thumbnailConfig.isExtensionAllowed(name)) {
-            throw new CustomException(ErrorCode.INVALID_FILE_TYPE);
-        }
-        if (file.getSize() > thumbnailConfig.getMaxSizeBytes()) {
-            throw new CustomException(ErrorCode.FILE_TOO_LARGE);
-        }
-    }
-
-    private boolean isImage(MultipartFile file) {
-        return file.getContentType() != null && file.getContentType().startsWith("image/");
-    }
-
-    private void processThumbnail(MultipartFile file, String originalPath) throws IOException {
-        String thumbPath = StoragePathGenerator.withExtension(
-                StoragePathGenerator.generateThumbnailPath(originalPath), "jpg");
-
-        try (InputStream in = file.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            ThumbnailUtils.writeThumbnail(
-                    in, out,
-                    thumbnailConfig.getThumbnailWidth(),
-                    thumbnailConfig.getThumbnailHeight(),
-                    thumbnailConfig.getQuality(),
-                    true, true, "jpg"
-            );
-            FtpUtils.uploadFile(ftpConfig, thumbPath, new ByteArrayInputStream(out.toByteArray()));
-        }
-    }
-
-    private UploadResult saveMetadata(MultipartFile file, String path, String targetType, Long targetId) {
-        String publicUrl = ftpConfig.buildPublicUrl(path);
-        String checksum = FileUtils.calculateChecksum(file);
-        LocalDateTime now = LocalDateTime.now();
-
-        FileUpload entity = new FileUpload();
-        entity.setCreatedAt(now);
-        entity.setUpdatedAt(now);
-        entity.setChecksum(checksum);
-        entity.setContentType(file.getContentType());
-        entity.setOriginalFilename(file.getOriginalFilename());
-        entity.setPublicUrl(publicUrl);
-        entity.setSizeBytes(file.getSize());
-        entity.setStoragePath(path);
-        entity.setStorageProvider("FTP");
-        entity.setTargetId(targetId);
-        entity.setTargetType(targetType);
-
-        fileUploadRepository.save(entity);
-
-        return UploadResult.builder()
-                .fileName(path)
-                .originalFileName(file.getOriginalFilename())
-                .publicUrl(publicUrl)
-                .sizeBytes(file.getSize())
-                .contentType(file.getContentType())
-                .checksum(checksum)
-                .build();
-    }
-
-
 }

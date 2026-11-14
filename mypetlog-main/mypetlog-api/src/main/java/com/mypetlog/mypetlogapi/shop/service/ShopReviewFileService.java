@@ -55,6 +55,7 @@ public class ShopReviewFileService {
 
         } catch (Exception e) {
             log.error("리뷰 이미지 업로드 실패: {}", file.getOriginalFilename(), e);
+            if (e instanceof CustomException custom) throw custom;
             throw new CustomException(ErrorCode.INTERNAL_ERROR);
         }
 
@@ -70,30 +71,8 @@ public class ShopReviewFileService {
         ShopReview review = shopReviewAPIRepository.findById(reviewId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
 
-        List<FileUpload> files = fileUploadRepository.findByTargetTypeAndTargetId("SHOP_REVIEW", reviewId);
-
-        if(files == null || files.isEmpty()) return;
-
-        for (FileUpload file : files) {
-            try {
-                boolean deleted = FtpUtils.deleteFile(ftpConfig, file.getStoragePath());
-                if (deleted) log.info("원본 파일 삭제 성공: {}", file.getStoragePath());
-                else log.warn("원본 파일 삭제 실패: {}", file.getStoragePath());
-
-                if (file.getContentType() != null && file.getContentType().startsWith("image/")) {
-                    String thumbPath = StoragePathGenerator.withExtension(
-                            StoragePathGenerator.generateThumbnailPath(file.getStoragePath()), "jpg");
-                    boolean thumbDeleted = FtpUtils.deleteFile(ftpConfig, thumbPath);
-                    if (thumbDeleted) log.info("썸네일 삭제 성공: {}", thumbPath);
-                    else log.warn("썸네일 삭제 실패: {}", thumbPath);
-                }
-
-                fileUploadRepository.delete(file);
-
-            } catch (Exception e) {
-                log.error("리뷰 이미지 삭제 중 오류 발생: {}", file.getStoragePath(), e);
-                throw new CustomException(ErrorCode.INTERNAL_ERROR);
-            }
+        for (var file : fileUploadRepository.findByTargetTypeIgnoreCaseAndTargetIdAndDeletedAtIsNull("SHOP_REVIEW", reviewId)) {
+            ftpFileUploader.deleteFile(file.getStoragePath());
         }
 
         review.setImageUrl(null);
