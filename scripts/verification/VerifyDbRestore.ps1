@@ -32,26 +32,34 @@ foreach($client in @('admin-client.cnf','control-client.cnf')) {
 }
 $run = Join-Path $InstanceDirectory ('restore-runs/' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff'))
 New-Item -ItemType Directory -Path $run -Force | Out-Null
-$summary = [ordered]@{status='running'; mysql=$mysql.version; source='mypetlog_integration'}
+$summary = [ordered]@{status='running'; mysql=$mysql.version; source='mypetlog_integration'; emptySelectRetries=0}
 $process = $null
 function Query([string]$Sql, [string]$Database='mypetlog_integration') {
-    $queryStart=[Diagnostics.ProcessStartInfo]::new((Join-Path $mysql.bin 'mysql.exe'))
-    foreach($argument in @("--defaults-file=$InstanceDirectory/admin-client.cnf",'--batch','--raw','--skip-column-names',"--database=$Database","--execute=$Sql")){$queryStart.ArgumentList.Add($argument)}
-    $queryStart.UseShellExecute=$false; $queryStart.CreateNoWindow=$true
-    $queryStart.RedirectStandardOutput=$true; $queryStart.RedirectStandardError=$true
-    $queryStart.StandardOutputEncoding=[Text.UTF8Encoding]::new($false)
-    $query=[Diagnostics.Process]::Start($queryStart)
-    try {
-        $queryOutput=$query.StandardOutput.ReadToEndAsync(); $queryError=$query.StandardError.ReadToEndAsync()
-        if(-not $query.WaitForExit(30000)){
-            $query.Kill(); $query.WaitForExit()
-            throw 'Disposable database query timed out.'
-        }
-        $output=$queryOutput.GetAwaiter().GetResult()
-        [IO.File]::WriteAllText((Join-Path $run 'client.err.log'),$queryError.GetAwaiter().GetResult())
-        if($query.ExitCode -ne 0){throw 'Disposable database query failed; inspect the ignored client log.'}
-        if($output.Length -gt 0){return $output.TrimEnd([char[]]"`r`n") -split '\r?\n'}
-    } finally { $query.Dispose() }
+    # Only fixed read-only SELECT statements may be retried; DDL/DML run once.
+    $attempts=if($Sql.TrimStart().StartsWith('SELECT ',[StringComparison]::OrdinalIgnoreCase)){3}else{1}
+    for($attempt=1;$attempt -le $attempts;$attempt++){
+        $queryStart=[Diagnostics.ProcessStartInfo]::new((Join-Path $mysql.bin 'mysql.exe'))
+        foreach($argument in @("--defaults-file=$InstanceDirectory/admin-client.cnf",'--batch','--raw','--skip-column-names',"--database=$Database","--execute=$Sql")){$queryStart.ArgumentList.Add($argument)}
+        $queryStart.UseShellExecute=$false; $queryStart.CreateNoWindow=$true
+        $queryStart.RedirectStandardOutput=$true; $queryStart.RedirectStandardError=$true
+        $queryStart.StandardOutputEncoding=[Text.UTF8Encoding]::new($false)
+        $query=[Diagnostics.Process]::Start($queryStart)
+        try {
+            $queryOutput=$query.StandardOutput.ReadToEndAsync(); $queryError=$query.StandardError.ReadToEndAsync()
+            if(-not $query.WaitForExit(30000)){
+                $query.Kill(); $query.WaitForExit()
+                throw 'Disposable database query timed out.'
+            }
+            $output=$queryOutput.GetAwaiter().GetResult().TrimEnd([char[]]"`r`n")
+            [IO.File]::WriteAllText((Join-Path $run 'client.err.log'),$queryError.GetAwaiter().GetResult())
+            if($query.ExitCode -ne 0){throw 'Disposable database query failed; inspect the ignored client log.'}
+            if($output.Length -gt 0){return $output -split '\r?\n'}
+            if($attempts -eq 1){return}
+            if($attempt -eq $attempts){throw 'Disposable SELECT returned no output after three attempts.'}
+            $summary.emptySelectRetries++
+            Add-Content -LiteralPath (Join-Path $run 'empty-select-retries.log') -Value "Empty SELECT output with exit 0; retry $attempt of $attempts."
+        } finally { $query.Dispose() }
+    }
 }
 try {
     $process=Start-Process (Join-Path $mysql.bin 'mysqld.exe') -ArgumentList "--defaults-file=`"$InstanceDirectory/my.ini`"" -WindowStyle Hidden -PassThru
