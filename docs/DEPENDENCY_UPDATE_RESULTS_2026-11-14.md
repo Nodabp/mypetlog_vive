@@ -60,3 +60,11 @@ Microsoft JDK 25.0.5.0.2와 Gradle 9.9.1의 공식 ZIP SHA256을 확인하고 �
 첫 Core `20261114-135453-247`은 누락된 JetBrains annotation 컴파일 실패였다. 수정 후 Core `20261114-135742-202`은 프론트 34개·lint/build, 백엔드 JUnit 172개·API/admin bootJar 통과다. 새 DB 파이프라인의 첫 시도 `20261114-135951-452`는 실행 중이던 이 작업의 Vite 개발 서버가 Windows native module을 잠가 npm ci 단계에서 실패했다. 해당 검증 서버만 종료하고 새 실행으로 재검증한다.
 
 파이프라인 `20261114-140021-125` 전체 통과: 새 MySQL 8.4.13에 엔티티 기반 66 테이블 준비, 프론트 34개·lint/build, Core 172개와 LocalDb 269개 JUnit(실패·오류·건너뜀 0), 실행 JAR의 admin 200/CSRF·잘못된 POST 403·API 미인증 401·OpenAPI 200·nosniff 확인. 백업/복구는 합성 fixture 포함 67 테이블의 구조·행 수, Unicode/decimal/마이크로초/NULL/binary를 비교했다. 기존 캐시를 사용한 작업 폴더 검증이며 독립 캐시나 원격 CI 성공으로 표현하지 않는다.
+
+## 개별 백엔드 라이브러리
+
+Commons Net 3.13.0, ModelMapper 3.2.8, Thumbnailator 0.4.21, JJWT api/impl/jackson 0.13.0, MyBatis starter/test 4.1.0으로 갱신했다. 반복되는 직접 버전은 gradle.properties로 통일했다. Boot 4.1.2와 springdoc 3.2.0 및 기존 보안 constraint는 유지했다.
+
+Core `20261114-140619-968`의 프론트 34개·lint/build, 백엔드 선택 JUnit 172개 통과. JWT 서명/기간·FTP 루프백·사진 처리·오류 복구를 기존 테스트로 확인했다. 이전 ModelMapper 3.2.0에서 관찰한 Java 25 Unsafe 경고는 이 실행에서 더 이상 나타나지 않았다. DB 통합과 JAR 결과는 후속 기록에 남긴다.
+
+같은 All 실행에서 LocalDb 269개도 통과해 백엔드 합계 441개(실패·오류·건너뜀 0)이며 JAR smoke(admin 로그인/CSRF 200, 무토큰 POST 403, API 401, OpenAPI 200, nosniff)까지 성공했다. DB는 위 Java 전환에서 만든 전용 합성 인스턴스를 재사용했다. 새 스키마 재생성과 백업/복구를 이 묶음에서 별도로 반복하지 않았다.

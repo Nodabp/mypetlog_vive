@@ -59,10 +59,10 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-aspectj'
 
     // Apache Commons Net (FTP)
-    implementation 'commons-net:commons-net:3.9.0'
+    implementation "commons-net:commons-net:${commonsNetVersion}"
 
-    //*Thumbnailator 0.4.20
-    implementation 'net.coobird:thumbnailator:0.4.20'
+    // Thumbnailator
+    implementation "net.coobird:thumbnailator:${thumbnailatorVersion}"
 
     // configuration processor
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
@@ -72,9 +72,9 @@ dependencies {
 
     // jjwt
 
-    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
-    implementation 'io.jsonwebtoken:jjwt-impl:0.12.6'
-    implementation 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+    implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
+    implementation "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
+    implementation "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
 
 
     // 시큐리티 코어만

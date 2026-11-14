@@ -61,14 +61,14 @@ dependencies {
     implementation 'tools.jackson.core:jackson-databind'
 
     /* model mapper */
-    implementation 'org.modelmapper:modelmapper:3.2.0'
+    implementation "org.modelmapper:modelmapper:${modelMapperVersion}"
 
     // lombok test use
     testCompileOnly("org.projectlombok:lombok")
     testAnnotationProcessor("org.projectlombok:lombok")
 
     // Apache Commons Net (FTP)
-    implementation 'commons-net:commons-net:3.9.0'
+    implementation "commons-net:commons-net:${commonsNetVersion}"
 
     /* openapi webmvc */
     implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}"
@@ -77,9 +77,9 @@ dependencies {
     implementation 'com.google.code.gson:gson'
 
     //jwt
-    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
-    implementation 'io.jsonwebtoken:jjwt-impl:0.12.6'
-    implementation 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+    implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
+    implementation "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
+    implementation "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
 
     implementation 'org.springframework.boot:spring-boot-starter-webclient'
 
