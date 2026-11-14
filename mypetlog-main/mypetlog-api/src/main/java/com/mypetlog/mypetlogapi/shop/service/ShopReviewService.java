@@ -7,7 +7,6 @@ import com.mypetlog.common.core.error.ErrorCode;
 import com.mypetlog.common.core.util.PaginationUtils;
 import com.mypetlog.entity.shop.*;
 import com.mypetlog.entity.user.QUsers;
-import com.mypetlog.mypetlogapi.repository.shopRepository.ShopOrderAPIRepository;
 import com.mypetlog.mypetlogapi.repository.shopRepository.ShopOrderItemAPIRepository;
 import com.mypetlog.mypetlogapi.repository.shopRepository.ShopProductAPIRepository;
 import com.mypetlog.mypetlogapi.repository.shopRepository.ShopReviewAPIRepository;
@@ -31,19 +30,23 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
+@org.springframework.transaction.annotation.Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 public class ShopReviewService {
 
     private final ShopReviewAPIRepository shopReviewAPIRepository;
     private final ShopOrderItemAPIRepository shopOrderItemAPIRepository;
-    private final ShopOrderAPIRepository shopOrderAPIRepository;
     private final ShopProductAPIRepository shopProductAPIRepository;
     private final JPAQueryFactory queryFactory;
 
+    private Pageable reviewPageable(SearchRequest request) {
+        if(request==null || request.getPage()==null || request.getPage()<1 || request.getSize()==null || request.getSize()<1 || request.getSize()>100)
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        return com.mypetlog.mypetlogapi.search.SearchSortPolicy.REVIEW.pageable(request);
+    }
+
     // 사용자 리뷰 조회
     public PageResponse<ShopReviewDTO> getReviewsByUser(Long userId, SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc()
-        );
+        Pageable pageable = reviewPageable(request);
 
         Page<ShopReviewDTO> pageData = shopReviewAPIRepository.findByOrderItemOrderUsers_Id2(userId, pageable)
                 .map(this::toDTO);
@@ -53,9 +56,8 @@ public class ShopReviewService {
 
     // 상품별 리뷰 조회 + 평균 평점 계산
     public PageResponse<ShopReviewDTO> getReviewsByProduct(Long productId, SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc()
-        );
+        Pageable pageable = reviewPageable(request);
+        if(productId==null || productId<=0)throw new CustomException(ErrorCode.INVALID_INPUT);
 
         ShopProduct product = shopProductAPIRepository.findById(productId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
@@ -81,12 +83,11 @@ public class ShopReviewService {
         QShopOrder order = QShopOrder.shopOrder;
         QUsers user = QUsers.users;
 
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc()
-        );
+        Pageable pageable = reviewPageable(request);
+        if(request.getProductId()==null || request.getProductId()<=0)throw new CustomException(ErrorCode.INVALID_INPUT);
 
         // 리뷰 리스트 조회
-        List<SearchReviewDetailDTO> content = queryFactory
+        var query = queryFactory
                 .select(
                         Projections.constructor(SearchReviewDetailDTO.class,
                                 Projections.constructor(ShopReviewDTO.class,
@@ -111,9 +112,9 @@ public class ShopReviewService {
                                 : null
                 )
                 .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .orderBy(review.createdAt.desc())
-                .fetch();
+                .limit(pageable.getPageSize());
+        com.mypetlog.mypetlogapi.search.SearchSortPolicy.REVIEW.apply(query,pageable.getSort());
+        List<SearchReviewDetailDTO> content=query.fetch();
 
         // 총 리뷰 수 조회
         Long total = Optional.ofNullable(
@@ -147,112 +148,41 @@ public class ShopReviewService {
     }
 
 
-    // 리뷰 작성 (중복 작성 방지 + 별점 검증)
-    public ShopReviewDTO createReview(ShopReviewDTO dto, Long userId) {
-
-        // 별점 범위 확인
-        if (dto.getRating() < 1 || dto.getRating() > 5) {
+    private void validateReview(Integer rating,String content) {
+        if(rating==null || rating<1 || rating>5 || content==null || content.isBlank() || content.length()>1000)
             throw new CustomException(ErrorCode.INVALID_INPUT);
-        }
-
-        ShopOrderItem orderItem = shopOrderItemAPIRepository.findById(dto.getOrderItemId())
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-
-        // 본인 주문 여부 확인
-        if (!orderItem.getOrder().getUsers().getId().equals(userId)) {
-            throw new CustomException(ErrorCode.INVALID_INPUT);
-        }
-
-        // 중복 리뷰 확인
-        if (shopReviewAPIRepository.existsByOrderItem_Id(orderItem.getId())) {
-            throw new CustomException(ErrorCode.DUPLICATE_REVIEW);
-        }
-
-        ShopReview review = ShopReview.builder()
-                .orderItem(orderItem)
-                .rating(dto.getRating())
-                .content(dto.getContent())
-                .imageUrl(dto.getImageUrl())
-                .build();
-
-        ShopReview saved = shopReviewAPIRepository.save(review);
-        return toDTO(saved);
     }
 
     public CreateReviewResDTO addReview(CreateReviewReqDTO dto) {
-
-        // 별점 범위 확인
-        if (dto.getRating() < 1 || dto.getRating() > 5) {
-            throw new CustomException(ErrorCode.INVALID_INPUT);
-        }
-
-        // 유저 아이디로 된 주문 내역 검색
-        List<ShopOrder> orders = shopOrderAPIRepository.findByUsersId(dto.getUserId());
-        if (orders.isEmpty()) {
-            throw new CustomException(ErrorCode.NOT_FOUND);
-        }
-
-        // 주문 아이템 중 해당 상품이 포함된 아이템 찾기
-        ShopOrderItem matchedOrderItem = null;
-
-        for (ShopOrder order : orders) {
-            List<ShopOrderItem> orderItems = shopOrderItemAPIRepository.findByOrderId(order.getId());
-            for (ShopOrderItem item : orderItems) {
-                if (Objects.equals(item.getProduct().getId(), dto.getOrderProductId())) {
-                    matchedOrderItem = item;
-                    break;
-                }
-            }
-            if (matchedOrderItem != null) break;
-        }
-
-        if (matchedOrderItem == null) {
-            throw new CustomException(ErrorCode.INVALID_INPUT); // 해당 상품이 본인 주문에 없음
-        }
-
-        // 중복 리뷰 확인
-        if (shopReviewAPIRepository.existsByOrderItem_Id(matchedOrderItem.getId())) {
-            throw new CustomException(ErrorCode.DUPLICATE_REVIEW);
-        }
-
-        // 리뷰 생성
-        ShopReview review = ShopReview.builder()
-                .orderItem(matchedOrderItem)
-                .rating(dto.getRating())
-                .content(dto.getContent())
-                .imageUrl(dto.getImageUrl())
-                .build();
-
-        ShopReview saved = shopReviewAPIRepository.save(review);
-
-        return CreateReviewResDTO.builder()
-                .updateAt(review.getUpdatedAt())
-                .reviewId(saved.getId())
-                .content(saved.getContent())
-                .rating(saved.getRating())
-                .imageUrl(saved.getImageUrl())
-                .build();
+        validateReview(dto.getRating(),dto.getContent());
+        if(dto.getUserId()==null || dto.getUserId()<=0 || dto.getOrderProductId()==null || dto.getOrderProductId()<=0 ||
+                (dto.getImageUrl()!=null && !dto.getImageUrl().isBlank()))throw new CustomException(ErrorCode.INVALID_INPUT);
+        var candidates=shopOrderItemAPIRepository.findReviewCandidatesForUpdate(dto.getUserId(),dto.getOrderProductId(),ShopOrder.Status.DELIVERED);
+        if(candidates.isEmpty())throw new CustomException(ErrorCode.REVIEW_NOT_ELIGIBLE);
+        var matchedOrderItem=candidates.stream().filter(item->!shopReviewAPIRepository.existsByOrderItem_Id(item.getId()))
+                .findFirst().orElseThrow(()->new CustomException(ErrorCode.DUPLICATE_REVIEW));
+        var review=ShopReview.builder().orderItem(matchedOrderItem).rating(dto.getRating()).content(dto.getContent()).build();
+        var saved=shopReviewAPIRepository.saveAndFlush(review);
+        return CreateReviewResDTO.builder().updateAt(saved.getUpdatedAt()).reviewId(saved.getId()).content(saved.getContent())
+                .rating(saved.getRating()).imageUrl(saved.getImageUrl()).build();
     }
-
 
     // 리뷰 수정 (본인 검증 + 별점 검증)
     public ShopReviewDTO updateReview(Long reviewId, ShopReviewDTO dto, Long userId) {
         // 별점 범위 확인
-        if (dto.getRating() < 1 || dto.getRating() > 5) {
-            throw new CustomException(ErrorCode.INVALID_INPUT);
-        }
+        validateReview(dto.getRating(),dto.getContent());
 
         ShopReview review = shopReviewAPIRepository.findById(reviewId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
 
         // 본인 리뷰 확인
         if (!review.getOrderItem().getOrder().getUsers().getId().equals(userId)) {
-            throw new CustomException(ErrorCode.INVALID_INPUT);
+            throw new CustomException(ErrorCode.NO_PERMISSION);
         }
+        if(dto.getImageUrl()!=null && !Objects.equals(dto.getImageUrl(),review.getImageUrl()))throw new CustomException(ErrorCode.INVALID_INPUT);
 
         review.setContent(dto.getContent());
         review.setRating(dto.getRating());
-        review.setImageUrl(dto.getImageUrl());
 
         ShopReview updated = shopReviewAPIRepository.save(review);
         return toDTO(updated);
@@ -266,7 +196,7 @@ public class ShopReviewService {
 
         // 아이템 검증
         if (!review.getOrderItem().getOrder().getUsers().getId().equals(userId)) {
-            throw new CustomException(ErrorCode.INVALID_INPUT);
+            throw new CustomException(ErrorCode.NO_PERMISSION);
         }
 
         shopReviewAPIRepository.delete(review);

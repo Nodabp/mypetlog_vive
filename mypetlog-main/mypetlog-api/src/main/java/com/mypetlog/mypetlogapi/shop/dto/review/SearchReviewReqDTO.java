@@ -11,8 +11,10 @@ import lombok.*;
 public class SearchReviewReqDTO extends SearchRequest {
 
     @Schema(description = "상품의 아이디")
+    @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Positive
     private Long productId;
 
     @Schema(description = "조회 키워드")
+    @jakarta.validation.constraints.Size(max=200)
     private String keyword;
 }

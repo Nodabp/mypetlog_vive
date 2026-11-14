@@ -5,6 +5,13 @@ import { getAccessToken } from "../../hooks/store/tokenStore.jsx";
 const reviewPrefix = `${API_SERVER_HOST}/api/shop/reviews`;
 const reviewFilePrefix = `${API_SERVER_HOST}/api/review-files`;
 
+function reviewResult(data, requireReview = false) {
+    if (data?.success !== true || (requireReview && (!Number.isSafeInteger(data.data?.reviewId) || data.data.reviewId <= 0))) {
+        throw new Error(typeof data?.message === 'string' ? data.message : '리뷰 요청을 완료하지 못했습니다.');
+    }
+    return data;
+}
+
 export const updateReview = async (reviewId, userId, reviewData) => {
     const res = await axios.put(`${reviewPrefix}/${reviewId}`, reviewData, {
         headers: {
@@ -14,7 +21,7 @@ export const updateReview = async (reviewId, userId, reviewData) => {
         withCredentials: true,
         params: { userId },
     });
-    return res.data;
+    return reviewResult(res.data, true);
 };
 
 export const deleteReview = async (reviewId, userId) => {
@@ -26,7 +33,7 @@ export const deleteReview = async (reviewId, userId) => {
         withCredentials: true,
         params: { userId },
     });
-    return res.data;
+    return reviewResult(res.data);
 };
 
 export const createReview = async (reviewData) => {
@@ -37,7 +44,7 @@ export const createReview = async (reviewData) => {
         },
         withCredentials: true,
     });
-    return res.data;
+    return reviewResult(res.data, true);
 };
 
 export const getUserReviews = async (userId, page, size, sortBy, asc) => {
@@ -77,8 +84,7 @@ export const getProductReviewSearch = async (data) => {
 
 export const postReviewFile = async (reviewId, file) => {
     if (!file || !(file instanceof File)) {
-        console.error("파일 객체가 유효하지 않습니다:", file);
-        return;
+        throw new Error('유효한 이미지 파일이 필요합니다.');
     }
 
     const formData = new FormData();
@@ -87,13 +93,11 @@ export const postReviewFile = async (reviewId, file) => {
     try {
         const res = await axios.post(`${reviewFilePrefix}/${reviewId}`, formData, {
             headers: {
-                "Content-Type": "multipart/form-data",
                 Authorization: `Bearer ${getAccessToken()}`,
             },
             withCredentials: true,
         });
-        console.log("파일 업로드 응답:", res.data);
-        return res.data;
+        return reviewResult(res.data, true);
     } catch (err) {
         console.error("파일 업로드 실패:", err.response?.data || err.message);
         throw err;

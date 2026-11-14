@@ -1,14 +1,29 @@
-import {photoSelectionError} from '../src/components/common/photoPolicy.js';
 import {test, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
 import axios, {AxiosError} from 'axios';
+import {photoSelectionError} from '../src/components/common/photoPolicy.js';
+
+test('photo selection accepts supported photos and rejects documents, disguised types, empty and oversized files', () => {
+    const photo = {name: '사진.JPG', type: 'image/jpeg', size: 1024};
+    assert.equal(photoSelectionError([photo]), '');
+    assert.equal(photoSelectionError([{...photo, type: ''}]), '');
+    for (const file of [
+        {...photo, name: 'document.pdf'}, {...photo, name: 'vector.svg', type: 'image/svg+xml'},
+        {...photo, type: 'application/pdf'}, {...photo, size: 0}, {...photo, size: 10 * 1024 * 1024 + 1},
+    ]) assert.notEqual(photoSelectionError([file]), '');
+    assert.notEqual(photoSelectionError(Array(6).fill(photo)), '');
+    assert.notEqual(photoSelectionError([photo, photo], 1), '');
+    assert.equal(photoSelectionError([{...photo, size: 10 * 1024 * 1024}]), '');
+});
 
 const storage = () => {
     const data = new Map();
     return {getItem: key => data.get(key) ?? null, setItem: (key,value) => data.set(key,String(value)),
         removeItem: key => data.delete(key), clear: () => data.clear()};
 };
+
+
 globalThis.localStorage = storage();
 globalThis.sessionStorage = storage();
 globalThis.window = {location: {origin: 'http://127.0.0.1:5173'}};
@@ -30,6 +45,8 @@ const orderItemApi = await server.ssrLoadModule('/src/api/shopApi/shopOrderItemA
 const paymentApi = await server.ssrLoadModule('/src/api/paymentApi/tossApi.jsx');
 const paymentResult = await server.ssrLoadModule('/src/pages/toss/paymentResult.js');
 const boardApi = await server.ssrLoadModule('/src/api/communityApi/boardApi.jsx');
+const productApi = await server.ssrLoadModule('/src/api/shopApi/shopProductApi.js');
+const reviewApi = await server.ssrLoadModule('/src/api/shopApi/shopReviewApi.js');
 const marketApi = await server.ssrLoadModule('/src/api/marketApi/marketApi.js');
 after(() => server.close());
 const url = path => `http://127.0.0.1:8081/api/${path}`;
@@ -249,17 +266,73 @@ test('progress and reconciliation requests keep credentials without calling appr
     assert.deepEqual(seen.map(config=>config.method),['get','post']);assert.ok(seen[0].url.endsWith('/456/status') || seen[0].url.endsWith('_456/status'));assert.ok(seen[1].url.endsWith('_456/reconcile'));
 });
 
-test('photo selection accepts supported photos and rejects documents, disguised types, empty and oversized files', () => {
-    const photo = {name: '사진.JPG', type: 'image/jpeg', size: 1024};
-    assert.equal(photoSelectionError([photo]), '');
-    assert.equal(photoSelectionError([{...photo, type: ''}]), '');
-    for (const file of [
-        {...photo, name: 'document.pdf'}, {...photo, name: 'vector.svg', type: 'image/svg+xml'},
-        {...photo, type: 'application/pdf'}, {...photo, size: 0}, {...photo, size: 10 * 1024 * 1024 + 1},
-    ]) assert.notEqual(photoSelectionError([file]), '');
-    assert.notEqual(photoSelectionError(Array(6).fill(photo)), '');
-    assert.notEqual(photoSelectionError([photo, photo], 1), '');
-    assert.equal(photoSelectionError([{...photo, size: 10 * 1024 * 1024}]), '');
+test('anonymous public catalogue and board reads never send Bearer null',async()=>{
+    fixture();auth.clearAuthentication();let calls=0;
+    respond=async config=>{calls++;assert.equal(config.headers.Authorization,undefined);return response(config,200,{success:true,data:[]});};
+    await productApi.getProductsByParents(null,{page:1,size:10});await boardApi.getPopularList();
+    assert.equal(calls,2);assert.equal(getAccessToken(),null);
+});
+
+test('review mutations reject logical failure and malformed creation before treating it as saved',async()=>{
+    fixture();respond=async config=>response(config,200,{success:false,message:'리뷰 거절'});
+    await assert.rejects(reviewApi.createReview({userId:1,rating:5}),/리뷰 거절/);
+    await assert.rejects(reviewApi.updateReview(1,1,{rating:4}),/리뷰 거절/);
+    await assert.rejects(reviewApi.deleteReview(1,1),/리뷰 거절/);
+    respond=async config=>response(config,200,{success:true,data:{}});
+    await assert.rejects(reviewApi.createReview({userId:1,rating:5}));
+});
+
+test('review creation keeps credentials and preserves server eligibility rejection without refresh',async()=>{
+    fixture();let calls=0;
+    respond=async config=>{calls++;assert.equal(config.headers.Authorization,'Bearer old-access');assert.equal(config.withCredentials,true);return response(config,409,{success:false,message:'배송 완료한 상품만 리뷰를 작성할 수 있습니다.'});};
+    await assert.rejects(reviewApi.createReview({userId:1,rating:5}));assert.equal(calls,1);
+});
+
+
+test('market public search keeps paging and keyword without anonymous credentials', async () => {
+    useUserStore.getState().clearUser();
+    respond = async config => {
+        assert.equal(config.url,url('market/products/search'));
+        assert.equal(config.params.page,2);
+        assert.equal(config.params.keyword,'이동장 & 가방');
+        assert.ok(!config.headers.Authorization);
+        return response(config,200,{success:true,data:{content:[],totalPages:0}});
+    };
+    assert.equal((await marketApi.listMarket('all',{page:2,size:12,keyword:'이동장 & 가방'})).content.length,0);
+});
+test('market comments and trade notes preserve raw UTF-8 strings and authenticated requests', async () => {
+    fixture();
+    respond = async config => {
+        assert.equal(config.headers.Authorization,'Bearer old-access');
+        assert.equal(config.headers.getContentType(),'text/plain; charset=utf-8');
+        assert.equal(config.data,'직거래 문의 & 약속');
+        return response(config,200,{success:true,data:config.url.includes('/comments/')?{id:3}:{transactionId:4}});
+    };
+    assert.equal((await marketApi.addMarketComment(2,'직거래 문의 & 약속')).id,3);
+    assert.equal((await marketApi.requestMarketTrade(2,'직거래 문의 & 약속')).transactionId,4);
+});
+test('market rejects logical and malformed success, preserves state conflicts and supports no-content delete', async () => {
+    fixture();
+    respond = async config => response(config,200,{success:false,message:'거래 중에는 변경할 수 없습니다.'});
+    await assert.rejects(()=>marketApi.saveMarketProduct(null,{title:'Synthetic'}),/거래 중/);
+    respond = async config => response(config,200,{success:true,data:{}});
+    await assert.rejects(()=>marketApi.saveMarketProduct(null,{}),/저장 결과/);
+    await assert.rejects(()=>marketApi.requestMarketTrade(2,''),/저장 결과/);
+    await assert.rejects(()=>marketApi.listMarket('all',{page:1}),/목록 응답/);
+    respond = async config => response(config,409,{success:false,message:'이미 예약된 상품입니다.'});
+    await assert.rejects(()=>marketApi.changeMarketTrade(4,'CONFIRMED'),error=>error.response.status===409);
+    respond = async config => {assert.equal(config.method,'delete');return response(config,204,'');};
+    assert.equal(await marketApi.deleteMarketProduct(2),null);
+});
+test('market private views use scoped routes and image selection rejects empty or excessive batches', async () => {
+    fixture();
+    for(const [view,path] of [['mine','products/my-products'],['favorites','favorites/my'],['buying','transactions/my'],['selling','transactions/selling']]) {
+        respond = async config => {assert.equal(config.url,url('market/'+path));return response(config,200,{success:true,data:{content:[],totalPages:0}});};
+        await marketApi.listMarket(view,{page:1,size:12});
+    }
+    respond = async () => {throw new Error('Must not reach HTTP');};
+    await assert.rejects(()=>marketApi.uploadMarketImages(2,[]),/1~5개/);
+    await assert.rejects(()=>marketApi.uploadMarketImages(2,Array(6).fill({})),/1~5개/);
 });
 
 test('community photo replacement sends one authenticated PUT and preserves server failures', async () => {
@@ -276,53 +349,4 @@ test('community photo replacement sends one authenticated PUT and preserves serv
     assert.equal((await boardApi.replaceBoardImages(601, [photo]))[0].fileName, 'new.png');
     respond = async config => response(config,403,{success:false,message:'권한이 없습니다.'});
     await assert.rejects(() => boardApi.replaceBoardImages(601,[photo]), error => error.response.status === 403);
-});
-
-test('market public search keeps paging and keyword without anonymous credentials', async () => {
-    useUserStore.getState().clearUser();
-    respond = async config => {
-        assert.equal(config.url,url('market/products/search'));
-        assert.equal(config.params.page,2);
-        assert.equal(config.params.keyword,'이동장 & 가방');
-        assert.ok(!config.headers.Authorization);
-        return response(config,200,{success:true,data:{content:[],totalPages:0}});
-    };
-    assert.equal((await marketApi.listMarket('all',{page:2,size:12,keyword:'이동장 & 가방'})).content.length,0);
-});
-
-test('market comments and trade notes preserve raw UTF-8 strings and authenticated requests', async () => {
-    fixture();
-    respond = async config => {
-        assert.equal(config.headers.Authorization,'Bearer old-access');
-        assert.equal(config.headers.getContentType(),'text/plain; charset=utf-8');
-        assert.equal(config.data,'직거래 문의 & 약속');
-        return response(config,200,{success:true,data:config.url.includes('/comments/')?{id:3}:{transactionId:4}});
-    };
-    assert.equal((await marketApi.addMarketComment(2,'직거래 문의 & 약속')).id,3);
-    assert.equal((await marketApi.requestMarketTrade(2,'직거래 문의 & 약속')).transactionId,4);
-});
-
-test('market rejects logical and malformed success, preserves state conflicts and supports no-content delete', async () => {
-    fixture();
-    respond = async config => response(config,200,{success:false,message:'거래 중에는 변경할 수 없습니다.'});
-    await assert.rejects(()=>marketApi.saveMarketProduct(null,{title:'Synthetic'}),/거래 중/);
-    respond = async config => response(config,200,{success:true,data:{}});
-    await assert.rejects(()=>marketApi.saveMarketProduct(null,{}),/저장 결과/);
-    await assert.rejects(()=>marketApi.requestMarketTrade(2,''),/저장 결과/);
-    await assert.rejects(()=>marketApi.listMarket('all',{page:1}),/목록 응답/);
-    respond = async config => response(config,409,{success:false,message:'이미 예약된 상품입니다.'});
-    await assert.rejects(()=>marketApi.changeMarketTrade(4,'CONFIRMED'),error=>error.response.status===409);
-    respond = async config => {assert.equal(config.method,'delete');return response(config,204,'');};
-    assert.equal(await marketApi.deleteMarketProduct(2),null);
-});
-
-test('market private views use scoped routes and image selection rejects empty or excessive batches', async () => {
-    fixture();
-    for(const [view,path] of [['mine','products/my-products'],['favorites','favorites/my'],['buying','transactions/my'],['selling','transactions/selling']]) {
-        respond = async config => {assert.equal(config.url,url('market/'+path));return response(config,200,{success:true,data:{content:[],totalPages:0}});};
-        await marketApi.listMarket(view,{page:1,size:12});
-    }
-    respond = async () => {throw new Error('Must not reach HTTP');};
-    await assert.rejects(()=>marketApi.uploadMarketImages(2,[]),/1~5개/);
-    await assert.rejects(()=>marketApi.uploadMarketImages(2,Array(6).fill({})),/1~5개/);
 });

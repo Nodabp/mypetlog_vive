@@ -27,14 +27,16 @@ public class ShopReviewController {
 
     private final ShopReviewService shopReviewService;
     private final ShopReviewFileService shopReviewFileService;
+    private final com.mypetlog.mypetlogapi.shop.security.ShopOwnership ownership;
 
 
     @Operation(summary = "사용자 리뷰 조회", description = "해당 사용자가 작성한 리뷰를 페이지 단위로 조회합니다.")
     @GetMapping("/user/{userId}")
     public ApiResponse<PageResponse<ShopReviewDTO>> getUserReviews(
             @PathVariable Long userId,
-            SearchRequest request
+            SearchRequest request, org.springframework.security.core.Authentication authentication
     ) {
+        ownership.user(authentication,userId);
         PageResponse<ShopReviewDTO> response = shopReviewService.getReviewsByUser(userId, request);
         return ApiResponse.success(response);
     }
@@ -53,7 +55,7 @@ public class ShopReviewController {
     @Operation(summary = "상품 리뷰 조회", description = "해당 상품의 리뷰를 페이지 단위로 조회하고 평균 평점을 계산합니다.")
     @PostMapping("/product/search")
     public ApiResponse<PageResponse<SearchReviewDetailDTO>> getProductReviewsSearch(
-            @RequestBody SearchReviewReqDTO dto
+            @jakarta.validation.Valid @RequestBody SearchReviewReqDTO dto
     ) {
         PageResponse<SearchReviewDetailDTO> response = shopReviewService.getReviewDetailsByProduct(dto);
         return ApiResponse.success(response);
@@ -62,8 +64,9 @@ public class ShopReviewController {
     @Operation(summary = "리뷰 작성", description = "본인이 구매한 상품에 대해 리뷰를 작성합니다. 별점 1~5, 중복 작성 방지 포함.")
     @PostMapping
     public ApiResponse<CreateReviewResDTO> createReview(
-            @RequestBody CreateReviewReqDTO dto
+            @jakarta.validation.Valid @RequestBody CreateReviewReqDTO dto, org.springframework.security.core.Authentication authentication
     ) {
+        ownership.user(authentication,dto.getUserId());
         CreateReviewResDTO res = shopReviewService.addReview(dto);
         return ApiResponse.success(res,"리뷰 작성이 성공적으로 완료 되었습니다.");
     }
@@ -72,9 +75,11 @@ public class ShopReviewController {
     @PutMapping("/{reviewId}")
     public ApiResponse<ShopReviewDTO> updateReview(
             @PathVariable Long reviewId,
-            @RequestBody ShopReviewDTO dto,
-            @RequestParam Long userId
+            @jakarta.validation.Valid @RequestBody ShopReviewDTO dto,
+            @RequestParam Long userId, org.springframework.security.core.Authentication authentication
     ) {
+        ownership.user(authentication,userId);
+        ownership.review(authentication,reviewId);
         ShopReviewDTO updated = shopReviewService.updateReview(reviewId, dto, userId);
         return ApiResponse.success(updated,"리뷰 수정에 성공했습니다.");
     }
@@ -83,8 +88,10 @@ public class ShopReviewController {
     @DeleteMapping("/{reviewId}")
     public ApiResponse<Void> deleteReview(
             @PathVariable Long reviewId,
-            @RequestParam Long userId
+            @RequestParam Long userId, org.springframework.security.core.Authentication authentication
     ) {
+        ownership.user(authentication,userId);
+        ownership.review(authentication,reviewId);
         shopReviewFileService.deleteReviewImage(reviewId);
         log.info("리뷰 관련 파일 삭제 완료");
 

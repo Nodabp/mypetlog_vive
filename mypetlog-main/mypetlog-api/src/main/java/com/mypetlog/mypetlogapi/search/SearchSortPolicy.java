@@ -37,6 +37,12 @@ public enum SearchSortPolicy {
             entry("price.amount", QShopProduct.shopProduct.price.amount),
             entry("stock", QShopProduct.shopProduct.stock),
             entry("active", QShopProduct.shopProduct.active))),
+    REVIEW(Map.ofEntries(
+            entry("id", com.mypetlog.entity.shop.QShopReview.shopReview.id),
+            entry("createdAt", com.mypetlog.entity.shop.QShopReview.shopReview.createdAt),
+            entry("updatedAt", com.mypetlog.entity.shop.QShopReview.shopReview.updatedAt),
+            entry("rating", com.mypetlog.entity.shop.QShopReview.shopReview.rating),
+            entry("content", com.mypetlog.entity.shop.QShopReview.shopReview.content))),
     ORDER(Map.ofEntries(
             entry("id", QShopOrder.shopOrder.id),
             entry("createdAt", QShopOrder.shopOrder.createdAt),

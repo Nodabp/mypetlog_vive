@@ -43,6 +43,7 @@ public enum ErrorCode {
     CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "장바구니에 해당 상품이 없습니다."),
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "상품을 찾을 수 없습니다."),
     DUPLICATE_REVIEW(HttpStatus.CONFLICT, " 이미 등록된 리뷰입니다."),
+    REVIEW_NOT_ELIGIBLE(HttpStatus.CONFLICT, "배송 완료한 상품만 리뷰를 작성할 수 있습니다."),
     INSUFFICIENT_POINT(HttpStatus.BAD_REQUEST, "포인트가 부족합니다."),
     PRODUCT_OPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "옵션을 찾을 수 없습니다."),
     PAYMENT_AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "가격이 틀립니다."),
