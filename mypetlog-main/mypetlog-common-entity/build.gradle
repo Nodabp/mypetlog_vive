@@ -40,7 +40,7 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok'
 
     // QueryDSL JPA
-    implementation "io.github.openfeign.querydsl:querydsl-jpa:${querydslVersion}:jakarta"
+    implementation "io.github.openfeign.querydsl:querydsl-jpa:${querydslVersion}"
     annotationProcessor "io.github.openfeign.querydsl:querydsl-apt:${querydslVersion}:jakarta"
 
     // Jakarta 어노테이션 처리용

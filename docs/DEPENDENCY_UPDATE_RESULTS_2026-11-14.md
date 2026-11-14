@@ -68,3 +68,15 @@ Commons Net 3.13.0, ModelMapper 3.2.8, Thumbnailator 0.4.21, JJWT api/impl/jacks
 Core `20261114-140619-968`의 프론트 34개·lint/build, 백엔드 선택 JUnit 172개 통과. JWT 서명/기간·FTP 루프백·사진 처리·오류 복구를 기존 테스트로 확인했다. 이전 ModelMapper 3.2.0에서 관찰한 Java 25 Unsafe 경고는 이 실행에서 더 이상 나타나지 않았다. DB 통합과 JAR 결과는 후속 기록에 남긴다.
 
 같은 All 실행에서 LocalDb 269개도 통과해 백엔드 합계 441개(실패·오류·건너뜀 0)이며 JAR smoke(admin 로그인/CSRF 200, 무토큰 POST 403, API 401, OpenAPI 200, nosniff)까지 성공했다. DB는 위 Java 전환에서 만든 전용 합성 인스턴스를 재사용했다. 새 스키마 재생성과 백업/복구를 이 묶음에서 별도로 반복하지 않았다.
+
+## QueryDSL 7.7 및 전이 의존성 감사
+
+공식 Maven POM의 Java 17 baseline·Hibernate 7 계열과 현재 Boot/Hibernate 7.4.13.Final을 확인했다. QueryDSL JPA 7.7에는 jakarta classifier가 없어 API/entity의 JPA 선언에서 제거했으며, APT의 jakarta classifier와 JPAAnnotationProcessor 서비스 등록은 유지되는 것을 공식 JAR에서 확인했다. 서비스 코드는 바꾸지 않았다.
+
+Core `20261114-141018-854`: Q클래스 생성·모든 모듈 컴파일·프론트 34개/lint/build·백엔드 172개·bootJar 통과. 캐시에 과거 Q클래스가 없는 커밋 파일 재현은 후속 검증에서 수행한다.
+
+Gradle 실제 runtimeClasspath/annotationProcessor/testRuntimeClasspath 954개 모듈·구성 항목에서 고유 Maven 좌표·버전 232개를 수집해 OSV querybatch에 조회했다. 5개 매칭은 모두 **admin testRuntimeClasspath의 MINA 2.2.4**이며 API 시험 구성은 이미 2.2.10이었다. runtimeClasspath에서는 MINA가 발견되지 않았다. 철회되지 않은 공지는 CVE-2026-41635/GHSA-8297-v2rf-2p32, CVE-2026-42778/GHSA-995c-6rp3-4m4x, CVE-2026-41409/GHSA-f2wh-grmh-r6jm, CVE-2026-47065/GHSA-v3pr-hxpr-mfm8, CVE-2026-42779/GHSA-vf5j-865m-mq7c다. 역직렬화 관련 공지의 버전 매칭이며 FTP 테스트에서 공격 조건을 재현한 것은 아니다. 현재 QueryDSL DB 검증 뒤 시험용 MINA를 2.2.10으로 정렬하고 재감사한다.
+
+실제 선택 버전 예: Spring 7.0.10, Security 7.1.2, Hibernate 7.4.13.Final, Jackson 3.1.7 및 JJWT용 Jackson 2.21.7. Jackson 2는 무조건 제거할 중복이 아니라 현재 JJWT serializer와의 호환 경계다.
+
+QueryDSL LocalDb `20261114-141219-593`: 269개 테스트(검색·정렬·주문/쿠폰 동시성 포함), 실행 JAR의 admin/CSRF/API 인증/OpenAPI/nosniff 모두 통과. 앞선 Core 172개와 합쳐 해당 전환의 백엔드 검증은 441개다.

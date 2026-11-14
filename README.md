@@ -10,8 +10,9 @@
 Microsoft JDK 25.0.5.0.2를 Git 제외 `.tools`에 준비할 수 있습니다.
 Gradle Wrapper는 9.9.1입니다. 설정·의존성·DB 검증 실행은 [검증 도구 안내](scripts/verification/README.md)를 참고하세요.
 백엔드는 Spring Boot 4.1.2·Jackson 3 조합이며 주요 버전은 `mypetlog-main/gradle.properties`에서 관리합니다.
-QueryDSL은 보안 수정이 포함된 `io.github.openfeign.querydsl` 5.6.1 배포판을 사용합니다.
-전환 범위와 검증 결과는 [QueryDSL 보안 검토](docs/QUERYDSL_SECURITY_REVIEW_2026-10-27.md)에 있습니다.
+QueryDSL은 `io.github.openfeign.querydsl` 7.7 배포판을 사용합니다.
+최신 기반 전환과 검증 결과는 [의존성 업데이트 기록](docs/DEPENDENCY_UPDATE_RESULTS_2026-11-14.md)에 있습니다.
+이전 5.6.1 보안 전환의 배경은 [QueryDSL 보안 검토](docs/QUERYDSL_SECURITY_REVIEW_2026-10-27.md)에 있습니다.
 개인 설정 없이 새 MySQL 8.4 DB부터 전체 검증·백업 복구를 실행하려면
 `./scripts/verification/InvokeVerificationPipeline.ps1`을 사용합니다. [실행 조건과 범위](scripts/verification/README.md)를 확인하세요.
 

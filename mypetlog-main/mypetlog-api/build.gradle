@@ -84,7 +84,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webclient'
 
     //QueryDSL JPA
-        implementation "io.github.openfeign.querydsl:querydsl-jpa:${querydslVersion}:jakarta"
+        implementation "io.github.openfeign.querydsl:querydsl-jpa:${querydslVersion}"
 
 
 
