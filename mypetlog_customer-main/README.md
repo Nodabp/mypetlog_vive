@@ -5,7 +5,7 @@ React 19 / Vite 8 기반 고객 웹. 백엔드는 `../mypetlog-main`에 있습�
 ## 개발 실행
 
 먼저 루트의 `scripts/verification/InstallToolchain.ps1`로 프로젝트 전용 도구를 준비하세요.
-Node 26.13.1·npm 11.20.0를 고정하며, 설치 시 최소 버전을 검사합니다.
+Node 26.13.1·npm 12.2.2를 고정하며, 설치 시 최소 버전을 검사합니다.
 
 ```powershell
 $projectTools = Get-Content -Raw ../.tools/toolchain.local.json | ConvertFrom-Json

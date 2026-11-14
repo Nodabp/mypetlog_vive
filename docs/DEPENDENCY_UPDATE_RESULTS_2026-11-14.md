@@ -5,7 +5,7 @@
 ## Node 26 LTS 기반
 
 - Node 26.13.1 공식 Windows ZIP의 SHA256을 공식 SHASUMS와 대조했다. 시스템 설치와 전역 PATH는 변경하지 않았다.
-- npm 12.2.2는 `npm install --package-lock-only --ignore-scripts`에서 공식 registry.npmjs.org의 Tailwind WASM tarball을 EALLOWREMOTE로 거부했다. 레지스트리를 명시해도 재현됐다. 원격 URL 전체 허용으로 우회하지 않고 **Node 배포본에 포함된 npm 11.20.0**을 사용한다. npm 12는 이 잠금 파일 호환 문제가 해결된 후 재평가한다.
+- npm 12.2.2는 초기 잠금 파일의 `npm install --package-lock-only --ignore-scripts`에서 공식 registry.npmjs.org의 Tailwind WASM tarball을 EALLOWREMOTE로 거부했다. 레지스트리를 명시해도 재현돼 초기 전환에는 **Node 배포본에 포함된 npm 11.20.0**을 사용했다. 최종 의존성 갱신 뒤 재평가해 아래와 같이 npm 12로 복귀했다.
 - 설치 도구는 프로젝트 전용 Node prefix 안의 npm 버전을 확인·정렬한다. .node-version/.nvmrc, engines/packageManager, 도구 manifest, lockfile, 실행 안내를 정렬했다.
 - npm 11.20.0에서 lockfile 갱신과 `npm ci --ignore-scripts` 성공, audit 0건. lockfile에 Tailwind WASM의 기존 bundled 하위 의존성 메타데이터가 추가됐으며 직접 패키지는 이 묶음에서 갱신하지 않았다.
 - 새 도구에서 인증 테스트 34개, lint, 개인 .env를 읽지 않는 검증용 build가 통과했다.
@@ -86,3 +86,34 @@ QueryDSL LocalDb `20261114-141219-593`: 269개 테스트(검색·정렬·주문/
 admin과 API의 testImplementation을 공통 minaVersion=2.2.10으로 통일했다. 시험용 FTPServer 1.2.1은 유지하며 runtime 의존성으로 승격하지 않았다. Core `20261114-141512-293`: 프론트 34개·lint/build, 백엔드 172개·실제 루프백 FTP/사진/장애/보상·bootJar 통과. 로컬 DB FTP·최종 커밋 파일 검증은 다음 독립 재현에서 다시 확인한다.
 
 정렬 후 동일 954개 모듈·구성 항목/고유 231개 Maven 좌표를 OSV에 재조회해 매칭 **0건**을 확인했다. 이전의 admin MINA 2.2.4 좌표가 사라져 고유 좌표가 하나 줄었다. npm audit도 0건이고 npm outdated는 `{}`였다. 버전 공지 매칭이지 실제 공격 가능성 전체를 증명하거나 미공개 취약점 부재를 보장하는 검사는 아니다.
+
+## 유지 대상과 남은 한계
+
+- 공식 최신 릴리스에서 checkout v7.0.1과 upload-artifact v7.0.2가 현재 고정 SHA와 일치함을 확인했다. 워크플로의 PR/main push/수동 실행 조건은 바꾸지 않았다. 작업 브랜치 푸시만으로 원격 CI가 성공했다고 주장하지 않는다.
+- Boot 4.1.2·springdoc 3.2.0·검증 MySQL 8.4.13은 유지했다. MySQL 8.4.13.1 미출시 및 RC/Milestone 후보는 채택하지 않았다.
+- lint의 기존/신규 경고 42개, 500kB 초과 번들 경고, Checkout 금액/위젯 effect 동기화 검토, 외부 OAuth/Toss/운영 FTP/운영 DB 검증은 남는다. 초기 npm 12 EALLOWREMOTE 문제는 최종 잠금 파일에서 재현되지 않아 npm 12.2.2를 채택했다. 현재 작업에서 실제 외부 결제나 운영 데이터 이전·배포는 수행하지 않았다.
+- 고객 App의 Tawk 외부 채팅 스크립트도 동적 로드 의존성이다. Toss/주소 검색 등 CDN과 함께 npm/Maven 잠금 파일만으로 전체 외부 스크립트 버전·무결성이 고정된다고 볼 수 없다.
+- 작업 종료 전 Git diff는 기존과 동일한 14개 파일/156줄 추가/87줄 삭제였다. 기존 root gradlew.bat 상태와 쿠폰 관련 미추적 3개 파일도 남아 있다. 이 변경을 업데이트 커밋에 포함하지 않았다.
+
+## 기능 단위 반영
+
+모두 origin/codex/verification-pipeline에 일반 푸시하고 원격 SHA를 확인했다.
+
+| 기능 | 커밋 |
+|---|---|
+| Node 26 LTS | 5325a76 |
+| React 및 일반 프론트 라이브러리 | c9291c6 |
+| Vite 8 | 73fdb72 |
+| ESLint 10 | de30a42 |
+| Motion/Lucide/가변 폰트 정리 | c23cc5e |
+| Toss v2/legacy SDK 정리 | 42785cd |
+| Java 25/Gradle 9 | 486b7e0 |
+| 백엔드 개별 라이브러리 | 129bea5 |
+| QueryDSL 7.7 | b930b0d |
+| MINA 테스트 보안 정렬 | 8b81c76 |
+
+## 최종 npm 12 채택
+
+최신화된 최종 package/lock만 별도 복사한 폴더에서 npm 12.2.2의 lock 갱신 및 새 `npm ci --ignore-scripts`가 모두 성공했다. 초기 EALLOWREMOTE는 이 의존성 구성에서 더 이상 재현되지 않았다. 정확한 npm 내부 원인까지 확정한 것은 아니며 allow-remote/allow-scripts 제한을 완화하지 않았다.
+
+프로젝트 npm pin/engines/packageManager와 실행 안내를 **12.2.2**로 정렬했다. 실제 프로젝트에서도 npm 12 lock 갱신·새 ci·인증 테스트 34개·lint 오류 0·검증용 build·audit 0건을 확인했다. lockfile 차이는 루트 npm engine 변경뿐이고 선택된 의존성 버전은 그대로다. 앞선 npm 11 기반 독립 캐시 검증과 최종 npm 12 기반 검증을 구분해 기록한다.
