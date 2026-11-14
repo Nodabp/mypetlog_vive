@@ -5,22 +5,25 @@ import PopularPosts from "../../components/community/PopularPosts.jsx";
 import {CATEGORY_MAP} from "../../data/CommunityData.jsx";
 import {useEffect, useState} from "react";
 import {getPopularList} from "../../api/communityApi/boardApi.jsx";
-import {getProductsByParents} from "../../api/shopApi/shopProductApi.js";
-import {CircleStar} from "lucide-react";
+import {useBestItems} from "../../hooks/useBestItems.js";
 import {ShoppingBag} from "lucide-react";
 import ProductCard from "../../components/shop/ProductCard.jsx";
 
 export default function Home() {
     const [popularPosts, setPopularPosts] = useState([]);
+    const [popularStatus, setPopularStatus] = useState('loading');
 
     useEffect(() => {
+        let active = true;
         getPopularList().then((res) => {
-            setPopularPosts(res.data);
-        })
+            if (!res.success || !Array.isArray(res.data)) throw new Error('Invalid popular response');
+            if (active) { setPopularPosts(res.data); setPopularStatus('ready'); }
+        }).catch(() => { if (active) setPopularStatus('error'); });
+        return () => { active = false; };
     },[])
 
     {/* 베스트 상품 부분 */}
-    const [bestItems, setBestItems] = useState([]);
+    const {items: bestItems, status: bestStatus} = useBestItems();
 
     const [pageInfo, setPageInfo] = useState({
         page: 0,
@@ -32,27 +35,6 @@ export default function Home() {
         minAmount: 0,
         maxAmount: 1000000,
     });
-
-    useEffect(() => {
-        // BEST ITEM: 전체 상품 중 3개 랜덤
-        const fetchBestItems = async () => {
-            const res = await getProductsByParents(null, {
-                page: 0,
-                size: 100, // 충분히 많이 가져오기 (예: 100개)
-                sortBy: "createdAt",
-                asc: false,
-            });
-            if (res.success) {
-                const activeProducts = res.data.content.filter((p) => p.active);
-                const randomThree = activeProducts
-                    .sort(() => Math.random() - 0.5)
-                    .slice(0, 3);
-                setBestItems(randomThree);
-            }
-        };
-
-        fetchBestItems();
-    }, []);
 
     return (
 
@@ -77,6 +59,8 @@ export default function Home() {
                 <PopularPosts
                     popularPosts={popularPosts}
                     categoryMap={CATEGORY_MAP}
+                    loading={popularStatus === 'loading'}
+                    error={popularStatus === 'error'}
                 />
                 </div>
 
@@ -88,8 +72,12 @@ export default function Home() {
                 </h1>
 
                 <div className="flex flex-wrap justify-between gap-6 mt-8">
-                    {bestItems.length === 0 ? (
-                        <p className="text-gray-500">추천 상품을 불러오는 중입니다...</p>
+                    {bestStatus === 'loading' ? (
+                        <p role="status" className="text-gray-500">추천 상품을 불러오는 중입니다...</p>
+                    ) : bestStatus === 'error' ? (
+                        <p role="alert" className="text-gray-500">추천 상품을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
+                    ) : bestItems.length === 0 ? (
+                        <p className="text-gray-500">아직 추천 상품이 없습니다.</p>
                     ) : (
                         bestItems.map((p, index) => (
                             <ProductCard key={p.id ?? index} product={p} params={pageInfo} />
