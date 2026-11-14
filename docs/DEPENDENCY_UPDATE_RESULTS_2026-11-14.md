@@ -36,3 +36,9 @@ ESLint 10.15.0, @eslint/js 10.0.1, Hooks 7.1.1, Refresh 0.5.7, globals 17.14.0�
 새 진단 25건 중 게시글 fetch 함수 선언 전 참조 3건은 effect 위치를 선언 뒤로 옮겼고 배송지 memoization 1건은 사용자 ID 스칼라를 캡처하도록 수정했다. 네트워크 로딩·사진 Blob URL 동기화 등 기존 effect의 동기 상태 갱신 진단은 `set-state-in-effect` **한 규칙만 경고로 도입**했다. 다른 Compiler 진단과 Hooks 호출 규칙은 오류를 유지한다. Compiler를 활성화하지 않은 현재 앱의 로딩·취소·권한 동작을 대규모로 바꾸지 않으며 해당 효과 재설계는 기능별 회귀 검증과 함께 진행한다. 경고를 해결 완료로 간주하지 않는다.
 
 lint 오류 0/경고 42, 인증 테스트 34개, 검증용 build, npm ls peer 정렬 통과. 설치 audit 0건. 기존 미커밋 Product/PaymentModal 변경은 이 커밋에 포함하지 않는다.
+
+## Motion / Lucide / 미사용 폰트
+
+Motion 공식 가이드의 13/14 JavaScript 전환 및 Lucide v1 브랜드 아이콘 제거 목록을 확인했다. 현재 import에는 제거된 브랜드 아이콘이 없다. framer-motion 14.14.0과 lucide-react 1.73.0으로 갱신하고 참조가 없는 가변 Noto 폰트를 제거했다. 고정 Noto 폰트는 유지한다.
+
+인증 테스트 34개, lint 오류 0, 검증용 build, npm ls 통과, audit 0건. CUA에서 쇼핑 화면의 별 아이콘·이미지·스타일과 완료 화면 Motion 렌더링·카운트다운·홈 자동 복귀를 확인했다. `/toss/complete` 직접 탐색으로 화면만 검사했으며 실제 결제를 수행하거나 승인 성공을 입증한 것이 아니다. API 미기동 상태의 상품 로딩은 이전과 같은 실패 안내다.
