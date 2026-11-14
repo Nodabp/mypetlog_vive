@@ -6,7 +6,7 @@
 ## 로컬 설정
 
 프로젝트 도구 버전은 `config/toolchain.json`에 고정돼 있습니다. Windows x64에서는
-`./scripts/verification/InstallToolchain.ps1`로 SHA256 검증된 Node 22.23.4·npm 10.9.9·
+`./scripts/verification/InstallToolchain.ps1`로 SHA256 검증된 Node 26.13.1·npm 11.20.0·
 Microsoft JDK 17.0.21.0.2를 Git 제외 `.tools`에 준비할 수 있습니다.
 Gradle Wrapper는 8.14.6입니다. 설정·의존성·DB 검증 실행은 [검증 도구 안내](scripts/verification/README.md)를 참고하세요.
 백엔드는 Spring Boot 4.1.2·Jackson 3 조합이며 주요 버전은 `mypetlog-main/gradle.properties`에서 관리합니다.

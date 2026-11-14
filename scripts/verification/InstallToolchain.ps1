@@ -36,5 +36,22 @@ foreach ($name in @('node','java')) {
     if ($LASTEXITCODE -ne 0 -or $version -notmatch [regex]::Escape($entry.version)) { throw "Unexpected $name runtime version." }
     Write-Output "$name $($entry.version): SHA256 and executable version verified"
 }
+$npm = Join-Path $homes.node 'npm.cmd'
+$savedPath = $env:PATH
+try {
+    $env:PATH = $homes.node + ';' + $env:PATH
+    $npmVersion = (& $npm --version).Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to read portable npm version.' }
+    if ($npmVersion -ne $manifest.npm.version) {
+        # The prefix is the verified project-local Node home, never the system installation.
+        & $npm install --global --prefix $homes.node --registry https://registry.npmjs.org --ignore-scripts --no-audit --no-fund "npm@$($manifest.npm.version)"
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to install pinned portable npm.' }
+    }
+    $npmVersion = (& $npm --version).Trim()
+    if ($LASTEXITCODE -ne 0 -or $npmVersion -ne $manifest.npm.version) { throw 'Unexpected portable npm version.' }
+    Write-Output "npm ${npmVersion}: project-local installation verified"
+} finally {
+    $env:PATH = $savedPath
+}
 $homes | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $tools 'toolchain.local.json') -Encoding utf8
 Write-Output 'Portable toolchain ready in ignored .tools; system installations and PATH were not changed.'

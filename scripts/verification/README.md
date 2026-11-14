@@ -7,7 +7,7 @@ CI의 독립 Gradle 캐시는 `-GradleUserHome`으로 준비·앱 검증에 함�
 보고서 누락·비밀 모사 문자열 제외·과거 성공 재사용 거부 검사는 `tests/TestCiReport.ps1`로 실행한다.
 
 프로젝트 루트의 PowerShell 7 이상에서 실행한다. 경로는 스크립트 위치로 계산하므로 다른 폴더에서도 호출할 수 있다.
-`config/toolchain.json`에 고정한 Node 22.23.4·npm 10.9.9·Microsoft JDK 17.0.21.0.2와 설치된 프론트 의존성이 필요하다.
+`config/toolchain.json`에 고정한 Node 26.13.1·npm 11.20.0·Microsoft JDK 17.0.21.0.2와 설치된 프론트 의존성이 필요하다.
 기존 미커밋 변경·로컬 비밀 설정·DB 파일을 보존하며 `clean`이나 의존성 업데이트는 실행하지 않는다.
 
 ## 프로젝트 전용 도구 준비
