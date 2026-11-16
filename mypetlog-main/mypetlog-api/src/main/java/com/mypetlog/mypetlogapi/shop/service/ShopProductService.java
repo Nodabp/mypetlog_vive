@@ -113,12 +113,13 @@ public class ShopProductService {
             if (policy.getDiscountType() == ShopDiscountPolicy.DiscountType.PERCENT) {
                 discountRate = policy.getDiscountValue().getAmount(); // 예: 10
                 discountAmount = basePrice.multiply(discountRate)
-                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                        .divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
             } else {
                 discountAmount = policy.getDiscountValue().getAmount(); // 예: 1000
             }
         }
 
+        discountAmount=discountAmount.max(BigDecimal.ZERO).min(basePrice).setScale(0,RoundingMode.DOWN);
         BigDecimal finalPrice = basePrice.subtract(discountAmount);
 
         return ShopProductDTO.builder()

@@ -113,6 +113,32 @@ class LocalShopCancellationIntegrationTest {
         verifyNoInteractions(webClientBuilder,gateway);
     }
 
+    @Test void optionOrderKeepsBoundedJsonAndIndependentNamePriceSnapshot() {
+        var suffix=UUID.randomUUID().toString();
+        var vendor=com.mypetlog.entity.support.Vendor.builder().name("Synthetic "+suffix).type("SHOP").approved(true).build();em.persist(vendor);
+        var category=ShopCategory.builder().name("Synthetic "+suffix).active(true).build();em.persist(category);
+        var product=ShopProduct.builder().vendor(vendor).category(category).name("Synthetic "+suffix)
+                .description("Long product metadata ".repeat(30))
+                .price(new Money(new BigDecimal("100"),"KRW")).stock(100).active(true).build();em.persist(product);
+        var option=ShopProductOption.builder().product(product).name("\"".repeat(100))
+                .priceDiff(new Money(new BigDecimal("20"),"KRW")).stock(100).active(true).build();em.persist(option);
+        em.persist(ShopCartItem.builder().users(order.getUsers()).product(product).option(option).quantity(2).build());em.flush();
+        var request=new com.mypetlog.mypetlogapi.shop.dto.order.CreateOrderRequest();
+        request.setCurrency("KRW");request.setUsedPoints(0L);request.setReceiverName("Synthetic recipient");
+        var created=orders.createOrderFromCart(order.getUsers().getId(),request);em.flush();
+        var item=em.createQuery("select i from ShopOrderItem i where i.order.id=:id",ShopOrderItem.class)
+                .setParameter("id",created.getOrderId()).getSingleResult();
+        assertTrue(item.getOptionJsonSnapshot().length()<=200);
+        assertEquals(option.getId().longValue(),new tools.jackson.databind.ObjectMapper().readTree(item.getOptionJsonSnapshot()).path("id").asLong());
+        assertEquals(0,created.getTotalAmount().compareTo(new BigDecimal("240")));
+        option.setName("Changed option");option.setPriceDiff(new Money(new BigDecimal("999"),"KRW"));em.flush();em.clear();
+        var snapshot=em.createQuery("select o from ShopOrderItemOption o where o.orderItem.id=:id",ShopOrderItemOption.class)
+                .setParameter("id",item.getId()).getSingleResult();
+        assertEquals("\"".repeat(100),snapshot.getNameSnapshot());
+        assertEquals(0,snapshot.getPriceSnapshot().getAmount().compareTo(new BigDecimal("20")));
+        verifyNoInteractions(webClientBuilder,gateway);
+    }
+
     @Test void creatingUnpaidOrderDoesNotEarnRewards() {
         var suffix=UUID.randomUUID().toString();
         var vendor=com.mypetlog.entity.support.Vendor.builder().name("Synthetic "+suffix).type("SHOP").approved(true).build();em.persist(vendor);

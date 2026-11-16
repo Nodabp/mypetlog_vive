@@ -1,5 +1,5 @@
-import React, { useMemo, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
+import {getMaxUsablePoints, normalizeUsedPoints, getCouponDiscount, isCouponEligible, buildPaymentOptions} from '../../pages/shop/paymentOptions.js';
 
 export default function PaymentModal({
                                          onClose,
@@ -11,24 +11,7 @@ export default function PaymentModal({
                                      }) {
 
     const [rawInput, setRawInput] = useState(""); // 입력된 값 그대로
-    const [usedPoints, setUsedPoints] = useState(0);
     const [selectedCouponId, setSelectedCouponId] = useState();
-
-    // 포인트 최대 사용 가능치
-    const maxUsablePoints = useMemo(() => {
-        return Math.min(point?.balance ?? 0, originalAmount);
-    }, [point?.balance, originalAmount]);
-
-    // 입력값 → 실제 사용 가능 포인트 계산
-    useEffect(() => {
-        let value = parseInt(rawInput, 10);
-        if (isNaN(value)) value = 0;
-
-        value = Math.floor(value / 1000) * 1000; // 1000 단위
-        value = Math.min(value, maxUsablePoints);
-
-        setUsedPoints(value);
-    }, [rawInput, maxUsablePoints]);
 
     // 슬라이더 변경
     const handleSliderChange = (e) => {
@@ -42,28 +25,17 @@ export default function PaymentModal({
         [selectedCouponId, couponList]
     );
 
-    // 쿠폰 할인액 계산
-    const couponDiscount = useMemo(() => {
-        if (!selectedCoupon) return 0;
-        if (selectedCoupon.discountType === "FIXED") {
-            return selectedCoupon.discountValue.amount;
-        }
-        if (selectedCoupon.discountType === "PERCENT") {
-            return Math.floor(
-                ((originalAmount - usedPoints) * selectedCoupon.discountValue.amount) / 100
-            );
-        }
-        return 0;
-    }, [selectedCoupon, originalAmount, usedPoints]);
+    const couponDiscount = getCouponDiscount(selectedCoupon, originalAmount);
+    const couponValid = !selectedCoupon || isCouponEligible(selectedCoupon, originalAmount);
+    const maxUsablePoints = getMaxUsablePoints(point?.balance ?? 0, originalAmount - couponDiscount);
+    const usedPoints = normalizeUsedPoints(rawInput, maxUsablePoints);
 
     // 최종 결제 금액
     const finalAmount = Math.max(originalAmount - usedPoints - couponDiscount, 0);
 
     const handleFinalSubmit = () => {
-        onSubmit({
-            usedPoints,
-            couponId: selectedCouponId,
-        });
+        if (!couponValid) return;
+        onSubmit(buildPaymentOptions(selectedCoupon, originalAmount, point?.balance ?? 0, rawInput));
     };
     return (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
@@ -117,18 +89,20 @@ export default function PaymentModal({
                     >
                         <option value={0}>쿠폰 선택 안함</option>
                         {couponList.map((c) => (
-                            <option key={c.id} value={c.id}>
+                            <option key={c.id} value={c.id} disabled={!isCouponEligible(c, originalAmount)}>
                                 {c.name} ({c.code})
+                                {originalAmount < Number(c.minOrderAmount) ? ` · 최소 ${Number(c.minOrderAmount).toLocaleString()}원` : ''}
                             </option>
                         ))}
                     </select>
+                    {!couponValid && <p role="alert">현재 주문 금액에서는 이 쿠폰을 사용할 수 없습니다.</p>}
                 </div>
 
                 {/* 금액 요약 */}
                 <div className="mb-4 border-t pt-4 space-y-1 text-sm">
                     <p>상품 금액: {originalAmount.toLocaleString()} 원</p>
-                    <p>- 포인트 사용: {usedPoints.toLocaleString()} 원</p>
                     <p>- 쿠폰 할인: {couponDiscount.toLocaleString()} 원</p>
+                    <p>- 포인트 사용: {usedPoints.toLocaleString()} 원</p>
                     <p className="font-bold text-lg mt-2">
                         최종 결제 금액: {finalAmount.toLocaleString()} 원
                     </p>
@@ -144,6 +118,7 @@ export default function PaymentModal({
                     </button>
                     <button
                         onClick={handleFinalSubmit}
+                        disabled={!couponValid}
                         className="px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600 transition"
                     >
                         결제하기

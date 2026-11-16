@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes={ShopOrderController.class,ShopCartItemController.class,ShopOrderItemController.class,PaymentController.class,ShopPointController.class,ShopReviewController.class,ShopReviewFileController.class,ShopProductFileController.class})
+@RestControllerAdvice(assignableTypes={ShopOrderController.class,ShopCartItemController.class,ShopOrderItemController.class,PaymentController.class,ShopUserCouponController.class,ShopPointController.class,ShopReviewController.class,ShopReviewFileController.class,ShopProductFileController.class})
 public class ShopAccessExceptionHandler {
     @ExceptionHandler(CustomException.class)
     public ResponseEntity<ApiResponse<Void>> failure(CustomException exception){

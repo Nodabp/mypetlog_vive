@@ -9,6 +9,7 @@ import {useProductReview} from "../../hooks/shop/useProductReview.js";
 import {addToCart} from "../../api/shopApi/shopCartItemApi.js";
 import {toast} from "react-toastify";
 import {useUserStore} from "../../hooks/store/useUserStore.js";
+import {getWholeWonPercentageDiscount} from './paymentOptions.js';
 
 export default function Product() {
     const user = useUserStore((state) => state.user);
@@ -34,9 +35,9 @@ export default function Product() {
     const navigate = useNavigate();
 
     if (product.discountType === "PERCENT" && product.discountRate) {
-        finalPrice = combinedPrice * (1 - product.discountRate / 100);
+        finalPrice = combinedPrice - getWholeWonPercentageDiscount(combinedPrice, product.discountRate);
     } else if (product.discountType === "FIXED" && product.discountAmount) {
-        finalPrice = combinedPrice - product.discountAmount;
+        finalPrice = combinedPrice - Math.min(combinedPrice, Math.max(0, product.discountAmount));
     }
 
     useEffect(() => {

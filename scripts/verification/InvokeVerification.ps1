@@ -213,6 +213,7 @@ try {
             'com.mypetlog.mypetlogapi.login.LocalPetIntegrationTest','com.mypetlog.mypetlogapi.search.LocalSearchSortIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopOwnershipIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopCancellationIntegrationTest',
+            'com.mypetlog.mypetlogapi.shop.LocalShopCouponIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopReviewAccessIntegrationTest',
             'com.mypetlog.mypetlogapi.board.LocalCommunityAccessIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopApprovalIntegrationTest',

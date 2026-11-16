@@ -66,6 +66,7 @@ public enum ErrorCode {
     // 에러코드 9 번 오더 관련 추가
     PAYMENT_FAIL(HttpStatus.BAD_REQUEST, "결제에 실패 하였습니다."),
     COUPON_NOT_FOUND(HttpStatus.NOT_FOUND, "쿠폰을 찾을 수 없습니다."),
+    COUPON_UNAVAILABLE(HttpStatus.CONFLICT, "사용할 수 없는 쿠폰입니다."),
     UNKNOWN(HttpStatus.INTERNAL_SERVER_ERROR, "알 수 없는 오류가 발생했습니다."),
     ;
 

@@ -16,6 +16,7 @@ test('photo selection accepts supported photos and rejects documents, disguised 
     assert.notEqual(photoSelectionError([photo, photo], 1), '');
     assert.equal(photoSelectionError([{...photo, size: 10 * 1024 * 1024}]), '');
 });
+import {getMaxUsablePoints, normalizeUsedPoints, getCouponDiscount, isCouponEligible, getWholeWonPercentageDiscount, buildPaymentOptions} from '../src/pages/shop/paymentOptions.js';
 
 const storage = () => {
     const data = new Map();
@@ -23,7 +24,28 @@ const storage = () => {
         removeItem: key => data.delete(key), clear: () => data.clear()};
 };
 
+test('checkout points reject negatives and malformed values, respect funds and 1000P steps', () => {
+    const maximum = getMaxUsablePoints(10000, 9500);
+    assert.equal(maximum, 9000);
+    for (const raw of ['-1000', '', 'abc', '1000abc', '1e3', 'Infinity', '9007199254740992']) {
+        assert.equal(normalizeUsedPoints(raw, maximum), 0);
+    }
+    assert.equal(normalizeUsedPoints('1500', maximum), 1000);
+    assert.equal(normalizeUsedPoints('10000', maximum), 9000);
+    assert.equal(getMaxUsablePoints(500, 10000), 0);
+    assert.equal(getMaxUsablePoints(-1000, 10000), 0);
+    assert.equal(getMaxUsablePoints(10000, NaN), 0);
+});
 
+test('checkout applies coupon after product discounts and before points, with minimum and cap', () => {
+    const coupon={discountType:'PERCENT',discountValue:{amount:10,currency:'KRW'},minOrderAmount:18000};
+    assert.equal(getCouponDiscount(coupon,18000),1800);
+    assert.equal(18000-getCouponDiscount(coupon,18000)-1000,15200);
+    assert.equal(isCouponEligible({...coupon,minOrderAmount:19000},18000),false);
+    assert.equal(getCouponDiscount({...coupon,discountType:'FIXED',discountValue:{amount:20000,currency:'KRW'}},18000),18000);
+    assert.equal(getMaxUsablePoints(20000,18000-getCouponDiscount(coupon,18000)),16000);
+    for(const amount of [-1,101,NaN]) assert.equal(isCouponEligible({...coupon,discountValue:{amount,currency:'KRW'}},18000),false);
+});
 globalThis.localStorage = storage();
 globalThis.sessionStorage = storage();
 globalThis.window = {location: {origin: 'http://127.0.0.1:5173'}};
@@ -349,4 +371,24 @@ test('community photo replacement sends one authenticated PUT and preserves serv
     assert.equal((await boardApi.replaceBoardImages(601, [photo]))[0].fileName, 'new.png');
     respond = async config => response(config,403,{success:false,message:'권한이 없습니다.'});
     await assert.rejects(() => boardApi.replaceBoardImages(601,[photo]), error => error.response.status === 403);
+});
+
+test('coupon and product previews preserve exact fractional percentages and reject foreign currency',()=>{
+    const coupon={discountType:'PERCENT',discountValue:{amount:2.3,currency:'KRW'},minOrderAmount:1000};
+    assert.equal(getCouponDiscount(coupon,3000),69);
+    assert.equal(getWholeWonPercentageDiscount(3000,2.3),69);
+    assert.equal(getWholeWonPercentageDiscount(20000,33.3333),6666);
+    assert.equal(getWholeWonPercentageDiscount(Number.MAX_SAFE_INTEGER,100),Number.MAX_SAFE_INTEGER);
+    assert.equal(getWholeWonPercentageDiscount(3000,1e-7),0);
+    assert.equal(getCouponDiscount({...coupon,discountValue:{amount:2.3,currency:'USD'}},3000),0);
+    assert.equal(isCouponEligible({...coupon,discountValue:{amount:2.3}},3000),false);
+});
+
+test('clearing a coupon omits its ID and recomputes the usable points in the submitted order',()=>{
+    const coupon={id:7,discountType:'PERCENT',discountValue:{amount:10,currency:'KRW'},minOrderAmount:18000};
+    assert.deepEqual(buildPaymentOptions(coupon,18000,20000,'18000'),{usedPoints:16000,couponId:7});
+    const cleared=buildPaymentOptions(undefined,18000,20000,'18000');
+    assert.deepEqual(cleared,{usedPoints:18000,couponId:undefined});
+    assert.equal(Object.hasOwn(JSON.parse(JSON.stringify(cleared)),'couponId'),false);
+    assert.equal(buildPaymentOptions({...coupon,minOrderAmount:19000},18000,20000,'1000'),null);
 });
