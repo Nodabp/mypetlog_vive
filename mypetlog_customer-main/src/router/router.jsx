@@ -19,6 +19,7 @@ import OAuthCallback from "../pages/auth/OAuthCallback.jsx";
 import Logout from "../pages/auth/Logout.jsx";
 import Cart from "../pages/shop/Cart.jsx";
 import MyPage from "../pages/member/Mypage.jsx";
+import {Orders, OrderDetail} from "../pages/member/Orders.jsx";
 import AddPet from "../pages/addPet/AddPet.jsx";
 import ModifyPetInfo from "../pages/modifyPetInfo/ModifyPetInfo.jsx";
 import ModifyMyInfo from "../pages/modifyMyInfo/ModifyMyInfo.jsx";
@@ -70,6 +71,8 @@ const router = createBrowserRouter([
             { path: "/terms", element: <TermsOfService /> },
 
             { path: "/mypage", element: <MyPage /> },
+            { path: "/mypage/orders", element: <Orders /> },
+            { path: "/mypage/orders/:orderId", element: <OrderDetail /> },
             { path: "/mypage/addpet", element: <AddPet /> },
             { path: "/mypage/modifypetinfo/:petId", element: <ModifyPetInfo /> },
             { path: "/mypage/modifymyinfo/:userId", element: <ModifyMyInfo /> },

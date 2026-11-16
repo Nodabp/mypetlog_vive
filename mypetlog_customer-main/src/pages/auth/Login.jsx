@@ -4,13 +4,16 @@ import {useEffect, useState} from "react";
 import {getGoogle, getKakao} from "../../api/authApi/OAuthApi.jsx";
 import {loginMe, postLogin} from "../../api/authApi/LoginApi.jsx";
 import {clearAuthentication} from '../../config/apiConfig.jsx';
-import {Link, useNavigate} from "react-router-dom";
+import {Link, useLocation, useNavigate} from "react-router-dom";
+import {orderLoginReturnPath} from "../member/orderPresentation.js";
 import {setAccessToken} from "../../hooks/store/tokenStore.jsx";
 import {toast} from "react-toastify";
 import {useUserStore} from "../../hooks/store/useUserStore.js";
 
 
 export default function Login() {
+    const location = useLocation();
+    const returnTo = orderLoginReturnPath(location.state?.from);
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [rememberMe, setRememberMe] = useState(false);
@@ -21,9 +24,9 @@ export default function Login() {
     useEffect(() => {
         if (user) {
             toast.info("이미 로그인된 상태입니다.");
-            navigate("/");
+            navigate(returnTo, {replace:true});
         }
-    }, [user,navigate]);
+    }, [user,navigate,returnTo]);
 
     const handleKakaoLogin = async () => {
         try {
@@ -70,7 +73,7 @@ export default function Login() {
                 useUserStore.getState().setUser(user, rememberMe);
             }
 
-            window.location.href = "/";
+            window.location.href = returnTo;
         } catch {
             clearAuthentication();
             toast.error("로그인에 실패 했습니다. 아이디와 비밀번호를 확인하세요");

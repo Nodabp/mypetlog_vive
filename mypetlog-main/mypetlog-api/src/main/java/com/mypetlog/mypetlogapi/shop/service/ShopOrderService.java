@@ -27,11 +27,17 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@org.springframework.transaction.annotation.Transactional(readOnly = true)
 public class ShopOrderService {
 
     private final ShopOrderAPIRepository orderRepo;
     private final ShopOrderItemAPIRepository orderItemRepo;
     private final JPAQueryFactory queryFactory;
+
+    public ShopOrderDTO getOrder(Long orderId) {
+        return toDTO(orderRepo.findById(orderId).orElseThrow(() ->
+                new com.mypetlog.common.core.error.CustomException(com.mypetlog.common.core.error.ErrorCode.NOT_FOUND)));
+    }
 
     /* 사용자 주문 조회 (페이징만) */
     public PageResponse<ShopOrderDTO> getOrdersByUser(Long userId, SearchRequest request) {
@@ -103,15 +109,20 @@ public class ShopOrderService {
     }
 
 
-    // 주문에 속한 아이템 조회 todo : OrderItemsOption 부분 빠짐 주의 !!
+    // 주문 상품과 주문 당시 옵션명 조회
     public List<ShopOrderItemDTO> getOrderItems(Long orderId) {
         List<ShopOrderItem> items = orderItemRepo.findByOrderId(orderId);
+        var option = com.mypetlog.entity.shop.QShopOrderItemOption.shopOrderItemOption;
+        var names = queryFactory.selectFrom(option).where(option.orderItem.order.id.eq(orderId)).orderBy(option.id.asc()).fetch().stream()
+                .collect(Collectors.groupingBy(value -> value.getOrderItem().getId(),
+                        Collectors.mapping(com.mypetlog.entity.shop.ShopOrderItemOption::getNameSnapshot, Collectors.joining(", "))));
 
         return items.stream()
                 .map(item -> ShopOrderItemDTO.builder()
                         .productId(item.getProduct().getId())
                         .productName(item.getProduct().getName())
                         .quantity(item.getQuantity())
+                        .optionName(names.get(item.getId()))
                         .price(item.getUnitPrice().getAmount())
                         .optionJsonSnapshot(item.getOptionJsonSnapshot()) // 옵션이 없으면 null 가능
                         .build())
@@ -126,6 +137,9 @@ public class ShopOrderService {
                 .orderId(order.getId())
                 .userId(order.getUsers() != null ? order.getUsers().getId() : null)
                 .status(order.getStatus().name())
+                .totalAmount(order.getTotalAmount() == null ? null : order.getTotalAmount().getAmount())
+                .currency(order.getTotalAmount() == null ? null : order.getTotalAmount().getCurrency())
+                .createdAt(order.getCreatedAt())
                 .receiverName(order.getReceiverName())
                 .receiverPhone(order.getReceiverPhone())
                 .shippingAddress(order.getShippingAddress())

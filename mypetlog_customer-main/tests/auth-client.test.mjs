@@ -3,6 +3,31 @@ import assert from 'node:assert/strict';
 import {createServer} from 'vite';
 import axios, {AxiosError} from 'axios';
 import {photoSelectionError} from '../src/components/common/photoPolicy.js';
+import {canonicalOrderId, orderDetailPath, orderAmount, orderTimestamp, orderLoginReturnPath} from '../src/pages/member/orderPresentation.js';
+
+test('order links accept only positive Java Long identifiers and preserve provider IDs without Number rounding', () => {
+    assert.equal(canonicalOrderId('mypetlog1234567890_9223372036854775807'),'9223372036854775807');
+    assert.equal(orderDetailPath('mypetlog1234567890_42'),'/mypage/orders/42');
+    for (const id of ['0','-1','01','1/../2','9223372036854775808','https://evil.invalid',null]) {
+        assert.equal(canonicalOrderId(id),null);
+        assert.equal(orderDetailPath(id),'/mypage/orders');
+    }
+});
+
+test('order presentation never converts missing or fractional totals to a payable zero', () => {
+    assert.equal(orderAmount({totalAmount:'15000.0000',currency:'KRW'}),'15,000원');
+    assert.equal(orderAmount({totalAmount:0,currency:'KRW'}),'0원');
+    for (const totalAmount of [null,undefined,-1,'1.5','NaN','']) assert.equal(orderAmount({totalAmount,currency:'KRW'}),'금액 확인 필요');
+    assert.equal(orderAmount({totalAmount:15000,currency:'USD'}),'금액 확인 필요');
+    assert.equal(orderTimestamp('2026-11-16T09:30:20'),'2026-11-16 09:30');
+    assert.equal(orderTimestamp(null),'기록 시각 없음');
+});
+
+test('login return accepts only local order routes, never external or arbitrary redirect targets', () => {
+    assert.equal(orderLoginReturnPath('/mypage/orders/42?page=2'),'/mypage/orders/42?page=2');
+    assert.equal(orderLoginReturnPath('/mypage/orders?page=3'),'/mypage/orders?page=3');
+    for (const path of ['//evil.invalid','https://evil.invalid','/mypage/orders/0','/mypage/orders/9223372036854775808','/mypage/orders/42?redirect=evil','/logout',null]) assert.equal(orderLoginReturnPath(path),'/');
+});
 
 test('photo selection accepts supported photos and rejects documents, disguised types, empty and oversized files', () => {
     const photo = {name: '사진.JPG', type: 'image/jpeg', size: 1024};
@@ -232,6 +257,20 @@ test('shop ownership and manual review rejections preserve messages without refr
     await assert.rejects(orderItemApi.cancelOrder(999),error=>{assert.equal(error.response.status,409);assert.equal(error.response.data.message,reviewMessage);return true;});
     await assert.rejects(paymentApi.getAmount(999));assert.equal(calls,5);
     assert.equal(getAccessToken(),'old-access');assert.equal(useUserStore.getState().user.nickname,'synthetic');
+});
+
+test('full order detail uses the owned detail endpoint and never infers total from item prices',async()=>{
+    fixture();
+    respond=async config=>{
+        assert.ok(config.url.endsWith('/shop/orders/456'));
+        assert.equal(config.withCredentials,true);
+        assert.equal(config.headers.Authorization,'Bearer old-access');
+        return response(config,200,{success:true,data:{orderId:456,totalAmount:69,currency:'KRW',items:[{price:100,quantity:2}]}});
+    };
+    const order=await orderApi.getOrder(456);
+    assert.equal(orderAmount(order),'69원');
+    respond=async config=>response(config,403,{success:false});
+    await assert.rejects(orderApi.getOrder(999));
 });
 
 test('payment confirmation sends frontend string amount and keeps HTTP rejection unsuccessful',async()=>{

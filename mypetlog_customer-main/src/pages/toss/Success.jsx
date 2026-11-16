@@ -25,7 +25,7 @@ export function SuccessPage() {
                 return;
             }
 
-            navigate("/toss/complete");
+            navigate(`/toss/complete?orderId=${encodeURIComponent(baseData.orderId)}`, {replace:true});
         }
 
         confirmAndNotify();

@@ -8,7 +8,7 @@ import {getMyBoard, getMyComment} from "../../api/myPageApi/MyContentApi.jsx";
 import {MyContentCompo} from "../../components/member/MyContentCompo.jsx";
 import {getUserReviews} from "../../api/shopApi/shopReviewApi.js";
 import {useUserStore} from "../../hooks/store/useUserStore.js";
-import {Navigate} from 'react-router-dom';
+import {Link, Navigate} from 'react-router-dom';
 
 export default function MyPage() {
 
@@ -78,6 +78,7 @@ export default function MyPage() {
     return (
         <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-4">
             <h1 className="text-2xl font-bold mb-6 hover: cursor-pointer">마이페이지</h1>
+            <Link to="/mypage/orders" className="inline-block border rounded px-4 py-2 mb-6">주문 내역</Link>
             {activityError && <p role="alert">일부 활동 정보를 불러오지 못했습니다.</p>}
 
             {/* USER 섹션 */}

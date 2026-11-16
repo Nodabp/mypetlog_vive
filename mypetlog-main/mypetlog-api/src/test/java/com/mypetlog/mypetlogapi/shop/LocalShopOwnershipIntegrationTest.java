@@ -111,6 +111,27 @@ class LocalShopOwnershipIntegrationTest {
         mvc.perform(get("/api/shop/orders/"+ownOrder.getId()+"/items").with(actor())).andExpect(status().isOk()).andExpect(jsonPath("$[0].quantity").value(2));
         mvc.perform(get("/api/payment/"+ownOrder.getId()+"/amount").with(actor())).andExpect(status().isOk()).andExpect(jsonPath("$.totalAmount").value(200));
     }
+    @Test void orderDetailUsesStoredFinalAmountAndOptionNameWithoutApprovingPayment() throws Exception {
+        ownOrder.setTotalAmount(new Money(new BigDecimal("69"),"KRW"));
+        var item=em.createQuery("select i from ShopOrderItem i where i.order.id=:id",ShopOrderItem.class).setParameter("id",ownOrder.getId()).getSingleResult();
+        em.persist(ShopOrderItemOption.builder().orderItem(item).nameSnapshot("Original option M").priceSnapshot(money()).build());
+        em.flush();em.clear();
+        mvc.perform(get("/api/shop/orders/"+ownOrder.getId()).with(actor())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalAmount").value(69)).andExpect(jsonPath("$.data.currency").value("KRW"))
+                .andExpect(jsonPath("$.data.createdAt").isNotEmpty()).andExpect(jsonPath("$.data.items[0].optionName").value("Original option M"))
+                .andExpect(jsonPath("$.data.status").value("CREATED"));
+        mvc.perform(get("/api/shop/orders/user/"+actor.getId()).with(actor())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].totalAmount").value(69));
+        verifyNoInteractions(financial,settlement,gateway);
+    }
+    @Test void orderDetailRejectsAnonymousForeignUnknownAndInvalidIds() throws Exception {
+        mvc.perform(get("/api/shop/orders/"+ownOrder.getId())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/shop/orders/"+otherOrder.getId()).with(actor())).andExpect(status().isForbidden())
+                .andExpect(content().string(not(containsString(privateName))));
+        mvc.perform(get("/api/shop/orders/9223372036854775807").with(actor())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/shop/orders/0").with(actor())).andExpect(status().isBadRequest());
+        verifyNoInteractions(financial,settlement,gateway);
+    }
     @Test void otherOrderPersonalDataAndAmountAreForbidden() throws Exception {
         for(String path:List.of("/api/shop/orders/user/"+other.getId(),"/api/shop/orders/user/"+other.getId()+"/search",
                 "/api/shop/orders/"+otherOrder.getId()+"/items","/api/payment/"+otherOrder.getId()+"/amount"))

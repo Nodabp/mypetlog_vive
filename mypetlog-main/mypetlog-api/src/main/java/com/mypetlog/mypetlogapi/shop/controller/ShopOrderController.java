@@ -26,6 +26,13 @@ public class ShopOrderController {
     private final ShopOrderService shopOrderService;
     private final ShopOwnership ownership;
 
+    @Operation(summary = "본인 주문 전체 상세 조회")
+    @GetMapping("/{orderId}")
+    public ResponseEntity<ApiResponse<ShopOrderDTO>> getOrder(@PathVariable Long orderId, Authentication authentication) {
+        ownership.order(authentication, orderId);
+        return ResponseEntity.ok(ApiResponse.success(shopOrderService.getOrder(orderId)));
+    }
+
     @Operation(summary = "사용자 주문 목록 조회 (페이징)")
     @GetMapping("/user/{userId}")
     public ResponseEntity<ApiResponse<PageResponse<ShopOrderDTO>>> getUserOrders(
