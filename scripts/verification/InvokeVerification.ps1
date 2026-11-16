@@ -138,7 +138,7 @@ try {
         Invoke-Checked 'frontend-build' $node @((Join-Path $PSScriptRoot 'BuildFrontend.mjs')) $frontend
         $arguments = $gradle + @(':mypetlog-common-core:test','--tests','*SettingsPropertiesTest','--tests','*RuntimeSettingsValidatorTest','--tests','*JsonUtilsContractTest',
             ':mypetlog-api:test','--tests','*ApiSettingsConfigurationTest','--tests','*ProfileIsolationTest',
-            '--tests','com.mypetlog.mypetlogapi.file.FtpStorageIntegrationTest','--tests','*ShopProductFileSafetyTest','--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest','--tests','*ShopApprovalReplayTest','--tests','*OrderPaymentAmountTest','--tests','*ApprovalAttemptTest',
+            '--tests','com.mypetlog.mypetlogapi.file.FtpStorageIntegrationTest','--tests','*ShopProductFileSafetyTest','--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest','--tests','*ShopApprovalReplayTest','--tests','*OrderPaymentAmountTest','--tests','*ApprovalAttemptTest','--tests','*PaymentGatewayHttpContractTest',
             ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest','--tests','*AdminSecurityContractTest','--tests','*AdminAccountIdentityTest','--tests','*AdminPhotoUploadTest','--tests','*AdminFtpStorageIntegrationTest',
             ':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'core-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
@@ -153,6 +153,7 @@ try {
             'com.mypetlog.mypetlogapi.shop.ShopPointRefundTest',
             'com.mypetlog.mypetlogapi.shop.ShopApprovalReplayTest','com.mypetlog.mypetlogapi.shop.OrderPaymentAmountTest',
             'com.mypetlog.mypetlogapi.shop.ApprovalAttemptTest',
+            'com.mypetlog.mypetlogapi.shop.service.PaymentGatewayHttpContractTest',
             'com.mypetlog.mypetlogadmin.config.AdminSettingsConfigurationTest','com.mypetlog.mypetlogadmin.config.AdminProfileIsolationTest',
             'com.mypetlog.mypetlogadmin.config.AdminTemplateContractTest',
             'com.mypetlog.mypetlogadmin.config.AdminSecurityContractTest',

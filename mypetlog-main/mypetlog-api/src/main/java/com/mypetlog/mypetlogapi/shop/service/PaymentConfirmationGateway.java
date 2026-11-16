@@ -18,13 +18,17 @@ public class PaymentConfirmationGateway {
     private final TossProperties properties;
     public record Result(int status, JSONObject body) {}
     public Result confirm(JSONObject request) throws Exception {
-        var connection=(HttpURLConnection)URI.create("https://api.tosspayments.com/v1/payments/confirm").toURL().openConnection();
+        var connection=openConnection("/v1/payments/confirm");
         return exchange(connection,request);
     }
     public Result lookup(String paymentKey) throws Exception {
         String segment=java.net.URLEncoder.encode(paymentKey,StandardCharsets.UTF_8).replace("+","%20");
-        var connection=(HttpURLConnection)URI.create("https://api.tosspayments.com/v1/payments/"+segment).toURL().openConnection();
+        var connection=openConnection("/v1/payments/"+segment);
         return exchange(connection,null);
+    }
+    /** Transport seam for loopback contract tests; production destination stays fixed. */
+    protected HttpURLConnection openConnection(String path) throws IOException {
+        return (HttpURLConnection)URI.create("https://api.tosspayments.com"+path).toURL().openConnection();
     }
     private Result exchange(HttpURLConnection connection,JSONObject request) throws Exception {
         try {
