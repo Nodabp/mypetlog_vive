@@ -1,183 +1,35 @@
-import {useEffect, useRef, useState} from "react";
-import {Link} from "react-router-dom";
-import {LogOut, Menu, ShoppingCartIcon, X} from "lucide-react";
-import {useUserStore} from "../../hooks/store/useUserStore.js";
+import {useEffect, useRef, useState} from 'react';
+import {Link, NavLink, useLocation} from 'react-router-dom';
+import {Menu, PawPrint, ShoppingBag, UserRound, X} from 'lucide-react';
+import {useUserStore} from '../../hooks/store/useUserStore.js';
 
-const navItems = [
-    {path: "/", label: "홈"},
-    {path: "/shop", label: "쇼핑몰"},
-    {path: "/market", label: "중고거래"},
-    {path: "/community", label: "커뮤니티"},
-    {path: "/contact", label: "고객센터"}
-];
+const links = [{to:'/',label:'홈',end:true},{to:'/shop',label:'펫샵'},{to:'/community',label:'커뮤니티'},{to:'/market',label:'동네마켓'}];
+
+function HeaderContent() {
+    const user = useUserStore(state=>state.user);
+    const [open,setOpen] = useState(false);
+    const header = useRef(null);
+    const toggle = useRef(null);
+    useEffect(()=>{
+        if (!open) return;
+        const keydown = event=>{if(event.key==='Escape'){setOpen(false);toggle.current?.focus();}};
+        const outside = event=>{if(!header.current?.contains(event.target))setOpen(false);};
+        document.addEventListener('keydown',keydown);
+        document.addEventListener('pointerdown',outside);
+        return ()=>{document.removeEventListener('keydown',keydown);document.removeEventListener('pointerdown',outside);};
+    },[open]);
+    return <header className="pg-header" ref={header}>
+        <div className="pg-header-inner pg-container">
+            <Link to="/" className="pg-brand" aria-label="MyPetLog 홈"><PawPrint size={24} aria-hidden="true"/>mypetlog.</Link>
+            <nav className="pg-desktop-nav" aria-label="주 메뉴">{links.map(item=><NavLink key={item.to} to={item.to} end={item.end}>{item.label}</NavLink>)}</nav>
+            <div className="pg-header-actions"><Link to="/shop/cart" className="pg-icon-link" aria-label="장바구니"><ShoppingBag size={21} aria-hidden="true"/></Link><Link to={user?'/mypage':'/login'} className="pg-account-link" aria-label={user?'내 정보':'로그인'}><UserRound size={19} aria-hidden="true"/><span>{user?'내 정보':'로그인'}</span></Link>{user&&<Link className="pg-desktop-logout" to="/logout">로그아웃</Link>}<button ref={toggle} type="button" className="pg-menu-toggle" onClick={()=>setOpen(value=>!value)} aria-expanded={open} aria-controls="pg-mobile-navigation" aria-label={open?'메뉴 닫기':'메뉴 열기'}>{open?<X aria-hidden="true"/>:<Menu aria-hidden="true"/>}</button></div>
+        </div>
+        <nav id="pg-mobile-navigation" className="pg-mobile-navigation pg-container" aria-label="모바일 메뉴" hidden={!open}>{links.map(item=><NavLink key={item.to} to={item.to} end={item.end} onClick={()=>setOpen(false)}>{item.label}</NavLink>)}<Link to="/contact" onClick={()=>setOpen(false)}>고객센터</Link>{user&&<Link to="/mypage/orders" onClick={()=>setOpen(false)}>주문 내역</Link>}{user&&<Link to="/logout" onClick={()=>setOpen(false)}>로그아웃</Link>}</nav>
+    </header>;
+}
 
 export default function Header() {
-    const [isOpen, setIsOpen] = useState(false);
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const modalRef = useRef(null);
-    const user = useUserStore((state) => state.user);
-
-    const toggleMenu = () => setIsOpen((prev) => !prev);
-    const toggleModal = () => setIsModalOpen((prev) => !prev);
-
-    // 모달 외부 클릭 시 닫기
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (modalRef.current && !modalRef.current.contains(e.target)) {
-                setIsModalOpen(false);
-            }
-        };
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
-
-    return (
-        <>
-            <header className="bg-white shadow-md fixed top-0 left-0 right-0 z-50">
-                <div
-                    className="container mx-auto px-4 sm:px-6 md:px-10 lg:px-20 py-3 flex justify-between items-center">
-                    {/* 로고 */}
-                    <Link to="/" className="text-2xl font-extrabold text-indigo-600">
-                        MyPetLog
-                    </Link>
-
-                    {/* PC 메뉴 */}
-                    <nav className="hidden md:flex gap-6 items-center relative text-black">
-                        {navItems.map((item) => (
-                            <Link
-                                key={item.path}
-                                to={item.path}
-                                className="hover:text-indigo-500 transition"
-                            >
-                                {item.label}
-                            </Link>
-                        ))}
-
-                        {!user ? (
-                            <Link to="/login">로그인</Link>
-                        ) : (
-                            <>
-                                {/* 프로필 */}
-                                <button
-                                    onClick={toggleModal}
-                                    className="flex flex-col items-center focus:outline-none"
-                                >
-                                    <div
-                                        className="w-10 h-10 rounded-full overflow-hidden border-2 border-indigo-500 transition-transform duration-200 hover:scale-110 hover:shadow-lg">
-                                        <img
-                                            src={user.profileImageUrl}
-                                            alt={user.nickname}
-                                            className="w-full h-full object-cover"
-                                        />
-                                    </div>
-                                </button>
-
-                                {/* 모달 */}
-                                {isModalOpen && (
-                                    <div
-                                        ref={modalRef}
-                                        className="absolute top-14 right-0 bg-white border-2 border-gray-300 rounded-md shadow-lg p-4 w-60 z-50"
-                                    >
-                                        <Link
-                                            to="/mypage"
-                                            className="flex flex-col items-center mb-3"
-                                        >
-                                            <div
-                                                className="w-12 h-12 rounded-full overflow-hidden border-2 border-indigo-500">
-                                                <img
-                                                    src={user.profileImageUrl}
-                                                    alt={user.nickname}
-                                                    className="w-full h-full object-cover"
-                                                />
-                                            </div>
-                                            <span className="mt-1 font-medium">{user.nickname}</span>
-                                        </Link>
-
-                                        <Link to="/shop/cart" className="block py-1 hover:text-indigo-500">
-                                            장바구니
-                                        </Link>
-
-                                        <Link to="/logout" className="block py-1 hover:text-indigo-500">
-                                            로그아웃
-                                        </Link>
-                                    </div>
-                                )}
-                            </>
-                        )}
-                    </nav>
-
-                    {/* 모바일 메뉴 버튼 */}
-                    <button
-                        className="md:hidden text-gray-600 focus:outline-none cursor-pointer"
-                        onClick={toggleMenu}
-                        aria-label={isOpen ? "메뉴 닫기" : "메뉴 열기"}
-                        aria-expanded={isOpen}
-                        aria-controls="mobile-navigation"
-                    >
-                        {isOpen ? <X size={28}/> : <Menu size={28}/>}
-                    </button>
-                </div>
-
-                {/* 모바일 메뉴 드롭다운 */}
-                <div
-                    id="mobile-navigation"
-                    hidden={!isOpen}
-                    className={`md:hidden bg-white shadow-inner transition-all duration-300 overflow-hidden ${
-                        isOpen ? "max-h-96 py-4" : "max-h-0"
-                    }`}
-                >
-                    <nav className="flex flex-col gap-4 px-4 text-black">
-                        {navItems.map((item) => (
-                            <Link
-                                key={item.path}
-                                to={item.path}
-                                className="hover:text-indigo-500 transition"
-                                onClick={toggleMenu}
-                            >
-                                {item.label}
-                            </Link>
-                        ))}
-
-                        {!user ? (
-                            <Link to="/login" onClick={toggleMenu}>
-                                로그인
-                            </Link>
-                        ) : (
-                            <>
-                                <hr className="border-gray-300 shadow-sm" />
-                                <div className="flex items-center justify-between">
-                                    {/* 왼쪽 : 프로필 + 닉네임 */}
-                                    <div className="flex items-center gap-2">
-                                        <Link to="/mypage">
-                                        <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-indigo-500">
-                                            <img
-                                                src={user.profileImageUrl}
-                                                alt={user.nickname}
-                                                className="w-full h-full object-cover"
-                                            />
-                                        </div>
-                                        </Link>
-                                        <span className="font-medium">{user.nickname}</span>
-                                    </div>
-
-                                    {/* 오른쪽 : 장바구니 + 로그아웃 */}
-                                    <div className="flex items-center gap-3">
-                                        <Link to="/shop/cart" onClick={toggleMenu}>
-                                            <ShoppingCartIcon />
-                                        </Link>
-                                        <Link to="/logout" onClick={toggleMenu}>
-                                            <LogOut size={18} />
-                                        </Link>
-                                    </div>
-                                </div>
-
-                            </>
-                        )}
-                    </nav>
-                </div>
-            </header>
-            {/* 헤더 높이만큼 콘텐츠 패딩 */}
-            <div className="h-[56px] md:h-[56px]"/>
-        </>
-    );
+    const location = useLocation();
+    const userId = useUserStore(state=>state.user?.id);
+    return <HeaderContent key={`${location.pathname}:${location.search}:${userId ?? 'guest'}`}/>;
 }

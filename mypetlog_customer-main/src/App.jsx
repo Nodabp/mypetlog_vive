@@ -1,6 +1,5 @@
 import {useState, useEffect} from "react";
 import {RouterProvider} from "react-router-dom";
-import Intro from "./pages/Intro.jsx";
 import {
     getAccessToken,
     getTokenExpiration,
@@ -15,7 +14,6 @@ import "aos/dist/aos.css";
 import {useUserStore} from "./hooks/store/useUserStore.js";
 
 export default function App() {
-    const [showIntro, setShowIntro] = useState(false);
     const [authReady, setAuthReady] = useState(false);
 
     useEffect(() => {
@@ -31,10 +29,6 @@ export default function App() {
         document.body.appendChild(script);
     }, []);
 
-    useEffect(() => {
-        const hasVisited = localStorage.getItem("hasVisited");
-        if (!hasVisited) setShowIntro(true);
-    }, []);
 
     useEffect(() => {
         async function restoreTokenAndUser() {
@@ -85,11 +79,6 @@ export default function App() {
         restoreTokenAndUser();
     }, []);
 
-    const handleIntroFinish = () => {
-        localStorage.setItem("hasVisited", "true");
-        setShowIntro(false);
-    };
-
     if (!authReady) return <div role="status">로그인 상태 확인 중...</div>;
-    return showIntro ? <Intro onFinish={handleIntroFinish}/> : <RouterProvider router={router}/>;
+    return <RouterProvider router={router}/>;
 }

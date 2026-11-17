@@ -2,6 +2,7 @@ import {createRoot} from "react-dom/client";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import App from "./App";
 import "@fontsource/noto-sans-kr";
+import "@fontsource/jua/korean-400.css";
 import {ToastContainer} from "react-toastify";
 import 'react-toastify/dist/ReactToastify.css';
 import "./index.css";

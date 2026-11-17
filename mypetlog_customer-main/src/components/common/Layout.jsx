@@ -1,12 +1,13 @@
 import { Outlet } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
+import './playground.css';
 
 function Layout() {
     return (
-        <div className="flex flex-col min-h-screen">
+        <div className="pg-shell">
             <Header />
-            <main className="flex-grow">
+            <main className="pg-main">
                 <Outlet />
             </main>
             <Footer />
