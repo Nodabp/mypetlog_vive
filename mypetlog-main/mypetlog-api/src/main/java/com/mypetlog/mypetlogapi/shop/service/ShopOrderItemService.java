@@ -1,11 +1,9 @@
 package com.mypetlog.mypetlogapi.shop.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.mypetlog.common.core.error.CustomException;
 import com.mypetlog.common.core.error.ErrorCode;
 import com.mypetlog.entity.embed.Money;
 import com.mypetlog.entity.shop.*;
-import com.mypetlog.entity.shop.coupon.ShopCoupon;
 import com.mypetlog.entity.shop.coupon.ShopCouponIssue;
 import com.mypetlog.entity.shop.discount.ShopDiscountPolicy;
 import com.mypetlog.entity.shop.discount.ShopOrderDiscount;
@@ -18,7 +16,7 @@ import com.mypetlog.mypetlogapi.repository.shopRepository.*;
 import com.mypetlog.mypetlogapi.shop.dto.order.CreateOrderRequest;
 import com.mypetlog.mypetlogapi.shop.dto.order.ShopOrderItemDetailDTO;
 import com.mypetlog.mypetlogapi.shop.dto.order.ShopOrderResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.mypetlog.mypetlogapi.shop.util.DiscountCalculator;
 import com.mypetlog.mypetlogapi.shop.util.DiscountResult;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +29,6 @@ import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -40,8 +37,10 @@ import java.util.stream.IntStream;
 @Log4j2
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 public class ShopOrderItemService {
+
+    private final jakarta.persistence.EntityManager entityManager;
 
 
     private final WebClient.Builder webClientBuilder;
@@ -50,6 +49,8 @@ public class ShopOrderItemService {
     private final ShopOrderItemAPIRepository orderItemRepo;
     private final ShopProductAPIRepository productRepo;
     private final ShopStockHistoryAPIRepository stockRepo;
+    private final OrderInventory inventory;
+    private final PaymentApprovalLedger approvals;
     private final ShopCouponIssueAPIRepository couponRepo;
     private final ShopUserCouponService couponService;
     private final ShopPointService pointService;
@@ -64,12 +65,18 @@ public class ShopOrderItemService {
 
     private final TossProperties tossProperties;
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public ShopOrderResponse createOrderFromCart(Long userid, CreateOrderRequest request) {
+
+        if(request==null || !"KRW".equals(request.getCurrency()) ||
+                (request.getUsedPoints()!=null && (request.getUsedPoints()<0 || request.getUsedPoints()>Integer.MAX_VALUE)))
+            throw new CustomException(ErrorCode.INVALID_INPUT);
 
         // 0. 유저 조회
         Users user = usersRepository.findById(userid).orElseThrow(
                 () -> new CustomException(ErrorCode.USER_NOT_FOUND));
+        // Reserve this coupon before reading the cart; overlapping uses of the same issue serialize here.
+        ShopCouponIssue selectedCoupon=request.getCouponId()==null?null:couponService.lockForOrder(userid,request.getCouponId());
 
         // 1. 장바구니 조회
         List<ShopCartItem> cartItems = cartRepo.findByUsersId(userid);
@@ -125,17 +132,15 @@ public class ShopOrderItemService {
 
             String optionJson = "{}";
             if (option != null) {
-                try {
-                    optionJson = objectMapper.writeValueAsString(option);
-                } catch (JsonProcessingException e) {
-                    log.warn("옵션 직렬화 실패: {}", e.getMessage());
-                }
+                // Name and price are preserved in ShopOrderItemOption below.
+                // Do not serialize the entity/product graph into the 200-character column.
+                optionJson = objectMapper.writeValueAsString(Map.of("id", option.getId()));
             }
 
             ShopOrderItem orderItem = ShopOrderItem.builder()
                     .order(order)
                     .product(product)
-                    .unitPrice(new Money(product.getPrice().getAmount(), request.getCurrency()))
+                    .unitPrice(new Money(product.getPrice().getAmount().add(option==null?BigDecimal.ZERO:option.getPriceDiff().getAmount()), request.getCurrency()))
                     .quantity(cartItem.getQuantity())
                     .optionJsonSnapshot(optionJson)
                     .build();
@@ -147,7 +152,7 @@ public class ShopOrderItemService {
                         .order(order)
                         .orderItem(orderItem)
                         .discountType(ShopOrderDiscount.DiscountType.valueOf(dr.getDiscountSource()))
-                        .discountAmount(dr.getDiscountAmount().intValue())
+                        .discountAmount(discountInteger(dr.getDiscountAmount()))
                         .priority(1)
                         .build();
                 discountEntities.add(od);
@@ -171,20 +176,14 @@ public class ShopOrderItemService {
         });
 
         // 7. 쿠폰 적용
-        if (request.getCouponId() != null) {
-            ShopCouponIssue couponIssue = couponRepo.findById(request.getCouponId())
-                    .orElseThrow(() -> new CustomException(ErrorCode.COUPON_NOT_FOUND));
+        if (selectedCoupon != null) {
+            ShopCouponIssue couponIssue = selectedCoupon;
+            BigDecimal couponDiscount = couponService.discountForOrder(couponIssue,originalAmount.subtract(totalDiscount));
             couponIssue.setUsed(true);
             couponIssue.setUsedAt(LocalDateTime.now());
             couponIssue.setOrder(order);
             couponRepo.save(couponIssue);
             order.setCouponIssue(couponIssue);
-
-            // 쿠폰 할인액 계산
-            BigDecimal couponDiscount = couponIssue.getCoupon().getDiscountType() == ShopCoupon.DiscountType.PERCENT
-                    ? originalAmount.multiply(couponIssue.getCoupon().getDiscountValue().getAmount())
-                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
-                    : couponIssue.getCoupon().getDiscountValue().getAmount();
 
             totalDiscount = totalDiscount.add(couponDiscount);
 
@@ -192,13 +191,15 @@ public class ShopOrderItemService {
                     .order(order)
                     .discountType(ShopOrderDiscount.DiscountType.COUPON)
                     .referenceId(couponIssue.getCoupon().getId())
-                    .discountAmount(couponDiscount.intValue())
+                    .discountAmount(discountInteger(couponDiscount))
                     .priority(2)
                     .build());
             orderDiscountRepo.saveAll(discountEntities);
         }
 
         // 8. 포인트 사용 차감
+        if(request.getUsedPoints()!=null && BigDecimal.valueOf(request.getUsedPoints()).compareTo(originalAmount.subtract(totalDiscount))>0)
+            throw new CustomException(ErrorCode.INVALID_INPUT);
         if (request.getUsedPoints() != null && request.getUsedPoints() > 0) {
             pointService.usePoint(user.getId(), request.getUsedPoints(), "주문 사용", order);
             totalDiscount = totalDiscount.add(BigDecimal.valueOf(request.getUsedPoints()));
@@ -206,7 +207,7 @@ public class ShopOrderItemService {
             discountEntities.add(ShopOrderDiscount.builder()
                     .order(order)
                     .discountType(ShopOrderDiscount.DiscountType.POINT)
-                    .discountAmount(request.getUsedPoints().intValue())
+                    .discountAmount(discountInteger(BigDecimal.valueOf(request.getUsedPoints())))
                     .priority(3)
                     .build());
             orderDiscountRepo.saveAll(discountEntities);
@@ -220,17 +221,18 @@ public class ShopOrderItemService {
         order.setDiscountAmount(new Money(totalDiscount, request.getCurrency()));
         orderRepo.save(order);
 
-        // 10. 포인트 적립 (예: 결제금액의 5%)
-        long earnPoint = finalAmount.multiply(new BigDecimal("0.05")).longValue();
-        if (earnPoint > 0) {
-            pointService.earnPoint(user.getId(), earnPoint, "주문 적립", order);
-        }
+        // Rewards are earned after payment, not while creating an unpaid order.
 
         // 11. 장바구니 비우기
         cartRepo.deleteAll(cartItems);
 
         // 12. DTO 반환
         return toDTO(order, orderItems, discountEntities);
+    }
+
+    private int discountInteger(BigDecimal amount) {
+        try {return amount.intValueExact();}
+        catch(ArithmeticException exception){throw new CustomException(ErrorCode.INVALID_INPUT);}
     }
 
     private ShopOrderResponse toDTO(ShopOrder order,
@@ -295,72 +297,41 @@ public class ShopOrderItemService {
                 .build();
     }
 
-    /* 토스 결제 승인 */
-    public void approveTossPayment(String paymentKey, Long orderId) {
-
-        WebClient client = webClientBuilder
-                .baseUrl("https://api.tosspayments.com/v2")
-                .build();
-
-        ShopOrder order = orderRepo.findById(orderId)
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-
-        String responseBody = client.post()
-                .uri("/payments/{paymentKey}", paymentKey)
-                .headers(headers -> headers.setBasicAuth(tossProperties.getSecretKey(), ""))
-                .bodyValue("{}")
-                .retrieve()
-                .onStatus(HttpStatusCode::isError, clientResponse ->
-                        clientResponse.bodyToMono(String.class)
-                                .flatMap(error -> Mono.error(new CustomException(ErrorCode.PAYMENT_FAIL)))
-                )
-                .bodyToMono(String.class)
-                .block(); // 동기 처리
-
-        // 결제 로그 저장
-        ShopPaymentLog log = ShopPaymentLog.builder()
-                .order(order)
-                .method("TOSS")
-                .status("PAID")
-                .pgTransactionId(paymentKey)
-                .rawPayload(responseBody)
-                .build();
-        paymentLogRepo.save(log);
-
-        // 주문 상태 변경
-        order.setStatus(ShopOrder.Status.PAID);
-        orderRepo.save(order);
-
-        // 재고 차감
-        for (ShopOrderItem item : orderItemRepo.findByOrderId(orderId)) {
-            ShopProduct product = item.getProduct();
-            product.setStock(product.getStock() - item.getQuantity());
-            stockRepo.save(ShopStockHistory.builder()
-                    .product(product)
-                    .changeQty(-item.getQuantity())
-                    .reason("ORDER")
-                    .changedBy(order.getUsers())
-                    .build());
-        }
-
-        // 포인트 적립
-        long earnAmount = order.getTotalAmount().getAmount()
-                .multiply(new BigDecimal("0.05")).longValue();
-        if (earnAmount > 0) {
-            pointService.earnPoint(order.getUsers().getId(), earnAmount, "주문 적립", order);
-        }
-    }
-
     /* 주문 취소(결제 취소 + 재고/쿠폰/포인트 롤백) */
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void cancelOrder(Long orderId) {
         // 1. 주문 조회
-        ShopOrder order = orderRepo.findById(orderId)
+        ShopOrder order = orderRepo.findForCancellation(orderId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
+        // Ownership checks/OSIV may already have loaded an older state in this context.
+        entityManager.refresh(order,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
 
+        if (order.getStatus() == ShopOrder.Status.CANCELED || order.getStatus() == ShopOrder.Status.REFUNDED) {
+            return;
+        }
+        boolean paid = order.getStatus() == ShopOrder.Status.PAID;
+        if (!paid && order.getStatus() != ShopOrder.Status.CREATED) {
+            throw new CustomException(ErrorCode.ORDER_STATE_CONFLICT);
+        }
+        approvals.requireCancellationAllowed(order);
+        ShopCouponIssue cancellationCoupon=null;
+        if(order.getCouponIssue()!=null) {
+            cancellationCoupon=couponRepo.findForUpdate(order.getCouponIssue().getId())
+                    .orElseThrow(()->new CustomException(ErrorCode.COUPON_NOT_FOUND));
+            entityManager.refresh(cancellationCoupon,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if(!order.getUsers().getId().equals(cancellationCoupon.getUser().getId()) ||
+                    cancellationCoupon.getOrder()==null || !order.getId().equals(cancellationCoupon.getOrder().getId()))
+                throw new CustomException(ErrorCode.COUPON_UNAVAILABLE);
+        }
+
+        // Reject insufficient or inconsistent point balances before contacting the provider.
+        // Any later exception rolls this adjustment back with the cancellation transaction.
+        pointService.refundOrderPoints(order);
+
+        var allocations = paid ? inventory.lock(orderId, false) : java.util.List.<OrderInventory.Allocation>of();
         ShopPaymentLog paymentLog = null;
 
-        if (order.getStatus() == ShopOrder.Status.PAID) {
+        if (paid) {
             // 2. 가장 최신 결제 로그 조회
             paymentLog = paymentLogRepo
                     .findTopByOrderIdOrderByCreatedAtDesc(orderId)
@@ -399,49 +370,24 @@ public class ShopOrderItemService {
             paymentLogRepo.save(refundLog);
         }
 
-        // 5. 재고 복원
-        for (ShopOrderItem item : orderItemRepo.findByOrderId(orderId)) {
-            ShopProduct product = item.getProduct();
-            product.setStock(product.getStock() + item.getQuantity());
-            stockRepo.save(ShopStockHistory.builder()
-                    .product(product)
-                    .changeQty(item.getQuantity())
-                    .reason("REFUND")
-                    .changedBy(order.getUsers())
-                    .build());
-        }
+        if (paid) inventory.apply(order, allocations, false);
 
         // 6. 쿠폰 롤백
-        if (order.getCouponIssue() != null && Boolean.TRUE.equals(order.getCouponIssue().getUsed())) {
-            ShopCouponIssue coupon = order.getCouponIssue();
+        if (cancellationCoupon != null && Boolean.TRUE.equals(cancellationCoupon.getUsed())) {
+            ShopCouponIssue coupon = cancellationCoupon;
             coupon.setUsed(false);
             coupon.setUsedAt(null);
             coupon.setOrder(null);
             couponRepo.save(coupon);
         }
 
-        // 7. 사용 포인트 롤백
-        if (order.getUsedPoint() != null && order.getUsedPoint() > 0) {
-            pointService.cancelPoint(order.getUsers().getId(), order.getUsedPoint(), "주문 취소 - 사용 포인트 복원", order);
-        }
-
-        // 8. 적립 포인트 회수
-        long earnedPoint = order.getTotalAmount() != null
-                ? order.getTotalAmount().getAmount().multiply(new BigDecimal("0.05")).longValue()
-                : 0L;
-        if (earnedPoint > 0) {
-            pointService.cancelPoint(order.getUsers().getId(), earnedPoint, "주문 취소 - 적립 포인트 회수", order);
-        }
-
         // 9. 주문 상태 변경
-        order.setStatus(ShopOrder.Status.REFUNDED);
+        order.setStatus(paid ? ShopOrder.Status.REFUNDED : ShopOrder.Status.CANCELED);
         orderRepo.save(order);
     }
 
     public long calculateTotalAmount(Long orderId) {
-        List<ShopOrderItem> items = orderItemRepo.findByOrderId(orderId);
-        return items.stream()
-                .mapToLong(item -> item.getQuantity() * item.getUnitPrice().getAmount().longValue())
-                .sum();
+        return OrderPaymentAmount.value(orderRepo.findById(orderId)
+                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND)));
     }
 }

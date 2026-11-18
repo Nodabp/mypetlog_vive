@@ -1,6 +1,5 @@
 package com.mypetlog.mypetlogapi.shop.controller;
 
-import com.mypetlog.mypetlogapi.login.UserQueryService;
 import com.mypetlog.mypetlogapi.shop.dto.ShopPointDTO;
 import com.mypetlog.mypetlogapi.shop.dto.ShopPointHistoryDTO;
 import com.mypetlog.mypetlogapi.shop.service.ShopPointService;
@@ -18,19 +17,19 @@ import java.util.List;
 public class ShopPointController {
 
     private final ShopPointService pointService;
-    private final UserQueryService userQueryService;
+    private final com.mypetlog.mypetlogapi.shop.security.ShopOwnership ownership;
 
     @Operation(summary = "내 포인트 잔액 조회")
     @GetMapping("/balance")
-    public ShopPointDTO getBalance(@RequestParam Long userId) {
-        userQueryService.getCurrentUser(userId);
+    public ShopPointDTO getBalance(@RequestParam Long userId, org.springframework.security.core.Authentication authentication) {
+        ownership.user(authentication,userId);
         return pointService.getPointBalance(userId);
     }
 
     @Operation(summary = "내 포인트 사용/적립 내역 조회")
     @GetMapping("/history")
-    public List<ShopPointHistoryDTO> getHistory(@RequestParam Long userId) {
-        userQueryService.getCurrentUser(userId);
+    public List<ShopPointHistoryDTO> getHistory(@RequestParam Long userId, org.springframework.security.core.Authentication authentication) {
+        ownership.user(authentication,userId);
         return pointService.getPointHistory(userId);
     }
 }

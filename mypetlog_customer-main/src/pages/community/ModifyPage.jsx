@@ -1,13 +1,13 @@
-import { useState, useEffect } from "react";
+import PhotoPicker from '../../components/common/PhotoPicker.jsx';
+import { useState, useEffect, useRef } from "react";
 import {
     deleteBoardById,
     getBoardById,
     modifyBoardById,
     getBoardImage,
-    deleteImageById,
+    replaceBoardImages,
 } from "../../api/communityApi/boardApi.jsx";
 import { useParams, useNavigate } from "react-router-dom";
-import { uploadFiles } from "../../api/commonApi/fileApi.jsx";
 import {useUserStore} from "../../hooks/store/useUserStore.js";
 import {toast} from "react-toastify";
 import Modal from "../../components/community/Modal.jsx";
@@ -23,6 +23,8 @@ export default function EditPage() {
     });
 
     const [files, setFiles] = useState([]); // 새로 업로드할 파일
+    const [saving, setSaving] = useState(false);
+    const savingRef = useRef(false);
     const [existingImages, setExistingImages] = useState([]); // 기존 이미지 URL
 
     const [modalMessage, setModalMessage] = useState("");
@@ -81,20 +83,15 @@ export default function EditPage() {
         }
     }, [isLoading, posts.authorId, user?.id]);
 
-    const handleFileChange = (e) => {
-        const selectedFiles = Array.from(e.target.files).slice(0, maxFiles);
-        setFiles(selectedFiles);
-    };
-
-    const handleFileRemove = (index) => {
-        setFiles(files.filter((_, i) => i !== index));
-    };
 
     // 글 수정
     const handleSubmit = (e) => {
         e.preventDefault();
+        if (savingRef.current) return;
 
         showConfirmModal("글을 수정하시겠습니까?", async () => {
+            if (savingRef.current) return;
+            savingRef.current = true; setSaving(true);
             const boardData = {
                 categoryId: posts.categoryId,
                 authorId: posts.authorId,
@@ -108,10 +105,7 @@ export default function EditPage() {
                 await modifyBoardById(id, boardData);
 
                 if (files.length > 0) {
-                    if (existingImages.length > 0) {
-                        await deleteImageById(id);
-                    }
-                    await uploadFiles(files, "board", id);
+                    await replaceBoardImages(id, files);
                     setExistingImages([]);
                 }
 
@@ -119,7 +113,9 @@ export default function EditPage() {
                 setTimeout(() => navigate(`/community/board/${id}`), 500);
             } catch (err) {
                 console.error("글 수정 실패:", err);
-                showModal("글 수정 중 오류가 발생했습니다.");
+                showModal("저장 중 오류가 발생했습니다. 사진 선택을 유지하고 다시 시도해 주세요.");
+            } finally {
+                savingRef.current = false; setSaving(false);
             }
         });
     };
@@ -127,8 +123,11 @@ export default function EditPage() {
     // 글 삭제
     const handleDelete = (e) => {
         e.preventDefault();
+        if (savingRef.current) return;
 
         showConfirmModal("정말로 글을 삭제하시겠습니까?", async () => {
+            if (savingRef.current) return;
+            savingRef.current = true; setSaving(true);
             try {
 
                 await deleteBoardById(id);
@@ -138,6 +137,8 @@ export default function EditPage() {
             } catch (err) {
                 console.error("글 삭제 실패:", err);
                 showModal("글 삭제 중 오류가 발생했습니다.");
+            } finally {
+                savingRef.current = false; setSaving(false);
             }
         });
     };
@@ -188,90 +189,23 @@ export default function EditPage() {
                     />
                 </div>
 
-                {/* 이미지 업로드 */}
-                <div className="pt-8">
-                    <div className="text-xl font-bold mb-2">
-                        사진 업로드 (최대 {maxFiles}장)
-                    </div>
-                    <div className="flex items-center gap-4">
-                        <input
-                            type="file"
-                            id="fileInput"
-                            className="hidden"
-                            accept="image/*"
-                            multiple
-                            onChange={handleFileChange}
-                        />
-                        <button
-                            type="button"
-                            className="bg-gray-200 px-4 py-2 rounded-md shadow hover:bg-gray-300 transition"
-                            onClick={() => document.getElementById("fileInput").click()}
-                        >
-                            파일 선택
-                        </button>
-                        <span className="text-gray-500 text-sm">
-                            {files.length > 0
-                                ? `${files.length}개 파일 선택됨`
-                                : existingImages.length > 0
-                                    ? `${existingImages.length}개 기존 이미지`
-                                    : "선택된 파일 없음"}
-                        </span>
-                    </div>
-
-                    {/* 기존 이미지 미리보기 */}
-                    {existingImages.length > 0 && files.length === 0 && (
-                        <div className="mt-4 flex flex-wrap gap-4">
-                            {existingImages.map((url, index) => (
-                                <div
-                                    key={index}
-                                    className="relative w-40 h-40 border border-gray-300 rounded-md overflow-hidden"
-                                >
-                                    <img
-                                        src={url}
-                                        alt={`기존 이미지 ${index + 1}`}
-                                        className="w-full h-full object-cover"
-                                    />
-                                </div>
-                            ))}
-                        </div>
-                    )}
-
-                    {/* 새 파일 미리보기 */}
-                    {files.length > 0 && (
-                        <div className="mt-4 flex flex-wrap gap-4">
-                            {files.map((file, index) => (
-                                <div
-                                    key={index}
-                                    className="relative w-40 h-40 border border-gray-300 rounded-md overflow-hidden"
-                                >
-                                    <img
-                                        src={URL.createObjectURL(file)}
-                                        alt={`미리보기 ${index + 1}`}
-                                        className="w-full h-full object-cover"
-                                    />
-                                    <button
-                                        type="button"
-                                        className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center hover:bg-red-600 transition"
-                                        onClick={() => handleFileRemove(index)}
-                                    >
-                                        ×
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
+                <div className="pt-8"><PhotoPicker files={files} onChange={setFiles} maxCount={maxFiles} disabled={saving}/>
+                    <p className="mt-2 text-sm text-gray-500">새 사진을 선택하면 기존 사진을 교체합니다.</p>
+                    {existingImages.length > 0 && files.length === 0 && <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{existingImages.map((url, index) => <img key={url} src={url} alt={'기존 사진 ' + (index + 1)} className="aspect-square w-full rounded-xl object-cover"/>)}</div>}
                 </div>
 
                 {/* 버튼 */}
                 <div className="flex justify-end mt-6 gap-2">
                     <button
                         type="submit"
+                        disabled={saving}
                         className="bg-indigo-500 rounded-md px-4 py-2 text-white shadow-md hover:bg-indigo-600 transition"
                     >
-                        글 수정
+                        {saving ? '저장 중…' : '글 수정'}
                     </button>
                     <button
                         type="button"
+                        disabled={saving}
                         className="bg-red-500 rounded-md px-4 py-2 text-white shadow-md hover:bg-red-600 transition"
                         onClick={handleDelete}
                     >

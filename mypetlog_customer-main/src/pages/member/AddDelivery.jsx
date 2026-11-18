@@ -3,11 +3,13 @@ import AddressSearch from "../../components/common/AddressSearch.jsx";
 import { useUserStore } from "../../hooks/store/useUserStore.js";
 import { toast } from "react-toastify";
 import { addAddress } from "../../api/myPageApi/UserAddressApi.js";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 
 export default function AddDelivery() {
     const user = useUserStore().user;
     const navigate = useNavigate();
+    const [submitting,setSubmitting]=useState(false);
+    const [isDefault,setIsDefault]=useState(false);
 
     const [form, setForm] = useState({
         receiverName: "",
@@ -39,11 +41,19 @@ export default function AddDelivery() {
     };
 
     const handleSubmit = async () => {
+        if (submitting) return;
         if (!user?.id) {
             toast.error("로그인 후 등록할 수 있습니다.");
             return;
         }
 
+        if (!form.receiverName.trim() || form.receiverName.trim().length>120 ||
+            !/^01[016789]-\d{3,4}-\d{4}$/.test(form.receiverPhone) ||
+            !form.state.trim() || !form.city.trim() || !form.street.trim() ||
+            !/^\d{5}$/.test(form.zipCode) || form.deliveryMemo.length>100 ||
+            (form.street+(form.detailAddress?', '+form.detailAddress:'')).length>200) {
+            toast.error('수령인·휴대폰 번호·주소·우편번호를 확인해주세요. 요청사항은 100자 이내입니다.');return;
+        }
         const payload = {
             city: form.city,
             state: form.state,
@@ -52,14 +62,15 @@ export default function AddDelivery() {
                 : form.street,
             zipCode: form.zipCode,
             country: "대한민국",
-            receiverName: form.receiverName,
+            receiverName: form.receiverName.trim(),
             receiverPhone: form.receiverPhone,
             deliveryMemo: form.deliveryMemo,
-            isDefault: false,
+            isDefault,
         };
 
         try {
-            const res = await addAddress(user.id, payload);
+            setSubmitting(true);
+            await addAddress(user.id, payload);
             toast.success("배송지가 등록되었습니다!");
             setForm({
                 receiverName: "",
@@ -72,12 +83,14 @@ export default function AddDelivery() {
                 deliveryMemo: "",
             });
             navigate(`/mypage/deliveryinfo/${user.id}`);
-        } catch (error) {
-            console.error("주소 등록 실패:", error);
+        } catch {
             toast.error("배송지 등록 중 오류가 발생했습니다.");
+        } finally {
+            setSubmitting(false);
         }
     };
 
+    if (!user) return <Navigate to="/login" replace/>;
     return (
         <div className="container mx-auto px-4 sm:px-6 lg:px-20 mb-10 pt-10">
             <h1 className="text-4xl font-extrabold text-center mb-10">배송지 추가</h1>
@@ -166,9 +179,12 @@ export default function AddDelivery() {
                 </div>
 
                 {/* 제출 버튼 */}
+                <label className="flex gap-2 mt-4"><input type="checkbox" checked={isDefault} onChange={e=>setIsDefault(e.target.checked)} disabled={submitting}/>기본 배송지로 등록</label>
+                <p>첫 배송지는 자동으로 기본 배송지로 등록됩니다.</p>
                 <div className="flex justify-center mt-8">
                     <button
                         onClick={handleSubmit}
+                        disabled={submitting}
                         className="w-full sm:w-auto px-10 py-3 bg-indigo-500 text-white font-semibold rounded-xl shadow-lg hover:bg-indigo-600 transition-all cursor-pointer"
                     >
                         배송지 등록

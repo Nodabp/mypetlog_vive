@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogapi.shop.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.mypetlog.common.core.error.CustomException;
 import com.mypetlog.common.core.error.ErrorCode;
 import com.mypetlog.entity.embed.Money;
@@ -53,6 +53,8 @@ public class ShopCartItemService {
 
         List<ShopProductOption> options = shopProductOptionAPIRepository.findByProductIdAndActiveTrue(product.getId());
         boolean isOptionRequired = !options.isEmpty();
+        if (!isOptionRequired && dto.getOptionId() != null)
+            throw new CustomException(ErrorCode.PRODUCT_OPTION_NOT_FOUND);
 
         ShopProductOption option = null;
         Optional<ShopCartItem> existingItem;
@@ -64,6 +66,8 @@ public class ShopCartItemService {
 
             option = shopProductOptionAPIRepository.findById(dto.getOptionId())
                     .orElseThrow(() -> new CustomException(ErrorCode.PRODUCT_OPTION_NOT_FOUND));
+            if (!product.getId().equals(option.getProduct().getId()) || !Boolean.TRUE.equals(option.getActive()))
+                throw new CustomException(ErrorCode.PRODUCT_OPTION_NOT_FOUND);
 
             existingItem = shopCartItemAPIRepository
                     .findByUsersIdAndProductIdAndOptionId(dto.getUserId(), product.getId(), option.getId());
@@ -75,9 +79,9 @@ public class ShopCartItemService {
         ShopCartItem cartItem;
         if (existingItem.isPresent()) {
             cartItem = existingItem.get();
-            int newQty = cartItem.getQuantity() + dto.getQuantity();
+            long newQty = (long) cartItem.getQuantity() + dto.getQuantity();
             if (newQty > product.getStock()) throw new CustomException(ErrorCode.INSUFFICIENT_STOCK);
-            cartItem.setQuantity(newQty);
+            cartItem.setQuantity((int) newQty);
         } else {
             if (dto.getQuantity() > product.getStock()) throw new CustomException(ErrorCode.INSUFFICIENT_STOCK);
             cartItem = ShopCartItem.builder()

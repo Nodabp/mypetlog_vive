@@ -5,8 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAuth2ClientAutoConfiguration;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
+import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -28,7 +28,10 @@ import static org.assertj.core.api.Assertions.*;
 class ApiSettingsConfigurationTest {
     @TestConfiguration(proxyBeanMethods = false)
     @Import(ApiSettingsConfiguration.class)
-    @ComponentScan("com.mypetlog.common.core")
+    // Settings-only harness intentionally has no database or transaction manager.
+    @ComponentScan(value="com.mypetlog.common.core", excludeFilters=@ComponentScan.Filter(
+            type=org.springframework.context.annotation.FilterType.ASSIGNABLE_TYPE,
+            classes={com.mypetlog.common.core.other.FtpRecoveryQueue.class,com.mypetlog.common.core.other.FtpRecoveryScheduling.class}))
     static class ApiScanHarness {}
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()

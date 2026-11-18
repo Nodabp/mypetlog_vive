@@ -8,6 +8,10 @@ public enum ErrorCode {
 
     // 에러코드 1번 서버오류및 입력 검증 관련
     INVALID_INPUT(HttpStatus.BAD_REQUEST, "잘못된 입력입니다."),
+    ORDER_STATE_CONFLICT(HttpStatus.CONFLICT, "현재 주문 상태에서는 취소할 수 없습니다."),
+    PAYMENT_REVIEW_REQUIRED(HttpStatus.CONFLICT, "결제 상태 확인이 필요합니다. 자동 재결제나 취소 대신 수동 확인을 요청해 주세요."),
+    PAYMENT_PROCESSING(HttpStatus.CONFLICT, "결제 처리 중입니다. 잠시 후 상태를 다시 확인해 주세요."),
+    REFUND_REVIEW_REQUIRED(HttpStatus.CONFLICT, "포인트 내역 또는 잔액 확인이 필요해 자동 취소를 중단했습니다. 수동 확인이 필요합니다."),
     FILE_NOT_FOUND(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
     INVALID_OPTION_JSON(HttpStatus.BAD_REQUEST, "옵션 JSON 형식이 올바르지 않습니다."),
@@ -39,14 +43,17 @@ public enum ErrorCode {
     CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "장바구니에 해당 상품이 없습니다."),
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "상품을 찾을 수 없습니다."),
     DUPLICATE_REVIEW(HttpStatus.CONFLICT, " 이미 등록된 리뷰입니다."),
+    REVIEW_NOT_ELIGIBLE(HttpStatus.CONFLICT, "배송 완료한 상품만 리뷰를 작성할 수 있습니다."),
     INSUFFICIENT_POINT(HttpStatus.BAD_REQUEST, "포인트가 부족합니다."),
     PRODUCT_OPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "옵션을 찾을 수 없습니다."),
     PAYMENT_AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "가격이 틀립니다."),
 
     // 에러코드 6번 마켓(댓글/찜/거래) 관련 추가
+    COMMENT_HAS_REPLIES(HttpStatus.CONFLICT, "답글이 있는 댓글은 삭제할 수 없습니다."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
     NO_PERMISSION(HttpStatus.FORBIDDEN, "권한이 없습니다."),
     FAVORITE_NOT_FOUND(HttpStatus.NOT_FOUND, "찜 내역을 찾을 수 없습니다."),
+    MARKET_STATE_CONFLICT(HttpStatus.CONFLICT, "중고거래 상태가 요청을 처리할 수 없습니다."),
     TRANSACTION_NOT_FOUND(HttpStatus.NOT_FOUND, "거래를 찾을 수 없습니다."),
 
     // 에러코드 7번 펫 관련 추가
@@ -59,6 +66,7 @@ public enum ErrorCode {
     // 에러코드 9 번 오더 관련 추가
     PAYMENT_FAIL(HttpStatus.BAD_REQUEST, "결제에 실패 하였습니다."),
     COUPON_NOT_FOUND(HttpStatus.NOT_FOUND, "쿠폰을 찾을 수 없습니다."),
+    COUPON_UNAVAILABLE(HttpStatus.CONFLICT, "사용할 수 없는 쿠폰입니다."),
     UNKNOWN(HttpStatus.INTERNAL_SERVER_ERROR, "알 수 없는 오류가 발생했습니다."),
     ;
 

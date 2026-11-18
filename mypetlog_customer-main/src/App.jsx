@@ -1,6 +1,5 @@
 import {useState, useEffect} from "react";
 import {RouterProvider} from "react-router-dom";
-import Intro from "./pages/Intro.jsx";
 import {
     getAccessToken,
     getTokenExpiration,
@@ -15,8 +14,7 @@ import "aos/dist/aos.css";
 import {useUserStore} from "./hooks/store/useUserStore.js";
 
 export default function App() {
-    const [showIntro, setShowIntro] = useState(false);
-    const {restoreUser} = useUserStore();
+    const [authReady, setAuthReady] = useState(false);
 
     useEffect(() => {
         /* AOS 세팅 */
@@ -31,11 +29,6 @@ export default function App() {
         document.body.appendChild(script);
     }, []);
 
-    useEffect(() => {
-        const hasVisited = localStorage.getItem("hasVisited");
-        if (!hasVisited) setShowIntro(true);
-        restoreUser();
-    }, [restoreUser]);
 
     useEffect(() => {
         async function restoreTokenAndUser() {
@@ -74,35 +67,18 @@ export default function App() {
                 // 3) 둘 다 실패하면 클리어
                 removeAccessToken();
                 useUserStore.getState().clearUser();
-            } catch (err) {
+            } catch {
                 // refresh 실패 or /me 실패 시 사용자 클리어
-                console.warn("토큰/유저 복구 실패", err);
                 removeAccessToken();
                 useUserStore.getState().clearUser();
+            } finally {
+                setAuthReady(true);
             }
         }
 
-        if (!showIntro) restoreTokenAndUser();
-    }, [showIntro]);
-
-    useEffect(() => {
-        // 브라우저 종료(언로드) 시 세션 전용 저장소 정리
-        const handleUnload = () => {
-            const rememberMe = localStorage.getItem("rememberMe") === "true";
-            if (!rememberMe) {
-                sessionStorage.removeItem("accessToken");
-                sessionStorage.removeItem("user");
-            }
-        };
-
-        window.addEventListener("beforeunload", handleUnload);
-        return () => window.removeEventListener("beforeunload", handleUnload);
+        restoreTokenAndUser();
     }, []);
 
-    const handleIntroFinish = () => {
-        localStorage.setItem("hasVisited", "true");
-        setShowIntro(false);
-    };
-
-    return showIntro ? <Intro onFinish={handleIntroFinish}/> : <RouterProvider router={router}/>;
+    if (!authReady) return <div role="status">로그인 상태 확인 중...</div>;
+    return <RouterProvider router={router}/>;
 }

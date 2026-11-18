@@ -1,57 +1,47 @@
 package com.mypetlog.mypetlogapi.market.service;
 
-import com.mypetlog.common.core.error.CustomException;
-import com.mypetlog.common.core.error.ErrorCode;
-import com.mypetlog.common.core.other.FtpConfig;
-import com.mypetlog.common.core.util.FtpUtils;
-import com.mypetlog.common.core.util.StoragePathGenerator;
-import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
+import com.mypetlog.common.core.error.*;
+import com.mypetlog.common.core.other.UploadResult;
 import com.mypetlog.entity.system.FileUpload;
+import com.mypetlog.mypetlogapi.file.FtpFileUploader;
+import com.mypetlog.mypetlogapi.repository.marketRepository.MarketProductAPIRepository;
+import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.*;
 
-import java.util.List;
-
-@Service
-@RequiredArgsConstructor
-@Log4j2
+@Service @RequiredArgsConstructor
 public class MarketFileService {
-
-    private final FileUploadRepository fileUploadRepository;
-    private final FtpConfig ftpConfig;
-
-    // 상품 파일 조회
-    public List<FileUpload> getFilesByProductId(Long productId) {
-        return fileUploadRepository.findByTargetTypeAndTargetId("PRODUCT", productId);
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+    private com.mypetlog.entity.market.MarketProduct lockProduct(Long id) {
+        var product=products.findForUpdate(id).orElseThrow(()->new CustomException(ErrorCode.PRODUCT_NOT_FOUND));
+        entityManager.refresh(product,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        return product;
     }
-
-    // 상품 파일 삭제
+    private final FileUploadRepository files;
+    private final FtpFileUploader uploader;
+    private final MarketProductAPIRepository products;
+    public List<FileUpload> getFilesByProductId(Long productId) {
+        List<FileUpload> result=new ArrayList<>(files.findByTargetTypeIgnoreCaseAndTargetIdAndDeletedAtIsNull("PRODUCT",productId));
+        result.addAll(files.findByTargetTypeIgnoreCaseAndTargetIdAndDeletedAtIsNull("MARKET_PRODUCT",productId));
+        return result;
+    }
+    @Transactional
+    public List<UploadResult> uploadFiles(Long productId,List<MultipartFile> incoming) {
+        if(incoming==null || incoming.isEmpty() || incoming.size()>5 || incoming.stream().anyMatch(f->f==null || f.isEmpty()))
+            throw new CustomException(ErrorCode.INVALID_INPUT);
+        var product=lockProduct(productId);
+        var results=uploader.uploadFiles(incoming,"MARKET_PRODUCT",productId);
+        if(!results.isEmpty()) products.setThumbnailIfEmpty(product.getId(),results.get(0).getPublicUrl());
+        return results;
+    }
     @Transactional
     public void deleteFilesByProductId(Long productId) {
-        List<FileUpload> files = fileUploadRepository.findByTargetTypeAndTargetId("PRODUCT", productId);
-
-        for (FileUpload file : files) {
-            try {
-                boolean deleted = FtpUtils.deleteFile(ftpConfig, file.getStoragePath());
-                if (deleted) log.info("원본 파일 삭제 성공: {}", file.getStoragePath());
-                else log.warn("원본 파일 삭제 실패: {}", file.getStoragePath());
-
-                if (file.getContentType() != null && file.getContentType().startsWith("image/")) {
-                    String thumbPath = StoragePathGenerator.withExtension(
-                            StoragePathGenerator.generateThumbnailPath(file.getStoragePath()), "jpg");
-                    boolean thumbDeleted = FtpUtils.deleteFile(ftpConfig, thumbPath);
-                    if (thumbDeleted) log.info("썸네일 삭제 성공: {}", thumbPath);
-                    else log.warn("썸네일 삭제 실패: {}", thumbPath);
-                }
-
-                fileUploadRepository.delete(file);
-
-            } catch (Exception e) {
-                log.error("파일 삭제 중 오류 발생: {}", file.getStoragePath(), e);
-                throw new CustomException(ErrorCode.INTERNAL_ERROR);
-            }
-        }
+        var product=lockProduct(productId);
+        for(var file:getFilesByProductId(productId)) uploader.deleteFile(file.getStoragePath());
+        products.clearThumbnail(product.getId());
     }
 }

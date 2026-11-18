@@ -70,6 +70,12 @@ public class ApiSecurityConfig {
                                         "/api/auth/logout",
                                         "/api/signup"
                                 ).permitAll()
+                                // Raw provider IDs are not proof of social account ownership.
+                                .requestMatchers("/api/members/social/**").denyAll()
+                                .requestMatchers("/api/product-files/**").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.POST, "/api/shop/reviews/product/search").permitAll()
+                                .requestMatchers("/api/shop/orders/**", "/api/shop/cart/**", "/api/order/items/**", "/api/payment/**").authenticated()
+                                .requestMatchers("/api/market/transactions/**", "/api/market/favorites/**", "/api/market/products/my-products").authenticated()
                                 .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
 
 //                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -86,7 +92,7 @@ public class ApiSecurityConfig {
                         .accessDeniedHandler(custom403Handler)
                 )
                 .addFilterBefore(
-                        new JwtAuthenticationFilter(jwtTokenProvider, authTokenAPIRepository, userDetailsService),
+                        new JwtAuthenticationFilter(jwtTokenProvider, authTokenAPIRepository, userDetailsService, custom401Handler),
                         UsernamePasswordAuthenticationFilter.class
                 );
 

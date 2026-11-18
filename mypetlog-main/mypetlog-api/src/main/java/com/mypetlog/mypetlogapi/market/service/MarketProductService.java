@@ -26,6 +26,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class MarketProductService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+    private MarketProduct lockProduct(Long id) {
+        var product=marketProductAPIRepository.findForUpdate(id).orElseThrow(()->new CustomException(ErrorCode.PRODUCT_NOT_FOUND));
+        entityManager.refresh(product);return product;
+    }
 
     private final MarketProductAPIRepository marketProductAPIRepository;
     private final MarketCommentAPIRepository marketCommentAPIRepository;
@@ -61,8 +67,7 @@ public class MarketProductService {
 
     @Transactional
     public MarketProductDTO updateProduct(Long productId, MarketProduct updateData, Users user) {
-        MarketProduct product = marketProductAPIRepository.findById(productId)
-                .orElseThrow(() -> new CustomException(ErrorCode.PRODUCT_NOT_FOUND));
+        MarketProduct product = lockProduct(productId);
 
         // 권한 체크 (판매자 OR ADMIN)
         boolean isAdmin = userRoleRepository.findByUsersId(user.getId())
@@ -74,12 +79,21 @@ public class MarketProductService {
             throw new CustomException(ErrorCode.NO_PERMISSION);
         }
 
+        var nextStatus=updateData.getStatus();
+        if(nextStatus!=null && nextStatus!=product.getStatus()) {
+            if(product.getStatus()==MarketProduct.Status.RESERVED || product.getStatus()==MarketProduct.Status.SOLD
+                    || nextStatus==MarketProduct.Status.RESERVED || nextStatus==MarketProduct.Status.SOLD)
+                throw new CustomException(ErrorCode.MARKET_STATE_CONFLICT);
+        }
+        if((product.getStatus()==MarketProduct.Status.RESERVED || product.getStatus()==MarketProduct.Status.SOLD)
+                && product.getPrice().getAmount().compareTo(updateData.getPrice().getAmount())!=0)
+            throw new CustomException(ErrorCode.MARKET_STATE_CONFLICT);
         product.setTitle(updateData.getTitle());
         product.setDescription(updateData.getDescription());
         product.setPrice(updateData.getPrice());
         product.setConditionGrade(updateData.getConditionGrade());
-        product.setStatus(updateData.getStatus());
-        product.setThumbnailUrl(updateData.getThumbnailUrl());
+        if(updateData.getStatus()!=null) product.setStatus(updateData.getStatus());
+        if(updateData.getThumbnailUrl()!=null) product.setThumbnailUrl(updateData.getThumbnailUrl());
 
         // save 후 DTO 반환
         MarketProduct updated = marketProductAPIRepository.save(product);
@@ -88,8 +102,7 @@ public class MarketProductService {
 
     @Transactional
     public void deleteProduct(Long productId, Users user) {
-        MarketProduct product = marketProductAPIRepository.findById(productId)
-                .orElseThrow(() -> new CustomException(ErrorCode.PRODUCT_NOT_FOUND));
+        MarketProduct product = lockProduct(productId);
 
         // 권한 체크 (판매자 OR ADMIN)
         boolean isAdmin = userRoleRepository.findByUsersId(user.getId())
@@ -101,9 +114,9 @@ public class MarketProductService {
             throw new CustomException(ErrorCode.NO_PERMISSION);
         }
 
+        if(marketTransactionAPIRepository.existsByProduct(product)) throw new CustomException(ErrorCode.MARKET_STATE_CONFLICT);
         marketCommentAPIRepository.deleteByProduct(product);
         marketFavoriteAPIRepository.deleteByProduct(product);
-        marketTransactionAPIRepository.deleteByProduct(product);
         marketFileService.deleteFilesByProductId(productId);
 
         marketProductAPIRepository.delete(product);
@@ -125,18 +138,16 @@ public class MarketProductService {
 
     // 페이징 조회
     public PageResponse<MarketProductDTO> getAllProducts(SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = MarketPaging.PRODUCT.pageable(request);
 
-        Page<MarketProductDTO> pageData = marketProductAPIRepository.findAll(pageable)
+        Page<MarketProductDTO> pageData = marketProductAPIRepository.findByStatusNot(MarketProduct.Status.HIDDEN, pageable)
                 .map(this::toDTO);
 
         return PaginationUtils.toPageResponse(pageData, "전체 상품 조회 성공");
     }
 
     public PageResponse<MarketProductDTO> getProductsByStatus(MarketProduct.Status status, SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = MarketPaging.PRODUCT.pageable(request);
 
         Page<MarketProductDTO> pageData = marketProductAPIRepository.findByStatus(status, pageable)
                 .map(this::toDTO);
@@ -144,9 +155,12 @@ public class MarketProductService {
         return PaginationUtils.toPageResponse(pageData, "상태별 상품 조회 성공");
     }
 
+    public PageResponse<MarketProductDTO> getHiddenProductsBySeller(Long sellerId, SearchRequest request) {
+        var page=marketProductAPIRepository.findBySellerIdAndStatus(sellerId,MarketProduct.Status.HIDDEN,MarketPaging.PRODUCT.pageable(request)).map(this::toDTO);
+        return PaginationUtils.toPageResponse(page,"숨긴 판매 상품 조회 성공");
+    }
     public PageResponse<MarketProductDTO> getProductsBySeller(Long sellerId, SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = MarketPaging.PRODUCT.pageable(request);
 
         Page<MarketProductDTO> pageData = marketProductAPIRepository.findBySellerId(sellerId, pageable)
                 .map(this::toDTO);
@@ -155,11 +169,10 @@ public class MarketProductService {
     }
 
     public PageResponse<MarketProductDTO> searchProducts(String keyword, SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = MarketPaging.PRODUCT.pageable(request);
 
         Page<MarketProductDTO> pageData = marketProductAPIRepository
-                .findByTitleContainingIgnoreCase(keyword, pageable)
+                .findByStatusNotAndTitleContainingIgnoreCase(MarketProduct.Status.HIDDEN, keyword, pageable)
                 .map(this::toDTO);
 
         return PaginationUtils.toPageResponse(pageData, "상품 제목 검색 성공");

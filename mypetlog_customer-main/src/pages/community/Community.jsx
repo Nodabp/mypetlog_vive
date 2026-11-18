@@ -1,7 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { FaComments } from "react-icons/fa";
 import { useState, useEffect } from "react";
-import { useUser } from "../../hooks/useUser.jsx";
 import { useLoading } from "../../hooks/useLoading.jsx";
 import { getListByPetTypeId, getPopularList, getBoardImage } from "../../api/communityApi/boardApi.jsx";
 import { toThumbnailUrl } from "../../util/fileUtil.js";
@@ -19,18 +18,24 @@ export default function Community() {
     const [postImages, setPostImages] = useState({});
     const [popularPosts, setPopularPosts] = useState([]);
     const [serverData, setServerData] = useState(null);
-    const [selectedCategory, setSelectedCategory] = useState(null);
+    const [loadError, setLoadError] = useState(false);
     const [windowWidth, setWindowWidth] = useState(window.innerWidth);
 
     const { loading, setLoading, Spinner } = useLoading(true);
     const user = useUserStore((state) => state.user);
     const [searchParams, setSearchParams] = useSearchParams();
     const [keyword, setKeyword] = useState(searchParams.get("keyword") || "");
-    const [debouncedKeyword, setDebouncedKeyword] = useState(keyword);
+    const committedKeyword = searchParams.get("keyword") || "";
+    const categoryValue = Number(searchParams.get("category"));
+    const selectedCategory = CATEGORIES.some((item) => item.petTypeId === categoryValue) ? categoryValue : null;
+    const positive = (value, fallback, max = Number.MAX_SAFE_INTEGER) => {
+        const parsed = Number(value);
+        return Number.isInteger(parsed) && parsed > 0 && parsed <= max ? parsed : fallback;
+    };
 
     const pageParam = {
-        page: parseInt(searchParams.get("page") || "1"),
-        size: parseInt(searchParams.get("size") || "10"),
+        page: positive(searchParams.get("page"), 1),
+        size: positive(searchParams.get("size"), 10, 100),
         sortBy: searchParams.get("sortBy") || "id",
         asc: searchParams.get("asc") === "true",
     };
@@ -41,7 +46,7 @@ export default function Community() {
             size: pageParam.size,
             sortBy: pageParam.sortBy,
             asc: pageParam.asc,
-            keyword: debouncedKeyword,
+            keyword: committedKeyword,
             category: selectedCategory || "",
         });
 
@@ -52,29 +57,29 @@ export default function Community() {
         return () => window.removeEventListener("resize", handleResize);
     }, []);
 
-    // 검색어 & 카테고리 URL 반영
-    useEffect(() => {
-        setSearchParams({
-            page: 1,
-            size: pageParam.size,
-            sortBy: pageParam.sortBy,
-            asc: pageParam.asc,
-            keyword: debouncedKeyword,
-            category: selectedCategory || "",
-        });
-    }, [debouncedKeyword, selectedCategory]);
+    const updateFilters = (nextKeyword, nextCategory) => setSearchParams({
+        ...pageParam, page: 1, keyword: nextKeyword, category: nextCategory || "",
+    });
+    const setDebouncedKeyword = (value) => updateFilters(value, selectedCategory);
+    const setSelectedCategory = (value) => updateFilters(committedKeyword, value);
+    useEffect(() => { setKeyword(committedKeyword); }, [committedKeyword]);
 
     // 글 목록 + 인기글 fetch
     useEffect(() => {
+        let active = true;
         setLoading(true);
+        setLoadError(false);
 
         const { page, size, sortBy, asc } = pageParam;
 
         Promise.all([
-            getListByPetTypeId(selectedCategory, 1, { page, size, sortBy, asc, keyword: debouncedKeyword }),
+            getListByPetTypeId(selectedCategory, 1, { page, size, sortBy, asc, keyword: committedKeyword }),
             getPopularList(),
         ])
             .then(([listRes, popularRes]) => {
+                if (!active) return;
+                if (!listRes.success || !Array.isArray(listRes.data?.content) ||
+                    !popularRes.success || !Array.isArray(popularRes.data)) throw new Error('Invalid community response');
                 setPosts(listRes.data.content);
                 setPopularPosts(popularRes.data);
 
@@ -87,15 +92,24 @@ export default function Community() {
                     hasPrev: startPage > 1,
                     hasNext: endPage < listRes.data.totalPages,
                     current: currentPage,
-                    pageNumList: Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i),
+                    pageNumList: Array.from({ length: Math.max(0, endPage - startPage + 1) }, (_, i) => startPage + i),
                 });
             })
-            .catch(console.error)
-            .finally(() => setLoading(false));
-    }, [selectedCategory, debouncedKeyword, windowWidth, searchParams.get("page")]);
+            .catch(() => {
+                if (!active) return;
+                setLoadError(true);
+                setPosts([]);
+                setPopularPosts([]);
+                setServerData(null);
+            })
+            .finally(() => { if (active) setLoading(false); });
+        return () => { active = false; };
+    }, [selectedCategory, committedKeyword, windowWidth, pageParam.page, pageParam.size, pageParam.sortBy, pageParam.asc]);
 
     // 게시글 이미지 fetch
     useEffect(() => {
+        let active = true;
+        setPostImages({});
         if (!posts.length) return;
 
         const fetchImages = async () => {
@@ -107,13 +121,14 @@ export default function Community() {
                         if (res?.length) imagesMap[post.id] = toThumbnailUrl(res[0].publicUrl);
                     })
                 );
-                setPostImages(imagesMap);
+                if (active) setPostImages(imagesMap);
             } catch (err) {
                 console.error("게시글 이미지 로딩 실패", err);
             }
         };
 
         fetchImages();
+        return () => { active = false; };
     }, [posts]);
 
     return (
@@ -131,7 +146,7 @@ export default function Community() {
                     <p className="font-medium h-10">“함께 나누는 반려의 이야기”</p>
 
                     {/* 인기글 */}
-                    <PopularPosts popularPosts={popularPosts} categoryMap={CATEGORY_MAP} />
+                    <PopularPosts popularPosts={popularPosts} categoryMap={CATEGORY_MAP} error={loadError} />
 
                     {/* 검색 */}
                     <div className="mb-4 mt-8">
@@ -168,6 +183,8 @@ export default function Community() {
                         <div className="text-center text-gray-500 py-6">
                             게시글 데이터를 불러오는 중입니다...
                         </div>
+                    ) : loadError ? (
+                        <div role="alert" className="text-center text-gray-500 py-6">게시글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>
                     ) : (
                         <PostList posts={posts} postImages={postImages} categoryMap={CATEGORY_MAP} />
                     )}

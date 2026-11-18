@@ -1,0 +1,11 @@
+gradle.projectsEvaluated {
+    def api = gradle.rootProject.project(':mypetlog-api')
+    api.tasks.register('generateVerificationSchema', JavaExec) {
+        dependsOn api.tasks.named('classes')
+        classpath = api.sourceSets.main.runtimeClasspath
+        executable = new File(System.getenv('JAVA_HOME'), 'bin/java.exe').absolutePath
+        mainClass = gradle.rootProject.file('../scripts/verification/GenerateSchema.java').absolutePath
+        args gradle.rootProject.file('mypetlog-common-entity/build/classes/java/main').absolutePath,
+            System.getenv('MYPETLOG_SCHEMA_OUTPUT') ?: gradle.rootProject.file('build/verification/schema-candidate.sql').absolutePath
+    }
+}

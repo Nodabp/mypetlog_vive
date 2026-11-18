@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 public class MarketFavoriteService {
 
     private final MarketFavoriteAPIRepository marketFavoriteAPIRepository;
@@ -27,7 +27,7 @@ public class MarketFavoriteService {
 
     // 상품 찜
     public MarketFavoriteDTO addFavorite(Long productId, Users user) {
-        MarketProduct product = marketProductAPIRepository.findById(productId)
+        MarketProduct product = marketProductAPIRepository.findForUpdate(productId)
                 .orElseThrow(() -> new CustomException(ErrorCode.PRODUCT_NOT_FOUND));
 
         marketFavoriteAPIRepository.findByUsersAndProduct(user, product)
@@ -44,7 +44,7 @@ public class MarketFavoriteService {
 
     // 상품 찜 취소
     public MarketFavoriteDTO removeFavorite(Long productId, Users user) {
-        MarketProduct product = marketProductAPIRepository.findById(productId)
+        MarketProduct product = marketProductAPIRepository.findForUpdate(productId)
                 .orElseThrow(() -> new CustomException(ErrorCode.PRODUCT_NOT_FOUND));
 
         marketFavoriteAPIRepository.findByUsersAndProduct(user, product)
@@ -64,11 +64,10 @@ public class MarketFavoriteService {
 
     // 유저가 찜한 상품 목록 조회 (페이징)
     public PageResponse<MarketFavoriteDTO> getMyFavorites(Long userId, SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = MarketPaging.FAVORITE.pageable(request);
 
         Page<MarketFavoriteDTO> pageData = marketFavoriteAPIRepository
-                .findByUsersId(userId, pageable)
+                .findByUsersIdAndProductStatusNot(userId,MarketProduct.Status.HIDDEN, pageable)
                 .map(this::toDTO);
 
         return PaginationUtils.toPageResponse(pageData, "나의 찜 목록 조회 성공");
@@ -80,6 +79,7 @@ public class MarketFavoriteService {
         return MarketFavoriteDTO.builder()
                 .productId(favorite.getProduct().getId())
                 .productTitle(favorite.getProduct().getTitle())
+                .status(favorite.getProduct().getStatus().name())
                 .thumbnailUrl(favorite.getProduct().getThumbnailUrl())
                 .price(favorite.getProduct().getPrice().getAmount())
                 .userId(favorite.getUsers().getId())
@@ -94,6 +94,7 @@ public class MarketFavoriteService {
         return MarketFavoriteDTO.builder()
                 .productId(product.getId())
                 .productTitle(product.getTitle())
+                .status(product.getStatus().name())
                 .thumbnailUrl(product.getThumbnailUrl())
                 .price(product.getPrice().getAmount())
                 .userId(user.getId())

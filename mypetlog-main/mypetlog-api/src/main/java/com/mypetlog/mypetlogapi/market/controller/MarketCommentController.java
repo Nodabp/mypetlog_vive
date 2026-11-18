@@ -10,7 +10,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.Authentication;
+import com.mypetlog.mypetlogapi.market.security.MarketAccess;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 @Tag(name = "MarketComment API", description = "중고거래 상품 댓글 API")
 public class MarketCommentController {
+    private final MarketAccess access;
 
     private final MarketCommentService commentService;
 
@@ -25,9 +27,11 @@ public class MarketCommentController {
     @PostMapping("/{productId}")
     public ResponseEntity<ApiResponse<MarketCommentDTO>> createComment(
             @PathVariable Long productId,
-            @AuthenticationPrincipal Users user,
+            Authentication authentication,
             @RequestBody String content
     ) {
+        Users user=access.user(authentication);
+        access.visible(authentication,productId);
         MarketCommentDTO created = commentService.createComment(productId, user, content);
         return ResponseEntity.ok(ApiResponse.success(created));
     }
@@ -36,8 +40,9 @@ public class MarketCommentController {
     @GetMapping("/{productId}")
     public ResponseEntity<ApiResponse<PageResponse<MarketCommentDTO>>> getCommentsByProduct(
             @PathVariable Long productId,
-            SearchRequest request
+            SearchRequest request, Authentication authentication
     ) {
+        access.visible(authentication,productId);
         PageResponse<MarketCommentDTO> response = commentService.getCommentsByProduct(productId, request);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -46,9 +51,10 @@ public class MarketCommentController {
     @PutMapping("/{commentId}")
     public ResponseEntity<ApiResponse<MarketCommentDTO>> updateComment(
             @PathVariable Long commentId,
-            @AuthenticationPrincipal Users user,
+            Authentication authentication,
             @RequestBody String content
     ) {
+        Users user=access.user(authentication);
         MarketCommentDTO updated = commentService.updateComment(commentId, user, content);
         return ResponseEntity.ok(ApiResponse.success(updated));
     }
@@ -57,8 +63,9 @@ public class MarketCommentController {
     @DeleteMapping("/{commentId}")
     public ResponseEntity<Void> deleteComment(
             @PathVariable Long commentId,
-            @AuthenticationPrincipal Users user
+            Authentication authentication
     ) {
+        Users user=access.user(authentication);
         commentService.deleteComment(commentId, user);
         return ResponseEntity.noContent().build();
     }

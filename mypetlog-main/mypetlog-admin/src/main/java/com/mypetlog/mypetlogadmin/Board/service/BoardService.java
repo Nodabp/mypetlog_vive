@@ -8,6 +8,11 @@ import com.mypetlog.entity.board.BoardCategory;
 import com.mypetlog.entity.pet.PetType;
 import com.mypetlog.entity.user.Users;
 import com.mypetlog.mypetlogadmin.Board.dto.BoardDTO;
+import com.mypetlog.mypetlogadmin.Board.dto.BoardForm;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.Set;
 import com.mypetlog.mypetlogadmin.repository.boardRepository.BoardAdminRepository;
 import com.mypetlog.mypetlogadmin.repository.boardRepository.BoardCategoryAdminRepository;
 import com.mypetlog.mypetlogadmin.repository.boardRepository.BoardPetTypeAdminRepository;
@@ -31,36 +36,7 @@ public class BoardService {
     private final BoardCategoryAdminRepository boardCategoryAdminRepository;
     private final UserAdminRepository userAdminRepository;
     private final BoardPetTypeAdminRepository boardPetTypeAdminRepository;
-
-    private Board toEntity(BoardDTO dto) {
-        BoardCategory category = null;
-        if (dto.getCategoryId() != null) {
-            category = boardCategoryAdminRepository.findById(dto.getCategoryId())
-                    .orElseThrow(() -> new RuntimeException("카테고리 못찾음"));
-        }
-
-        Users author = userAdminRepository.findById(dto.getAuthorId())
-                .orElseThrow(() -> new RuntimeException("회원을 찾을 수 없음"));
-
-        PetType petType = null;
-        if (dto.getPetTypesId() != null) {
-            petType = boardPetTypeAdminRepository.findById(dto.getPetTypesId())
-                    .orElseThrow(() -> new RuntimeException("PetType을 찾을 수 없음"));
-        }
-
-
-        return Board.builder()
-                .title(dto.getTitle())
-                .content(dto.getContent())
-                .category(category)
-                .author(author)
-                .petType(petType)
-                .viewCount(dto.getViewCount() != null ? dto.getViewCount() : 0L)
-                .likeCount(dto.getLikeCount() != null ? dto.getLikeCount() : 0L)
-                .commentCount(dto.getCommentCount() != null ? dto.getCommentCount() : 0L)
-                .build();
-    }
-
+    private final BoardFileService boardFileService;
 
     private BoardDTO toDTO(Board board) {
         return BoardDTO.builder()
@@ -88,8 +64,12 @@ public class BoardService {
     }
 
     // 게시판 생성
-    public BoardDTO createBoard(BoardDTO dto) {
-        Board board = toEntity(dto);
+    public BoardDTO createBoard(BoardForm form, String administratorEmail) {
+        var author = userAdminRepository.findByEmail(administratorEmail)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        Board board = Board.builder().title(form.getTitle()).content(form.getContent())
+                .category(category(form.getCategoryId())).petType(petType(form.getPetTypesId()))
+                .author(author).viewCount(0L).likeCount(0L).commentCount(0L).build();
         Board saved = boardAdminRepository.save(board);
         return toDTO(saved);
     }
@@ -97,7 +77,7 @@ public class BoardService {
     // 게시판 단건 조회
     public BoardDTO findBoardById(Long id) {
         Board board = boardAdminRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("게시판을 찾을 수 없음"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."));
         return toDTO(board);
     }
 
@@ -111,8 +91,7 @@ public class BoardService {
 
     // petType 또는 category 기준 게시글 조회
     public PageResponse<BoardDTO> findBoards(Long petTypeId, Long categoryId, SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = pageable(request);
 
         Page<BoardDTO> pageData = boardAdminRepository.findByPetTypeOrCategory(petTypeId, categoryId, pageable)
                 .map(this::toDTO);
@@ -122,9 +101,7 @@ public class BoardService {
 
     // 전체 게시판 조회 (페이징)
     public PageResponse<BoardDTO> findBoardAll(SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc()
-        );
+        Pageable pageable = pageable(request);
 
         Page<BoardDTO> pageData = boardAdminRepository.findAll(pageable)
                 .map(this::toDTO);
@@ -133,27 +110,52 @@ public class BoardService {
     }
 
     // 게시판 수정
-    public BoardDTO updateBoard(Long id, BoardDTO dto) {
+    public BoardDTO updateBoard(Long id, BoardForm form) {
         Board board = boardAdminRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("게시판을 찾을 수 없음"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."));
 
-        board.setTitle(dto.getTitle());
-        board.setContent(dto.getContent());
-
-        if (dto.getCategoryId() != null) {
-            BoardCategory category = boardCategoryAdminRepository.findById(dto.getCategoryId())
-                    .orElseThrow(() -> new RuntimeException("카테고리를 찾을 수 없음"));
-            board.setCategory(category);
-        }
+        var category = category(form.getCategoryId());
+        var petType = petType(form.getPetTypesId());
+        board.setTitle(form.getTitle()); board.setContent(form.getContent());
+        board.setCategory(category); board.setPetType(petType);
 
         return toDTO(boardAdminRepository.save(board));
     }
 
     // 게시판 삭제
-    public void deleteBoard(Long id, Long currentUserId) {
-        Board board = boardAdminRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
+    public void deleteBoard(Long id) {
+        Board board = boardAdminRepository.findForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."));
 
         boardAdminRepository.delete(board);
+        boardAdminRepository.flush();
+        // Reject FK constraints before deleting irreversible file bytes.
+        boardFileService.deleteFilesByBoardId(id);
+    }
+
+    public record Choice(Long id, String name) {}
+    public List<Choice> categories() {
+        return boardCategoryAdminRepository.findAll(Sort.by("name").and(Sort.by("id")))
+                .stream().map(item -> new Choice(item.getId(), item.getName())).toList();
+    }
+    public List<Choice> petTypes() {
+        return boardPetTypeAdminRepository.findAll(Sort.by("name").and(Sort.by("id")))
+                .stream().map(item -> new Choice(item.getId(), item.getName())).toList();
+    }
+    private BoardCategory category(Long id) {
+        if (id == null) throw new BoardReferenceException("categoryId", "카테고리를 선택해 주세요.");
+        return boardCategoryAdminRepository.findById(id)
+                .orElseThrow(() -> new BoardReferenceException("categoryId", "카테고리를 다시 선택해 주세요."));
+    }
+    private PetType petType(Long id) {
+        return id == null ? null : boardPetTypeAdminRepository.findById(id)
+                .orElseThrow(() -> new BoardReferenceException("petTypesId", "반려동물 종류를 다시 선택해 주세요."));
+    }
+    private Pageable pageable(SearchRequest request) {
+        var allowed = Set.of("id", "createdAt", "updatedAt", "title", "viewCount", "likeCount", "commentCount");
+        if (request.getSortBy() == null || !allowed.contains(request.getSortBy()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않는 정렬입니다.");
+        var size = request.getSize() == null ? 10 : Math.max(1, Math.min(100, request.getSize()));
+        return PaginationUtils.createPageable(request.getPage(), size, request.getSortBy(), Boolean.TRUE.equals(request.getAsc()));
     }
 }

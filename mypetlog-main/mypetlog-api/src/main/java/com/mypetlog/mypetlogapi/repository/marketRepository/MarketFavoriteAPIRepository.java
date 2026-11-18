@@ -13,7 +13,7 @@ import java.util.Optional;
 public interface MarketFavoriteAPIRepository extends JpaRepository<MarketFavorite, Long> {
     Optional<MarketFavorite> findByUsersAndProduct(Users user, MarketProduct product);
     long countByProduct(MarketProduct product);
-    Page<MarketFavorite> findByUsersId(Long userId, Pageable pageable);;
+    Page<MarketFavorite> findByUsersIdAndProductStatusNot(Long userId, MarketProduct.Status status, Pageable pageable);
     void deleteByProduct(MarketProduct product);
     boolean existsByUsersAndProduct(Users user, MarketProduct product);
     void deleteByUsersAndProduct(Users user, MarketProduct product);

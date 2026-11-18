@@ -33,8 +33,12 @@ Spring Config Data의 import 값은 이를 선언한 파일의 같은 키보다 
 표준 OS 환경변수와 JVM 시스템 프로퍼티, 명령행 값은 설정 파일보다 우선한다.
 local에서만 MYPETLOG_LOCAL_CONFIG로 파일 절대 경로를 변경할 수 있다.
 prod/test에서는 해당 변수를 지정해도 개인 파일을 import하지 않는다.
-지원 기준은 Spring Boot 3.5 외부 설정 규칙이다:
-https://docs.spring.io/spring-boot/3.5/reference/features/external-config.html
+지원 기준은 현재 적용한 Spring Boot 4.1 외부 설정 규칙이다:
+https://docs.spring.io/spring-boot/reference/features/external-config.html
+
+앱 JSON 처리는 Jackson 3을 사용하며 `spring.jackson.use-jackson2-defaults=true`로 기존 HTTP 기본 동작을 유지한다.
+공통 JsonUtils는 날짜를 ISO 문자열로 보존한다. JJWT 내부의 Jackson 2 의존성은 앱의 JSON 매퍼와 구분하며 Boot BOM으로 관리한다.
+프레임워크·MyBatis·springdoc·QueryDSL 버전은 `mypetlog-main/gradle.properties`에서 지정한다.
 
 ## 주요 키와 환경변수
 

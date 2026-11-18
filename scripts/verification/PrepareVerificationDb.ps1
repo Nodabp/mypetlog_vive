@@ -1,0 +1,75 @@
+#Requires -Version 7.0
+[CmdletBinding()]
+param([string]$InstanceDirectory, [string]$GradleUserHome, [switch]$Offline)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$backend = Join-Path $repo 'mypetlog-main'
+if (-not $InstanceDirectory) { $InstanceDirectory = Join-Path $backend 'build/local-mysql84' }
+$InstanceDirectory = [IO.Path]::GetFullPath($InstanceDirectory)
+$allowed = [IO.Path]::GetFullPath((Join-Path $backend 'build')) + [IO.Path]::DirectorySeparatorChar
+if (-not $InstanceDirectory.StartsWith($allowed, [StringComparison]::OrdinalIgnoreCase) -or (Test-Path $InstanceDirectory)) {
+    throw 'Preparation requires a new, nonexistent directory inside mypetlog-main/build. Existing instances are never overwritten.'
+}
+if (@([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() | Where-Object Port -eq 13306).Count) { throw 'Verification port 13306 is occupied.' }
+$tools = Get-Content (Join-Path $repo '.tools/toolchain.local.json') -Raw | ConvertFrom-Json
+$mysql = Get-Content (Join-Path $repo '.tools/mysql.local.json') -Raw | ConvertFrom-Json
+$manifest = Get-Content (Join-Path $repo 'config/mysql-verification.json') -Raw | ConvertFrom-Json
+$version = (& (Join-Path $mysql.bin 'mysqld.exe') --no-defaults --version) -join ''
+if ($mysql.version -ne $manifest.version -or $version -notmatch ([regex]::Escape($manifest.version) + '\b')) { throw 'Install the pinned portable MySQL first.' }
+New-Item -ItemType Directory -Path $InstanceDirectory | Out-Null
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+& icacls.exe $InstanceDirectory /inheritance:r /grant:r "${identity}:(OI)(CI)F" 'SYSTEM:(OI)(CI)F' *> $null
+if ($LASTEXITCODE -ne 0) { throw 'Unable to restrict access to the new credential directory.' }
+$savedJava = $env:JAVA_HOME; $savedCache = $env:GRADLE_USER_HOME; $savedSchema = $env:MYPETLOG_SCHEMA_OUTPUT
+$process = $null
+$cleanupFailed = $false
+function Write-Utf8([string]$Name, [string]$Content) { [IO.File]::WriteAllText((Join-Path $InstanceDirectory $Name), $Content, [Text.UTF8Encoding]::new($false)) }
+function New-Password { return [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)) }
+try {
+    $env:JAVA_HOME = $tools.java
+    $env:GRADLE_USER_HOME = if ($GradleUserHome) { [IO.Path]::GetFullPath($GradleUserHome) } else { Join-Path $backend '.gradle-user-home' }
+    $env:MYPETLOG_SCHEMA_OUTPUT = Join-Path $InstanceDirectory 'schema.sql'
+    $arguments = @('--no-daemon','-I',(Join-Path $PSScriptRoot 'schema.init.gradle'),':mypetlog-api:generateVerificationSchema')
+    if ($Offline) { $arguments += '--offline' }
+    Push-Location $backend
+    try { & ./gradlew.bat @arguments *> (Join-Path $InstanceDirectory 'schema-generation.log'); $code=$LASTEXITCODE } finally { Pop-Location }
+    if ($code -ne 0 -or -not (Test-Path $env:MYPETLOG_SCHEMA_OUTPUT)) { throw 'Offline schema generation failed; inspect the ignored log.' }
+    $credential = @{root=(New-Password); app=(New-Password); control=(New-Password)}
+    Write-Utf8 'credentials.local.json' ($credential | ConvertTo-Json)
+    foreach ($account in @(@('app','mypetlog_test'),@('control','mypetlog_control'),@('root','root'))) {
+        $file = if ($account[0] -eq 'root') { 'admin-client.cnf' } else { $account[0] + '-client.cnf' }
+        Write-Utf8 $file "[client]`nhost=127.0.0.1`nport=13306`nprotocol=TCP`nuser=$($account[1])`npassword=$($credential[$account[0]])`ndefault-character-set=utf8mb4`n"
+    }
+    $base = (Split-Path $mysql.bin -Parent).Replace('\','/')
+    $instance = $InstanceDirectory.Replace('\','/')
+    Write-Utf8 'my.ini' "[mysqld]`nbasedir=$base`ndatadir=$instance/data`nport=13306`nbind-address=127.0.0.1`nmysqlx=OFF`nskip-log-bin`nlog-error=$instance/mysql.err.log`npid-file=$instance/mysql.pid`ncharacter-set-server=utf8mb4`ncollation-server=utf8mb4_0900_ai_ci`n"
+    & (Join-Path $mysql.bin 'mysqld.exe') "--defaults-file=$InstanceDirectory/my.ini" --initialize-insecure *> (Join-Path $InstanceDirectory 'initialize.log')
+    if ($LASTEXITCODE -ne 0) { throw 'MySQL initialization failed; inspect ignored instance logs.' }
+    $sql = "ALTER USER 'root'@'localhost' IDENTIFIED BY '$($credential.root)';`nCREATE DATABASE mypetlog_integration CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;`nCREATE USER 'mypetlog_test'@'127.0.0.1' IDENTIFIED BY '$($credential.app)';`nGRANT SELECT,INSERT,UPDATE,DELETE ON mypetlog_integration.* TO 'mypetlog_test'@'127.0.0.1';`nCREATE USER 'mypetlog_control'@'127.0.0.1' IDENTIFIED BY '$($credential.control)';`nGRANT SHUTDOWN ON *.* TO 'mypetlog_control'@'127.0.0.1';`nUSE mypetlog_integration;`n"
+    $sql += [IO.File]::ReadAllText($env:MYPETLOG_SCHEMA_OUTPUT)
+    Write-Utf8 'bootstrap.sql' $sql
+    $process = Start-Process (Join-Path $mysql.bin 'mysqld.exe') -ArgumentList "--defaults-file=`"$InstanceDirectory/my.ini`" --init-file=`"$InstanceDirectory/bootstrap.sql`"" -WindowStyle Hidden -PassThru
+    $ready = $false
+    for ($i=0; $i -lt 60; $i++) {
+        if ($process.HasExited) { throw 'New MySQL instance exited during preparation.' }
+        $result = & (Join-Path $mysql.bin 'mysql.exe') "--defaults-file=$InstanceDirectory/app-client.cnf" --batch --skip-column-names --database=mypetlog_integration --execute='SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()' 2>$null
+        if ($LASTEXITCODE -eq 0 -and [int]$result -gt 0) { $ready=$true; break }
+        Start-Sleep -Seconds 1
+    }
+    if (-not $ready) { throw 'New MySQL schema readiness timed out.' }
+    @{version=$mysql.version; port=13306; database='mypetlog_integration'; schemaSha256=(Get-FileHash $env:MYPETLOG_SCHEMA_OUTPUT -Algorithm SHA256).Hash; tables=[int]$result; status='prepared'} | ConvertTo-Json | Set-Content (Join-Path $InstanceDirectory 'preparation.json')
+    Write-Output "Fresh MySQL $($mysql.version) verification schema prepared ($result tables)."
+} finally {
+    if ($null -ne $process -and -not $process.HasExited) {
+        & (Join-Path $mysql.bin 'mysqladmin.exe') "--defaults-file=$InstanceDirectory/control-client.cnf" shutdown *> (Join-Path $InstanceDirectory 'shutdown.log')
+        if ($LASTEXITCODE -ne 0 -or -not $process.WaitForExit(30000)) {
+            $cleanupFailed=$true
+            if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
+        }
+    }
+    $bootstrap = Join-Path $InstanceDirectory 'bootstrap.sql'
+    if (Test-Path $bootstrap) { Remove-Item -LiteralPath $bootstrap }
+    $env:JAVA_HOME=$savedJava; $env:GRADLE_USER_HOME=$savedCache; $env:MYPETLOG_SCHEMA_OUTPUT=$savedSchema
+    if ($cleanupFailed) { throw 'Preparation shutdown failed; only the new process was terminated. Inspect the instance before reusing it.' }
+}

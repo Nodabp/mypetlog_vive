@@ -45,10 +45,12 @@ public class DiscountCalculator {
             if (policy.getDiscountType() == ShopDiscountPolicy.DiscountType.PERCENT) {
                 discountRate = policy.getDiscountValue().getAmount();
                 discountAmount = combinedPrice.multiply(discountRate)
-                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                        .divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
             } else {
                 discountAmount = policy.getDiscountValue().getAmount();
             }
+
+            discountAmount=discountAmount.max(BigDecimal.ZERO).min(combinedPrice).setScale(0,RoundingMode.DOWN);
 
             boolean isProductPolicy = productPolicyMappings.stream()
                     .anyMatch(m -> m.getId().getProductId().equals(product.getId()) && m.getId().getPolicyId().equals(policy.getId()));
@@ -61,7 +63,7 @@ public class DiscountCalculator {
         return DiscountResult.builder()
                 .originalPrice(combinedPrice.multiply(BigDecimal.valueOf(quantity)))
                 .finalPrice(totalFinalPrice)
-                .discountAmount(discountAmount)
+                .discountAmount(discountAmount.multiply(BigDecimal.valueOf(quantity)))
                 .discountRate(discountRate)
                 .discountType(discountType)
                 .discountSource(discountSource)

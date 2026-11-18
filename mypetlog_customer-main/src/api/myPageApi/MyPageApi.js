@@ -19,15 +19,14 @@ export const unRegisterUser = async ({ userId, currentPassword }) => {
 
 // 회원 정보 수정
 export const updateUser = async ({user}) => {
-    const res = await axios.put(`${prefix}`, {
-        user
-        ,
+    const res = await axios.put(`${prefix}`, user, {
         headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${getAccessToken()}`,
         },
         withCredentials: true,
     });
+    if (res.data?.success === false) throw new Error(res.data.message || '회원 정보 수정 실패');
     return res.data;
 }
 

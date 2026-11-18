@@ -1,10 +1,9 @@
 package com.mypetlog.mypetlogapi.login.jwt;
 
-import com.mypetlog.common.core.error.CustomException;
-import com.mypetlog.common.core.error.ErrorCode;
 import com.mypetlog.common.core.security.JwtTokenProvider;
-import com.mypetlog.entity.user.AuthToken;
 import com.mypetlog.mypetlogapi.login.security.CustomUserDetailsService;
+import com.mypetlog.mypetlogapi.login.security.handler.Custom401Handler;
+import org.springframework.security.authentication.BadCredentialsException;
 import com.mypetlog.mypetlogapi.repository.loginRepository.AuthTokenAPIRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -27,6 +26,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenProvider provider;
     private final AuthTokenAPIRepository authTokenAPIRepository;
     private final CustomUserDetailsService userDetailsService;
+    private final Custom401Handler unauthorizedHandler;
 
 
     @Override
@@ -65,7 +65,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = provider.resolveBearer(request.getHeader(HttpHeaders.AUTHORIZATION));
 
-        if (token != null && provider.validate(token)) {
+        if (token != null && !provider.validate(token)) {
+            rejectBearer(request, response);
+            return;
+        }
+        if (token != null) {
 
             String username = provider.getSubject(token);
             log.info("JWT subject(email) : {}", username);
@@ -74,9 +78,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             log.info("principal = {} , roles = {}", username, roles);
 
-            AuthToken authToken = authTokenAPIRepository.findByAccessToken(token)
-                    .filter(t -> !t.getRevoked())
-                    .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+            var authToken = authTokenAPIRepository.findByAccessToken(token)
+                    .filter(t -> !t.getRevoked());
+            if (authToken.isEmpty()) {
+                rejectBearer(request, response);
+                return;
+            }
 
 
             UserDetails userDetails = userDetailsService.loadUserByUsername(username);
@@ -92,5 +99,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void rejectBearer(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        // An explicitly supplied bad bearer must not fall back to a session principal.
+        SecurityContextHolder.clearContext();
+        unauthorizedHandler.commence(request, response, new BadCredentialsException("Invalid bearer"));
     }
 }

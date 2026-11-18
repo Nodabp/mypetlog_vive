@@ -1,9 +1,10 @@
+import {PHOTO_ACCEPT, photoSelectionError} from '../../components/common/photoPolicy.js';
 import { useEffect, useState } from "react";
 import { getPetTypeBreed } from "../../api/petApi/PetTypeNBreed.jsx";
 import { addPet } from "../../api/petApi/PetApi.jsx";
 import { uploadPetImage } from "../../api/petApi/PetImgApi.jsx";
 import { useUserStore } from "../../hooks/store/useUserStore.js";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import Modal from "../../components/community/Modal.jsx";
 
 export default function AddPet() {
@@ -21,6 +22,9 @@ export default function AddPet() {
     const [previewImage, setPreviewImage] = useState(null);
     const [imageFile, setImageFile] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [typesFailed,setTypesFailed]=useState(false);
+    const [reload,setReload]=useState(0);
+    const [createdPetId,setCreatedPetId]=useState(null);
 
     const [modal, setModal] = useState({
         isOpen: false,
@@ -40,16 +44,22 @@ export default function AddPet() {
             try {
                 const res = await getPetTypeBreed();
                 setPetTypes(res.data || []);
-            } catch (err) {
-                console.error("펫 타입 불러오기 실패:", err);
+                setTypesFailed(false);
+            } catch {
+                setTypesFailed(true);
             }
         };
         fetchPetTypes();
-    }, []);
+    }, [reload]);
+
+    useEffect(()=>()=>{if(previewImage)URL.revokeObjectURL(previewImage);},[previewImage]);
 
     const handleImageChange = (e) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (file) {
+            const error = photoSelectionError([file], 1);
+            if (error) { showModal(error); e.target.value = ''; return; }
             setPreviewImage(URL.createObjectURL(file));
             setImageFile(file);
         } else {
@@ -59,6 +69,8 @@ export default function AddPet() {
     };
 
     const handleSubmit = async () => {
+        if(loading)return;
+        if(createdPetId){navigate(`/mypage/modifypetinfo/${createdPetId}`);return;}
         if (!user?.id) {
             showModal("로그인 정보가 없습니다.");
             return;
@@ -67,17 +79,18 @@ export default function AddPet() {
             showModal("카테고리, 품종, 성별을 선택해주세요.");
             return;
         }
-        if (!name || !birthDate) {
+        if (!name.trim() || name.trim().length>100 || !birthDate || microchipNumber.length>100 || notes.length>255) {
             showModal("이름과 생일은 필수 입력 사항입니다.");
             return;
         }
 
         setLoading(true);
+        let registeredId=null;
 
         try {
             // 1️⃣ 펫 정보 등록
             const petInfo = {
-                name,
+                name:name.trim(),
                 gender: gender === "수컷" ? "MALE" : "FEMALE",
                 birthDate,
                 microchipNumber,
@@ -89,6 +102,7 @@ export default function AddPet() {
             const petId = Array.isArray(res) ? res[0]?.id : res?.id;
 
             if (!petId) throw new Error("펫 등록 후 petId를 받을 수 없습니다.");
+            registeredId=petId;setCreatedPetId(petId);
 
             // 2️⃣ 이미지 업로드
             if (imageFile) {
@@ -99,17 +113,19 @@ export default function AddPet() {
 
             // 3️⃣ 완료 모달
             showModal("펫 등록이 완료되었습니다!", () => navigate("/mypage"), true);
-        } catch (error) {
-            console.error("펫 등록 실패:", error);
-            showModal("펫 등록 중 오류가 발생했습니다.");
+        } catch {
+            if(registeredId)showModal('기본 정보는 등록됐지만 이미지 처리에 실패했습니다. 수정 화면에서 다시 시도해주세요.',()=>navigate(`/mypage/modifypetinfo/${registeredId}`),true);
+            else showModal("펫 등록 중 오류가 발생했습니다.");
         } finally {
             setLoading(false);
         }
     };
 
+    if(!user)return <Navigate to="/login" replace/>;
     return (
         <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-8 pb-16">
             <h1 className="text-3xl font-bold mb-10 inline-block pb-2">펫 등록</h1>
+            {typesFailed && <div role="alert">품종을 불러오지 못했습니다. <button onClick={()=>setReload(value=>value+1)}>다시 불러오기</button></div>}
 
             {/* 카테고리 */}
             <section className="mb-10">
@@ -251,7 +267,7 @@ export default function AddPet() {
                 <h2 className="text-xl font-semibold mb-4 text-gray-700">이미지</h2>
                 <input
                     type="file"
-                    accept="image/*"
+                    accept={PHOTO_ACCEPT}
                     onChange={handleImageChange}
                     className="block w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4
                                file:rounded-lg file:border-0

@@ -1,5 +1,9 @@
 import { createBrowserRouter } from "react-router-dom";
+import Market from "../pages/market/Market.jsx";
+import MarketDetail from "../pages/market/MarketDetail.jsx";
+import MarketForm from "../pages/market/MarketForm.jsx";
 import Layout from "../components/common/Layout.jsx";
+import RouteScrollRestoration from "../components/common/RouteScrollRestoration.jsx";
 import Home from "../pages/home/Home.jsx";
 import Community from "../pages/community/Community.jsx";
 import Board from "../pages/community/Board.jsx";
@@ -15,6 +19,7 @@ import OAuthCallback from "../pages/auth/OAuthCallback.jsx";
 import Logout from "../pages/auth/Logout.jsx";
 import Cart from "../pages/shop/Cart.jsx";
 import MyPage from "../pages/member/Mypage.jsx";
+import {Orders, OrderDetail} from "../pages/member/Orders.jsx";
 import AddPet from "../pages/addPet/AddPet.jsx";
 import ModifyPetInfo from "../pages/modifyPetInfo/ModifyPetInfo.jsx";
 import ModifyMyInfo from "../pages/modifyMyInfo/ModifyMyInfo.jsx";
@@ -32,6 +37,7 @@ import PrivacyPolicy from "../pages/contact/PrivacyPolicy.jsx";
 
 
 const router = createBrowserRouter([
+    { element: <RouteScrollRestoration />, children: [
     {
         element: <Layout />,
         errorElement: <Error errorCode={"404"}/>,
@@ -42,6 +48,10 @@ const router = createBrowserRouter([
             { path: "/community/addpage", element: <AddPage /> },
             { path: "/community/modifypage/:id", element: <ModifyPage /> },
 
+            { path: "/market", element: <Market /> },
+            { path: "/market/new", element: <MarketForm /> },
+            { path: "/market/:id", element: <MarketDetail /> },
+            { path: "/market/:id/edit", element: <MarketForm /> },
             { path: "/shop", element: <Shop />},
             { path: "/shop/product/:id", element: <Product /> },
             { path: "/shop/cart", element: <Cart /> },
@@ -61,6 +71,8 @@ const router = createBrowserRouter([
             { path: "/terms", element: <TermsOfService /> },
 
             { path: "/mypage", element: <MyPage /> },
+            { path: "/mypage/orders", element: <Orders /> },
+            { path: "/mypage/orders/:orderId", element: <OrderDetail /> },
             { path: "/mypage/addpet", element: <AddPet /> },
             { path: "/mypage/modifypetinfo/:petId", element: <ModifyPetInfo /> },
             { path: "/mypage/modifymyinfo/:userId", element: <ModifyMyInfo /> },
@@ -72,6 +84,7 @@ const router = createBrowserRouter([
     { path: "/login", element: <Login />,errorElement: <Error />, },
     { path: "/oauth/callback", element: <OAuthCallback />,errorElement: <Error />, },
     { path: "/logout", element: <Logout />,errorElement: <Error />, },
+    ] },
 ]);
 
 export default router;

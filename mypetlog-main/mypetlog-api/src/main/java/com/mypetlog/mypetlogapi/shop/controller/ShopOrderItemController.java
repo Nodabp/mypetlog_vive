@@ -11,6 +11,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+import com.mypetlog.mypetlogapi.shop.security.ShopOwnership;
+import com.mypetlog.mypetlogapi.shop.security.ShopOrderIds;
 
 @RestController
 @RequestMapping("/api/order/items")
@@ -19,41 +22,35 @@ import org.springframework.web.bind.annotation.*;
 public class ShopOrderItemController {
 
     private final ShopOrderItemService shopOrderItemService;
+    private final ShopOwnership ownership;
 
     @Operation(summary = "주문 생성", description = "장바구니 기준으로 주문을 생성합니다.")
     @PostMapping("/create")
     public ShopOrderResponse createOrderFromCart(
             @RequestParam Long userId,
-            @RequestBody CreateOrderRequest request
+            @RequestBody CreateOrderRequest request, Authentication authentication
     ) {
+        ownership.user(authentication,userId);
         return shopOrderItemService.createOrderFromCart(userId,request);
     }
 
     @PostMapping("/{orderId}/cancel")
     @Operation(summary = "주문 취소", description = "Toss 결제 주문을 취소하고 재고/쿠폰/포인트를 롤백합니다.")
-    public ResponseEntity<ApiResponse<String>> cancelOrder(@PathVariable String orderId) {
+    public ResponseEntity<ApiResponse<String>> cancelOrder(@PathVariable String orderId, Authentication authentication) {
+        Long dbOrderId=ShopOrderIds.parse(orderId);
+        ownership.order(authentication,dbOrderId);
         try {
-            Long dbOrderId = parseOrderId(orderId);
             shopOrderItemService.cancelOrder(dbOrderId);
             return ResponseEntity.ok(ApiResponse.success("주문 취소 완료"));
         } catch (CustomException e) {
-            return ResponseEntity.badRequest().body(
-                    ApiResponse.error(ErrorCode.valueOf(e.getErrorCode().name()), e.getMessage())
+            return ResponseEntity.status(e.getErrorCode().getStatus()).body(
+                    ApiResponse.error(e.getErrorCode())
             );
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(
-                    ApiResponse.error(ErrorCode.valueOf(ErrorCode.UNKNOWN.name()), e.getMessage())
+                    ApiResponse.error(ErrorCode.UNKNOWN)
             );
         }
     }
 
-    private Long parseOrderId(String orderIdStr) {
-        /* order Id 관련 유틸*/
-        try {
-            String[] parts = orderIdStr.split("_");
-            return Long.parseLong(parts[1]);
-        } catch (Exception e) {
-            throw new RuntimeException("orderId 형식이 올바르지 않습니다. orderId=" + orderIdStr, e);
-        }
-    }
 }

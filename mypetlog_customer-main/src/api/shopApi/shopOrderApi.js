@@ -4,6 +4,15 @@ import { getAccessToken } from "../../hooks/store/tokenStore.jsx";
 
 const orderPrefix = `${API_SERVER_HOST}/api/shop/orders`;
 
+export const getOrder = async (orderId) => {
+    const res = await axios.get(`${orderPrefix}/${orderId}`, {
+        headers: { Authorization: `Bearer ${getAccessToken()}` },
+        withCredentials: true,
+    });
+    if (!res.data?.success || !res.data.data || !Array.isArray(res.data.data.items)) throw new Error("Invalid order detail response");
+    return res.data.data;
+};
+
 export const getOrderDetails = async (orderId) => {
     const res = await axios.get(`${orderPrefix}/${orderId}/items`, {
         headers: {

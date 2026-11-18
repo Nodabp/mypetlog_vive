@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogadmin.login.security.handler;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.mypetlog.common.core.api.ApiResponse;
 import com.mypetlog.common.core.error.ErrorCode;
 import jakarta.servlet.ServletException;
@@ -34,12 +34,11 @@ public class Custom403Handler implements AccessDeniedHandler {
             response.setStatus(HttpStatus.FORBIDDEN.value());
             response.setContentType("application/json;charset=UTF-8");
 
-            ApiResponse<Void> apiResponse = ApiResponse.error(ErrorCode.UNAUTHORIZED);
+            ApiResponse<Void> apiResponse = ApiResponse.error(ErrorCode.NO_PERMISSION);
             new ObjectMapper().writeValue(response.getWriter(), apiResponse);
 
         } else {
-            // 일반 요청은 로그인 페이지로 리다이렉트
-            response.sendRedirect("/login?error=ACCESS_DENIED");
+            response.sendError(HttpStatus.FORBIDDEN.value());
         }
     }
 }

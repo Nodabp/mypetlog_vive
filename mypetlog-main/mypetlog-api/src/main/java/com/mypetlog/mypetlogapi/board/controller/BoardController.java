@@ -4,28 +4,22 @@ import com.mypetlog.common.core.api.ApiResponse;
 import com.mypetlog.common.core.api.PageResponse;
 import com.mypetlog.common.core.commonDTO.SearchRequest;
 
-import com.mypetlog.entity.user.Users;
 import com.mypetlog.mypetlogapi.board.dto.BoardDTO;
 import com.mypetlog.mypetlogapi.board.dto.BoardSearchRequest;
 import com.mypetlog.mypetlogapi.board.service.BoardFileService;
 import com.mypetlog.mypetlogapi.board.service.BoardService;
-import com.mypetlog.mypetlogapi.login.UserQueryService;
-import com.mypetlog.mypetlogapi.login.security.CustomUserDetailsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+import jakarta.validation.Valid;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Log4j2
 @RestController
@@ -36,7 +30,7 @@ public class BoardController {
 
     private final BoardService boardService;
     private final BoardFileService boardFileService;
-    private final UserQueryService userQueryService;
+    private final com.mypetlog.mypetlogapi.board.security.CommunityOwnership ownership;
 
 
     @PreAuthorize("permitAll()")
@@ -67,26 +61,29 @@ public class BoardController {
 
     @Operation(summary = "게시글 생성", description = "새로운 게시글을 생성합니다.")
     @PostMapping
-    public ResponseEntity<ApiResponse<BoardDTO>> createBoard(@RequestBody BoardDTO dto) {
+    public ResponseEntity<ApiResponse<BoardDTO>> createBoard(@Valid @RequestBody BoardDTO dto, Authentication auth) {
+        dto.setAuthorId(ownership.author(auth, dto.getAuthorId()));
         BoardDTO created = boardService.createBoard(dto);
         return ResponseEntity.ok(ApiResponse.success(created));
     }
     @Operation(summary = "게시글 수정", description = "기존 게시글을 수정합니다.")
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<BoardDTO>> updateBoard(@PathVariable Long id, @RequestBody BoardDTO dto) {
+    public ResponseEntity<ApiResponse<BoardDTO>> updateBoard(@PathVariable Long id, @Valid @RequestBody BoardDTO dto, Authentication auth) {
+        ownership.board(auth, id);
+        dto.setAuthorId(ownership.author(auth, dto.getAuthorId()));
         BoardDTO updated = boardService.updateBoard(id, dto);
         return ResponseEntity.ok(ApiResponse.success(updated));
     }
 
     @Operation(summary = "게시글 삭제", description = "사용자가 작성한 게시글을 삭제합니다.")
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> deleteBoard(@PathVariable Long id) {
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<ApiResponse<Void>> deleteBoard(@PathVariable Long id, Authentication auth) {
 
         // 게시글 삭제
-        boardService.deleteBoard(id);
-
-        // 파일삭제
+        ownership.board(auth, id);
         boardFileService.deleteFilesByBoardId(id);
+        boardService.deleteBoard(id);
 
         return ResponseEntity.ok(ApiResponse.success(null,"게시글 삭제 성공"));
     }
@@ -105,20 +102,8 @@ public class BoardController {
 
     @Operation(summary = "내 게시글 조회 (페이징 + 검색)")
     @GetMapping("/my")
-    public ResponseEntity<?> getMyBoards(BoardSearchRequest request) {
-        Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-
-        log.info("getMyBoards..... principal : {}" ,principal);
-
-        // 콘텍스트에서 유저 추출
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        String email = user.getUsername();
-
-        // 쿼리서비스에서 유저 검색
-        Users users = userQueryService.getCurrentUserByEmail(email);
-
-        // 유저아이디 내려주기
-        PageResponse<BoardDTO> page = boardService.searchMyBoards(users.getId(), request);
+    public ResponseEntity<?> getMyBoards(BoardSearchRequest request, Authentication auth) {
+        PageResponse<BoardDTO> page = boardService.searchMyBoards(ownership.actor(auth), request);
         return ResponseEntity.ok(ApiResponse.success(page));
     }
 }

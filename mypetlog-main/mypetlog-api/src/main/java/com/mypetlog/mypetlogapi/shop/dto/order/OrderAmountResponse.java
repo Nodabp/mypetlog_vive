@@ -7,5 +7,5 @@ import lombok.Getter;
 @AllArgsConstructor
 public class OrderAmountResponse {
     private Long orderId;
-    private int totalAmount;
+    private long totalAmount;
 }

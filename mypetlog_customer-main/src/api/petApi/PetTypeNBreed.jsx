@@ -13,5 +13,6 @@ export const getPetTypeBreed = async () => {
         },
         withCredentials: true,
     })
-    return res.data
+    if(!res.data?.success || !Array.isArray(res.data.data))throw new Error('품종 조회 실패');
+    return res.data;
 }

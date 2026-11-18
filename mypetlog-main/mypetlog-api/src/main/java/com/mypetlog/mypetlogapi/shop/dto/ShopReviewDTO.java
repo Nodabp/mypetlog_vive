@@ -22,9 +22,11 @@ public class ShopReviewDTO {
     private Long orderItemId;
 
     @Schema(description = "별점")
+    @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(5)
     private Integer rating;
 
     @Schema(description = "내용")
+    @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=1000)
     private String content;
 
     @Schema(description = "이미지 주소")

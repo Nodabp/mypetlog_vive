@@ -1,102 +1,25 @@
-import {ImageSlider} from "../../components/home/ImageSlider.jsx";
-import {Link} from "react-router-dom";
-import {FaComments} from "react-icons/fa";
-import PopularPosts from "../../components/community/PopularPosts.jsx";
-import {CATEGORY_MAP} from "../../data/CommunityData.jsx";
-import {useEffect, useState} from "react";
-import {getPopularList} from "../../api/communityApi/boardApi.jsx";
-import {getProductsByParents} from "../../api/shopApi/shopProductApi.js";
-import {CircleStar} from "lucide-react";
-import {ShoppingBag} from "lucide-react";
-import ProductCard from "../../components/shop/ProductCard.jsx";
+import {Link} from 'react-router-dom';
+import {useQuery} from '@tanstack/react-query';
+import {ArrowUpRight, Heart, MessageCircle, MessagesSquare, PawPrint} from 'lucide-react';
+import {getPopularList} from '../../api/communityApi/boardApi.jsx';
+import {useBestItems} from '../../hooks/useBestItems.js';
+import {CATEGORY_MAP} from '../../data/CommunityData.jsx';
+import {ActionLink, SectionHeading, SectionState} from '../../components/common/Playground.jsx';
+import PetFriends from '../../components/home/PetFriends.jsx';
+import HomeProductCard from '../../components/home/HomeProductCard.jsx';
 
 export default function Home() {
-    const [popularPosts, setPopularPosts] = useState([]);
-
-    useEffect(() => {
-        getPopularList().then((res) => {
-            setPopularPosts(res.data);
-        })
-    },[])
-
-    {/* 베스트 상품 부분 */}
-    const [bestItems, setBestItems] = useState([]);
-
-    const [pageInfo, setPageInfo] = useState({
-        page: 0,
-        size: 9,
-        totalPages: 1,
-        hasPrev: false,
-        hasNext: false,
-        keyword: "",
-        minAmount: 0,
-        maxAmount: 1000000,
-    });
-
-    useEffect(() => {
-        // BEST ITEM: 전체 상품 중 3개 랜덤
-        const fetchBestItems = async () => {
-            const res = await getProductsByParents(null, {
-                page: 0,
-                size: 100, // 충분히 많이 가져오기 (예: 100개)
-                sortBy: "createdAt",
-                asc: false,
-            });
-            if (res.success) {
-                const activeProducts = res.data.content.filter((p) => p.active);
-                const randomThree = activeProducts
-                    .sort(() => Math.random() - 0.5)
-                    .slice(0, 3);
-                setBestItems(randomThree);
-            }
-        };
-
-        fetchBestItems();
-    }, []);
-
-    return (
-
-        <div className="flex justify-center min-h-screen bg-white">
-            <div data-aos="fade-up" className="container mx-auto px-4 sm:px-6 lg:px-20 mb-10 pt-4">
-                <ImageSlider />
-                <h1 data-aos="fade-up" data-aos-delay="300" className="text-3xl font-bold text-gray-800 text-center items-center pt-4">
-                    당신을 반려동물을 위한 선택<br/>MYPETLOG!
-                </h1>
-
-                {/* 인기글 홈로딩 */}
-                <h1 data-aos="fade-up"  data-aos-delay="500" className="font-extrabold text-2xl flex items-center gap-2 mt-14">
-                    <Link to="/community" className="flex items-center gap-2 hover:text-gray-600">
-                        <FaComments />
-                        커뮤니티
-                    </Link>
-                </h1>
-                <div className="py-4"></div>
-
-                {/* 인기글 */}
-                <div data-aos="fade-up"  data-aos-delay="600" >
-                <PopularPosts
-                    popularPosts={popularPosts}
-                    categoryMap={CATEGORY_MAP}
-                />
-                </div>
-
-
-                {/* BEST ITEM */}
-                <h1 className="text-center pt-12 text-2xl font-extrabold flex items-center justify-start gap-2">
-                    <ShoppingBag/>
-                    BEST ITEM
-                </h1>
-
-                <div className="flex flex-wrap justify-between gap-6 mt-8">
-                    {bestItems.length === 0 ? (
-                        <p className="text-gray-500">추천 상품을 불러오는 중입니다...</p>
-                    ) : (
-                        bestItems.map((p, index) => (
-                            <ProductCard key={p.id ?? index} product={p} params={pageInfo} />
-                        ))
-                    )}
-                </div>
-            </div>
-        </div>
-    );
+    const products = useBestItems();
+    const stories = useQuery({queryKey:['home','popular-stories'],queryFn:async()=>{
+        const response=await getPopularList();
+        if(!response.success||!Array.isArray(response.data))throw new Error('Invalid popular response');
+        return response.data;
+    },retry:false});
+    const storyStatus=stories.isPending?'loading':stories.isError?'error':'ready';
+    return <div className="pg-home pg-container">
+        <section className="pg-hero" aria-labelledby="pg-hero-title"><div className="pg-hero-copy"><p className="pg-eyebrow">LITTLE PAWS, BIG LOVE</p><h1 id="pg-hero-title">같이 사는 하루,<br/>더 사랑스럽게.</h1><p className="pg-hero-description">작은 발자국으로 채워지는 일상.<br/>우리 아이의 이야기가 시작되는 곳.</p><ActionLink to="/shop">우리 아이 취향 찾기</ActionLink><p className="pg-hero-footnote">기록하고, 나누고, 함께 고르세요.</p></div><PetFriends/></section>
+        <section className="pg-home-section" aria-labelledby="pg-products-title"><SectionHeading eyebrow="FOR YOUR LITTLE FRIEND" title={<span id="pg-products-title">작은 취향을 모았어요</span>} to="/shop" linkLabel="펫샵 둘러보기"/><div className="pg-product-intro"><span><PawPrint size={15} aria-hidden="true"/> 모든 친구를 위한 발견</span><p>잘 먹고, 잘 놀고, 오래 함께 걷기.</p></div><SectionState status={products.status} empty={!products.items.length} to="/shop" action="펫샵에서 둘러보기"><div className="pg-product-grid">{products.items.map((product,index)=><HomeProductCard key={product.id} product={product} index={index}/>)}</div></SectionState></section>
+        <section className="pg-home-section pg-community" aria-labelledby="pg-stories-title"><div className="pg-story-intro"><div className="pg-story-mark"><MessagesSquare size={24} aria-hidden="true"/></div><div><p className="pg-eyebrow">OUR LITTLE STORIES</p><h2 id="pg-stories-title">별일 없어도, 함께라서 좋은 날</h2><p>우리 집의 작은 행복을 나눠요.</p></div><Link to="/community" className="pg-icon-link" aria-label="커뮤니티 둘러보기"><ArrowUpRight size={25} aria-hidden="true"/></Link></div><SectionState status={storyStatus} empty={!stories.data?.length} to="/community" action="커뮤니티 둘러보기"><div className="pg-story-list">{stories.data?.slice(0,3).map(post=><article key={post.id} className="pg-story"><p className="pg-eyebrow">{CATEGORY_MAP[post.petTypesId]||'반려생활'}</p><h3><Link to={`/community/board/${post.id}`}>{post.title}</Link></h3><p className="pg-story-author">{post.authorNickname||'우리의 이웃'}</p><div className="pg-story-meta"><span><Heart size={14} aria-label="좋아요"/>{post.likeCount??0}</span><span><MessageCircle size={14} aria-label="댓글"/>{post.commentCount??0}</span></div></article>)}</div></SectionState></section>
+        <section className="pg-market-banner"><div><p className="pg-eyebrow">A LITTLE SECOND CHANCE</p><h2>좋았던 물건에, 새로운 친구를.</h2><p>우리 동네에서 이어가는 반려생활 이야기.</p></div><ActionLink to="/market" secondary>동네마켓 구경하기</ActionLink></section>
+    </div>;
 }

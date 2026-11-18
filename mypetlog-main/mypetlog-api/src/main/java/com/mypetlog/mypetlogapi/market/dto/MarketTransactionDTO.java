@@ -12,6 +12,9 @@ public class MarketTransactionDTO {
     private Long transactionId;
     private Long productId;
     private String productTitle;
+    private String productStatus;
+    private Long sellerId;
+    private String sellerName;
     private Long buyerId;
     private String buyerName;
     private BigDecimal agreedPrice;

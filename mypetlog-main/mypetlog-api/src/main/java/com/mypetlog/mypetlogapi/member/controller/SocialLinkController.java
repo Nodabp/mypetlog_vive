@@ -15,12 +15,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/members/social")
 @RequiredArgsConstructor
-@Tag(name = "Social Link API", description = "회원 소셜 계정 연동 API")
+@Tag(name = "Social Link API", description = "직접 소셜 계정 연동은 비활성화되어 있습니다. OAuth2 인증 경로를 이용하세요.")
 public class SocialLinkController {
 
     private final SocialLinkService socialLinkService;
 
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("denyAll()")
     @Operation(summary = "카카오 계정 연동")
     @PostMapping("/kakao")
     public ResponseEntity<ApiResponse<Void>> linkKakao(
@@ -33,7 +33,7 @@ public class SocialLinkController {
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("denyAll()")
     @Operation(summary = "구글 계정 연동")
     @PostMapping("/google")
     public ResponseEntity<ApiResponse<Void>> linkGoogle(

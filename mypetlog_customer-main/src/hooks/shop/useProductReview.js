@@ -1,14 +1,16 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
     createReview,
     getProductReviewSearch,
-    postReviewFile
+    postReviewFile,
+    updateReview
 } from "../../api/shopApi/shopReviewApi.js";
-import { normalizeReviews, shopUtil } from "../../util/shopUtil.js";
+import { normalizeReviews } from "../../util/shopUtil.js";
 import { toast } from "react-toastify";
 
 export function useProductReview(productId, userId) {
     const [reviews, setReviews] = useState([]);
+    const pendingPhoto = useRef(null);
 
     const fetchReviews = async () => {
         try {
@@ -53,31 +55,30 @@ export function useProductReview(productId, userId) {
                 imageUrl: null,
             };
 
-            const createdRes = await createReview(payload);
-
-            const createOk = shopUtil(createdRes, ["success", "data.success"], true);
-
-            if (!createOk) {
-                const msg = shopUtil(createdRes, ["message", "data.message"], "리뷰 작성에 실패했습니다.");
-                alert(msg);
-                return false;
-            }
-
-            const created = shopUtil(createdRes, ["data", "data.data"], null);
-            const createdReviewId = created?.reviewId;
-            console.log("createdReviewId:", createdReviewId);
+            const pending = pendingPhoto.current;
+            const retry = pending?.productId === productId && pending?.userId === userId;
+            const createdRes = retry
+                ? await updateReview(pending.reviewId, userId, {rating: newReview.rating, content: newReview.comment})
+                : await createReview(payload);
+            const createdReviewId = createdRes.data.reviewId;
+            pendingPhoto.current = {productId, userId, reviewId: createdReviewId};
 
             if (newReview.file && createdReviewId) {
-                const formData = new FormData();
-                formData.append("file", newReview.file);
-                await postReviewFile(createdReviewId, newReview.file);
+                try {
+                    await postReviewFile(createdReviewId, newReview.file);
+                } catch {
+                    toast.warn('리뷰는 저장됐지만 사진 등록에 실패했습니다. 선택한 사진을 유지했으니 다시 등록해 주세요.');
+                    await fetchReviews();
+                    return false;
+                }
             }
 
             await fetchReviews();
+            pendingPhoto.current = null;
             return true;
         } catch (err) {
             console.error("리뷰 등록 실패:", err);
-            alert("리뷰 등록 중 오류가 발생했습니다.");
+            toast.error(err.response?.data?.message || err.message || '리뷰 등록 중 오류가 발생했습니다.');
             return false;
         }
     };

@@ -1,8 +1,7 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.5.4'
-    id 'io.spring.dependency-management' version '1.1.7'
-    id 'org.jetbrains.kotlin.jvm'
+    id 'org.springframework.boot'
+    id 'io.spring.dependency-management'
 }
 
 group = 'com.sa98077'
@@ -10,7 +9,7 @@ version = '0.0.1-SNAPSHOT'
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -20,7 +19,7 @@ repositories {
 
 dependencyManagement {
     imports {
-        mavenBom "org.springframework.boot:spring-boot-dependencies:3.5.4"
+        mavenBom "org.springframework.boot:spring-boot-dependencies:${springBootVersion}"
     }
 
 }
@@ -38,7 +37,7 @@ dependencies {
     implementation 'org.springframework:spring-tx'
 
     // Spring Web
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
     // Validation
     implementation 'org.springframework.boot:spring-boot-starter-validation'
@@ -49,6 +48,7 @@ dependencies {
 
     // JPA
     implementation 'org.springframework.data:spring-data-jpa'
+    implementation 'jakarta.persistence:jakarta.persistence-api'
 
     // Test
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -56,32 +56,32 @@ dependencies {
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
 
     // Aop
-    implementation 'org.springframework.boot:spring-boot-starter-aop'
+    implementation 'org.springframework.boot:spring-boot-starter-aspectj'
 
     // Apache Commons Net (FTP)
-    implementation 'commons-net:commons-net:3.9.0'
+    implementation "commons-net:commons-net:${commonsNetVersion}"
 
-    //*Thumbnailator 0.4.20
-    implementation 'net.coobird:thumbnailator:0.4.20'
+    // Thumbnailator
+    implementation "net.coobird:thumbnailator:${thumbnailatorVersion}"
 
     // configuration processor
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     /* gson */
-    implementation 'com.google.code.gson:gson:2.10.1'
+    implementation 'com.google.code.gson:gson'
 
     // jjwt
 
-    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
-    implementation 'io.jsonwebtoken:jjwt-impl:0.12.6'
-    implementation 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+    implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
+    implementation "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
+    implementation "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
 
 
     // 시큐리티 코어만
     implementation 'org.springframework.boot:spring-boot-starter-security'
 
     /* openapi webmvc 어노테이션 달기 위함 .. */
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0'
+    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}"
 
 }
 

@@ -1,41 +1,4 @@
-import { FaFacebook, FaInstagram, FaTwitter } from "react-icons/fa";
-
-
+import {Link} from 'react-router-dom';
 export default function Footer() {
-    return (
-        <footer className="bg-gray-100 text-gray-600 dark:bg-gray-900 dark:text-gray-300">
-            <div className="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center border-t border-gray-300 dark:border-gray-700">
-                {/* 왼쪽 */}
-                <p className="text-sm text-center md:text-left">
-                    &copy; 2025 MyPetLog. All rights reserved.
-                </p>
-
-                {/* 가운데: 링크 */}
-                <div className="flex flex-col md:flex-row items-center gap-2 md:gap-6 mt-4 md:mt-0">
-                    <a href="/terms" className="hover:text-indigo-500 dark:hover:text-white transition">
-                        이용약관
-                    </a>
-                    <a href="/privacy" className="hover:text-indigo-500 dark:hover:text-white transition">
-                        개인정보처리방침
-                    </a>
-                    <a href="/contact" className="hover:text-indigo-500 dark:hover:text-white transition">
-                        고객센터
-                    </a>
-                </div>
-
-                {/* 오른쪽: SNS 아이콘 */}
-                <div className="flex gap-4 mt-4 md:mt-0">
-                    <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="hover:text-indigo-500 dark:hover:text-white transition">
-                        <FaFacebook size={20} />
-                    </a>
-                    <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="hover:text-indigo-500 dark:hover:text-white transition">
-                        <FaInstagram size={20} />
-                    </a>
-                    <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="hover:text-indigo-500 dark:hover:text-white transition">
-                        <FaTwitter size={20} />
-                    </a>
-                </div>
-            </div>
-        </footer>
-    );
+    return <footer className="pg-footer"><div className="pg-container pg-footer-inner"><div><Link to="/" className="pg-brand">mypetlog.</Link><p>작은 발자국으로 채워가는, 함께하는 하루.</p><p className="pg-portfolio-note">반려생활 서비스 포트폴리오 프로젝트</p></div><nav aria-label="하단 메뉴"><Link to="/about">서비스 소개</Link><Link to="/contact">고객센터</Link><Link to="/terms">이용약관</Link><Link to="/privacy">개인정보처리방침</Link></nav><small>© {new Date().getFullYear()} MyPetLog</small></div></footer>;
 }

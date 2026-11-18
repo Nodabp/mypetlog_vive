@@ -1,9 +1,13 @@
 import {API_SERVER_HOST} from "../apiSource.js";
 import axios from "axios";
 import {getAccessToken} from "../../hooks/store/tokenStore.jsx";
-import {data} from "react-router-dom";
 
 const prefix = `${API_SERVER_HOST}/api/user`;
+
+function checked(response) {
+    if (response.data?.success === false) throw new Error(response.data.message || '배송지 요청 실패');
+    return response.data;
+}
 
 // user주소 받아오는 메서드
 export const getUserAddress = async (userId) => {
@@ -15,7 +19,9 @@ export const getUserAddress = async (userId) => {
             },
             params: {userId}  // 여기에 userId 넣기
         });
-    return res.data;
+    const rows = checked(res);
+    if (!Array.isArray(rows)) throw new Error('배송지 응답 형식 오류');
+    return rows;
 };
 
 // 배송지 등록
@@ -31,7 +37,7 @@ export const addAddress = async (userId, address) => {
             params: {userId},  // query parameter
         }
     );
-    return res.data;
+    return checked(res);
 };
 
 // 배송지 삭제
@@ -46,7 +52,7 @@ export const deleteAddress = async (userId, addressId) => {
             params: { userId }, // 여기 같이 넣기
         }
     );
-    return res.data;
+    return checked(res);
 };
 
 // 기본 배송지로 설정
@@ -62,5 +68,5 @@ export const setDefaultAddress = async (userId, addressId) => {
             params: { userId }, // 쿼리 파라미터
         }
     );
-    return res.data;
+    return checked(res);
 };

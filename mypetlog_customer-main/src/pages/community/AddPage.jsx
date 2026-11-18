@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { addBoard } from "../../api/communityApi/boardApi.jsx";
-import { uploadFiles } from "../../api/commonApi/fileApi.jsx";
+import PhotoPicker from '../../components/common/PhotoPicker.jsx';
+import { useRef, useState } from "react";
+import { addBoard, modifyBoardById, replaceBoardImages } from "../../api/communityApi/boardApi.jsx";
 import { useNavigate } from "react-router-dom";
 import {useUser} from "../../hooks/useUser.jsx";
 import {useUserStore} from "../../hooks/store/useUserStore.js";
@@ -51,6 +51,9 @@ export default function AddPage() {
     const [title, setTitle] = useState("");
     const [content, setContent] = useState("");
     const [files, setFiles] = useState([]);
+    const [savedBoardId, setSavedBoardId] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const savingRef = useRef(false);
 
     const [modalMessage, setModalMessage] = useState("");
     const [modalOpen, setModalOpen] = useState(false);
@@ -71,15 +74,6 @@ export default function AddPage() {
         6: "기타"
     };
 
-    const handleFileChange = (e) => {
-        const selectedFiles = Array.from(e.target.files);
-        const totalFiles = [...files, ...selectedFiles].slice(0, maxFiles);
-        setFiles(totalFiles);
-    };
-
-    const handleFileRemove = (index) => {
-        setFiles(files.filter((_, i) => i !== index));
-    };
 
     // 🔹 모달 표시
     const showModal = (message) => {
@@ -96,6 +90,7 @@ export default function AddPage() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (savingRef.current) return;
 
         if (category === 0) {
             return showModal("카테고리를 선택해주세요.");
@@ -103,6 +98,8 @@ export default function AddPage() {
 
         // Confirm 모달 띄우기
         showConfirmModal("글을 등록하시겠습니까?", async () => {
+            if (savingRef.current) return;
+            savingRef.current = true; setSaving(true);
             const board = {
                 categoryId: 1,
                 title,
@@ -113,11 +110,13 @@ export default function AddPage() {
             };
 
             try {
-                const res = await addBoard(board);
-                const boardId = res.data.id;
+                const res = savedBoardId ? await modifyBoardById(savedBoardId, board) : await addBoard(board);
+                const boardId = savedBoardId || res.data.id;
+                if (!boardId) throw new Error('저장 결과를 확인할 수 없습니다.');
+                setSavedBoardId(boardId);
 
                 if (files.length > 0 && boardId) {
-                    await uploadFiles(files, "board", boardId);
+                    await replaceBoardImages(boardId, files);
                 }
 
                 showModal("글이 등록되었습니다!");
@@ -129,7 +128,9 @@ export default function AddPage() {
                 setFiles([]);
             } catch (err) {
                 console.error("글 등록 실패:", err);
-                showModal("글 등록 중 오류가 발생했습니다.");
+                showModal("저장 중 오류가 발생했습니다. 사진 선택을 유지하고 다시 시도해 주세요. 이미 저장된 글은 중복 등록하지 않습니다.");
+            } finally {
+                savingRef.current = false; setSaving(false);
             }
         });
     };
@@ -137,6 +138,7 @@ export default function AddPage() {
     return (
         <div className="container mx-auto px-4 sm:px-6 lg:px-20 mb-10 pt-4">
             <h1 className="text-3xl font-bold mb-8">글 등록</h1>
+            {savedBoardId && <p role="status" className="mb-5 rounded-lg bg-indigo-50 p-4 text-indigo-900">글은 저장되었습니다. 다시 등록하면 같은 글의 내용과 사진을 반영합니다.</p>}
 
             <form onSubmit={handleSubmit} encType="multipart/form-data">
                 {/* 작성자 */}
@@ -196,59 +198,17 @@ export default function AddPage() {
                     />
                 </div>
 
-                {/* 이미지 업로드 */}
-                <div className="pt-8">
-                    <div className="text-xl font-bold mb-2">사진 업로드 (최대 {maxFiles}장)</div>
-                    <div className="flex items-center gap-4">
-                        <input
-                            type="file"
-                            id="fileInput"
-                            className="hidden"
-                            accept="image/*"
-                            multiple
-                            onChange={handleFileChange}
-                        />
-                        <button
-                            type="button"
-                            className="bg-gray-200 px-4 py-2 rounded-md shadow hover:bg-gray-300 transition"
-                            onClick={() => document.getElementById("fileInput").click()}
-                        >
-                            파일 선택
-                        </button>
-                        <span className="text-gray-500 text-sm">
-                            {files.length > 0 ? `${files.length}개 파일 선택됨` : "선택된 파일 없음"}
-                        </span>
-                    </div>
-
-                    {files.length > 0 && (
-                        <div className="mt-4 flex flex-wrap gap-4">
-                            {files.map((file, index) => (
-                                <div key={index} className="relative w-40 h-40 border border-gray-300 rounded-md overflow-hidden">
-                                    <img
-                                        src={URL.createObjectURL(file)}
-                                        alt={`미리보기 ${index + 1}`}
-                                        className="w-full h-full object-cover"
-                                    />
-                                    <button
-                                        type="button"
-                                        className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center hover:bg-red-600 transition"
-                                        onClick={() => handleFileRemove(index)}
-                                    >
-                                        ×
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
+                <div className="pt-8"><PhotoPicker files={files} onChange={setFiles} maxCount={maxFiles} disabled={saving}/>
                 </div>
 
                 {/* 글 등록 버튼 */}
                 <div className="flex justify-end mt-6">
                     <button
                         type="submit"
+                        disabled={saving}
                         className="bg-indigo-500 rounded-md p-3 px-6 text-white shadow-md hover:bg-indigo-600 transition"
                     >
-                        글 등록
+                        {saving ? '저장 중…' : savedBoardId ? '저장 다시 시도' : '글 등록'}
                     </button>
                 </div>
             </form>

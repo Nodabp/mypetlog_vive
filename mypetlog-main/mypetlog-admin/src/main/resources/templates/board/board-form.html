@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 게시글 작성·수정</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+    <div class="section">
+        <h2 th:text="${boardId == null ? '게시글 작성' : '게시글 수정'}">게시글 작성</h2>
+        <div class="notice warning" th:if="${#lists.isEmpty(categories)}">등록된 카테고리가 없습니다. 카테고리를 준비한 뒤 작성해 주세요.</div>
+        <div class="panel"><div class="panel-body">
+            <form method="post" th:action="${boardId == null} ? @{/admin/board/create} : @{/admin/board/{id}/edit(id=${boardId})}" th:object="${boardForm}">
+                <div class="field">
+                    <label for="title">제목</label>
+                    <input class="control" id="title" th:field="*{title}" maxlength="150" required>
+                    <p class="field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></p>
+                </div>
+                <div class="field">
+                    <label for="categoryId">카테고리</label>
+                    <select class="control" id="categoryId" th:field="*{categoryId}" required>
+                        <option value="">선택해 주세요</option>
+                        <option th:each="item : ${categories}" th:value="${item.id}" th:text="${item.name}"></option>
+                    </select>
+                    <p class="field-error" th:if="${#fields.hasErrors('categoryId')}" th:errors="*{categoryId}"></p>
+                </div>
+                <div class="field">
+                    <label for="petTypesId">반려동물 종류 (선택)</label>
+                    <select class="control" id="petTypesId" th:field="*{petTypesId}">
+                        <option value="">선택 안 함</option>
+                        <option th:each="item : ${petTypes}" th:value="${item.id}" th:text="${item.name}"></option>
+                    </select>
+                    <p class="field-error" th:if="${#fields.hasErrors('petTypesId')}" th:errors="*{petTypesId}"></p>
+                </div>
+                <div class="field">
+                    <label for="content">내용</label>
+                    <textarea class="control" id="content" th:field="*{content}" rows="14" maxlength="8000" required></textarea>
+                    <p class="field-error" th:if="${#fields.hasErrors('content')}" th:errors="*{content}"></p>
+                </div>
+                <button class="action primary" type="submit" th:disabled="${#lists.isEmpty(categories)}">저장</button>
+                <a class="action secondary" th:href="${boardId == null} ? @{/admin/board/list} : @{/admin/board/{id}(id=${boardId})}">취소</a>
+            </form>
+        </div></div>
+    </div>
+</main></body></html>

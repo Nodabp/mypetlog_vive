@@ -5,10 +5,10 @@ import com.mypetlog.common.core.security.JwtProperties;
 import com.mypetlog.common.core.security.JwtTokenProvider;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.ComponentScan;
@@ -25,7 +25,10 @@ class AdminSettingsConfigurationTest {
     @TestConfiguration(proxyBeanMethods = false)
     @EnableAutoConfiguration(exclude = {DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class})
     @Import(AdminSettingsConfiguration.class)
-    @ComponentScan("com.mypetlog.common.core")
+    // Settings-only harness intentionally has no database or transaction manager.
+    @ComponentScan(value="com.mypetlog.common.core", excludeFilters=@ComponentScan.Filter(
+            type=org.springframework.context.annotation.FilterType.ASSIGNABLE_TYPE,
+            classes={com.mypetlog.common.core.other.FtpRecoveryQueue.class,com.mypetlog.common.core.other.FtpRecoveryScheduling.class}))
     static class AdminAutoConfigurationHarness {}
 
     @Test

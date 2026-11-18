@@ -14,13 +14,12 @@ import com.mypetlog.mypetlogapi.shop.dto.ShopProductDTO;
 import com.mypetlog.mypetlogapi.shop.dto.ShopSearchRequest;
 import com.mypetlog.mypetlogapi.shop.util.DiscountPolicyCalculator;
 import com.querydsl.core.BooleanBuilder;
-import com.querydsl.core.types.dsl.PathBuilder;
+import com.mypetlog.mypetlogapi.search.SearchSortPolicy;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -48,15 +47,14 @@ public class ShopProductService {
 
 
     public PageResponse<ShopProductDTO> getAllActiveProducts(SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = SearchSortPolicy.PRODUCT.pageable(request);
         Page<ShopProductDTO> pageData = shopProductAPIRepository.findByActiveTrue(pageable)
                 .map(this::toDTOWithExtras);
         return PaginationUtils.toPageResponse(pageData, "전체 상품 조회 성공");
     }
 
     public PageResponse<ShopProductDTO> getProductsByCategory(Long categoryId, SearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = SearchSortPolicy.PRODUCT.pageable(request);
 
         Page<ShopProductDTO> pageData = shopProductAPIRepository
                 .findByCategoryId(categoryId, pageable)
@@ -115,12 +113,13 @@ public class ShopProductService {
             if (policy.getDiscountType() == ShopDiscountPolicy.DiscountType.PERCENT) {
                 discountRate = policy.getDiscountValue().getAmount(); // 예: 10
                 discountAmount = basePrice.multiply(discountRate)
-                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                        .divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
             } else {
                 discountAmount = policy.getDiscountValue().getAmount(); // 예: 1000
             }
         }
 
+        discountAmount=discountAmount.max(BigDecimal.ZERO).min(basePrice).setScale(0,RoundingMode.DOWN);
         BigDecimal finalPrice = basePrice.subtract(discountAmount);
 
         return ShopProductDTO.builder()
@@ -155,8 +154,7 @@ public class ShopProductService {
     }
 
     public PageResponse<ShopProductDTO> searchProductsByCategory(Long parentCategoryId, ShopSearchRequest request) {
-        Pageable pageable = PaginationUtils.createPageable(
-                request.getPage(), request.getSize(), request.getSortBy(), request.getAsc());
+        Pageable pageable = SearchSortPolicy.PRODUCT.pageable(request);
 
         // 카테고리 ID 목록 조회
         List<Long> categoryIds = (parentCategoryId == null)
@@ -190,12 +188,7 @@ public class ShopProductService {
                 .limit(pageable.getPageSize());
 
         // 정렬 처리
-        for (Sort.Order order : pageable.getSort()) {
-            PathBuilder<ShopProduct> pathBuilder = new PathBuilder<>(ShopProduct.class, "shopProduct");
-            query.orderBy(order.isAscending()
-                    ? pathBuilder.getComparable(order.getProperty(), Comparable.class).asc()
-                    : pathBuilder.getComparable(order.getProperty(), Comparable.class).desc());
-        }
+        SearchSortPolicy.PRODUCT.apply(query, pageable.getSort());
 
         // 결과 매핑
         List<ShopProductDTO> content = query.fetch().stream()

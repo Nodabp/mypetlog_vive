@@ -15,7 +15,6 @@ import ConfirmModal from "../../components/common/ConfirmModal.jsx";
 import {
     getBoardById,
     getBoardImage,
-    modifyBoardById,
 } from "../../api/communityApi/boardApi.jsx";
 import {
     getLikeCount,
@@ -89,13 +88,6 @@ export default function Board() {
     const [errorImages, setErrorImages] = useState(false);
     const [errorComments, setErrorComments] = useState(false);
 
-    // 🔹 데이터 불러오기
-    useEffect(() => {
-        fetchPost();
-        fetchImages();
-        fetchLikeInfo();
-    }, [id]);
-
     // 🔹 게시글
     const fetchPost = async () => {
         setLoadingPost(true);
@@ -104,10 +96,6 @@ export default function Board() {
             const res = await getBoardById(id);
             const board = res.data;
             setPost(board);
-            // 조회수 증가
-            modifyBoardById(id, { ...board, viewCount: board.viewCount + 1 }).catch(
-                () => console.error("조회수 증가 실패")
-            );
         } catch {
             setErrorPost(true);
         } finally {
@@ -147,6 +135,13 @@ export default function Board() {
         }
     };
 
+    // 🔹 데이터 불러오기
+    useEffect(() => {
+        fetchPost();
+        fetchImages();
+        fetchLikeInfo();
+    }, [id]);
+
     // 🔹 댓글
     const fetchComments = async (page) => {
         setLoadingComments(true);
@@ -158,6 +153,11 @@ export default function Board() {
                 sortBy: "createdAt",
                 asc: true,
             });
+            if (res.data.totalPages > 0 && page >= res.data.totalPages) {
+                setCommentPage(res.data.totalPages - 1);
+                return;
+            }
+            setPost(prev => ({ ...prev, commentCount: res.data.totalElements }));
             setComments(res.data.content);
             setCommentTotalPages(res.data.totalPages);
         } catch {
@@ -192,13 +192,16 @@ export default function Board() {
                     await addComment({
                         boardId: parseInt(id),
                         authorId: user?.id || 0,
-                        parentId: 1,
+                        parentId: null,
                         content: newComment,
                         authorNickname: user?.nickname || "익명",
                     });
                     setNewComment("");
                     setModalConfig(prev => ({ ...prev, isOpen: false }));
-                    fetchComments(commentTotalPages - 1);
+                    const added = Math.floor(Number(post.commentCount || 0) / pageSize);
+                    setCommentPage(added);
+                    setCurrentBlock(Math.floor(added / pageBlockSize));
+                    fetchComments(added);
                 } catch {
                     showAlert("댓글 등록 실패. 다시 시도해주세요.");
                     setModalConfig(prev => ({ ...prev, isOpen: false }));
@@ -247,8 +250,8 @@ export default function Board() {
                 try {
                     await deleteCommentById(commentId);
                     fetchComments(commentPage);
-                } catch {
-                    showAlert("댓글 삭제 실패.");
+                } catch (error) {
+                    showAlert(error.response?.data?.message || "댓글 삭제 실패.");
                 } finally {
                     setModalConfig(prev => ({ ...prev, isOpen: false }));
                 }
@@ -259,6 +262,8 @@ export default function Board() {
     // 🔹 좋아요 토글
     const toggleLike = async () => {
         if (!user?.id) return showAlert("로그인이 필요합니다.");
+        if (loadingLike) return;
+        setLoadingLike(true);
         try {
             if (isLike) {
                 await deleteLikeCount(id, user?.id);
@@ -271,6 +276,8 @@ export default function Board() {
             }
         } catch {
             showAlert(isLike ? "좋아요 취소 실패" : "좋아요 등록 실패");
+        } finally {
+            setLoadingLike(false);
         }
     };
 

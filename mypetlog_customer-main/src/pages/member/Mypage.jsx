@@ -8,16 +8,19 @@ import {getMyBoard, getMyComment} from "../../api/myPageApi/MyContentApi.jsx";
 import {MyContentCompo} from "../../components/member/MyContentCompo.jsx";
 import {getUserReviews} from "../../api/shopApi/shopReviewApi.js";
 import {useUserStore} from "../../hooks/store/useUserStore.js";
+import {Link, Navigate} from 'react-router-dom';
 
 export default function MyPage() {
 
     const [posts, setPosts] = useState([]);
     const [comments, setComments] = useState([]);
     const [reviews, setReviews] = useState([]);
+    const [activityError, setActivityError] = useState(false);
 
     const user = useUserStore((state) => state.user);
 
     useEffect(() => {
+        if (!user?.id) return;
         /* 보드 불러오기 */
         /* todo : 두가지 다 유효한 불러오기임 */
         getMyBoard(
@@ -37,7 +40,7 @@ export default function MyPage() {
                         total: res.data.totalElements,
                     }))
             );
-        })
+        }).catch(() => setActivityError(true));
         /* 코멘트 불러오기 */
         getMyComment(1, 5, "createdAt", false, null).then((res) => {
             setComments(res.data.content.map(comment => (
@@ -48,8 +51,8 @@ export default function MyPage() {
                     total: res.data.totalElements
                 }))
             )
-        })
-    }, []);
+        }).catch(() => setActivityError(true));
+    }, [user?.id]);
     useEffect(() => {
         /* 샵리뷰 불러오기*/
 
@@ -64,18 +67,19 @@ export default function MyPage() {
                     total: res.data.totalElements
                 }))
             )
-            console.log(res)
-        }).catch(console.error)
-    }, [user]);
+        }).catch(() => setActivityError(true));
+    }, [user?.id]);
 
 
 
-    console.log(posts)
+    if (!user) return <Navigate to="/login" replace/>;
 
 
     return (
         <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-4">
             <h1 className="text-2xl font-bold mb-6 hover: cursor-pointer">마이페이지</h1>
+            <Link to="/mypage/orders" className="inline-block border rounded px-4 py-2 mb-6">주문 내역</Link>
+            {activityError && <p role="alert">일부 활동 정보를 불러오지 못했습니다.</p>}
 
             {/* USER 섹션 */}
             <UserSection/>
@@ -99,14 +103,14 @@ export default function MyPage() {
                             icon={<FaComments className="text-2xl text-indigo-500"/>}
                             contents={comments}
                             name={"내가 작성한 댓글"}
-                            total={Number(comments[0]?.total)}
+                            total={Number(comments[0]?.total ?? 0)}
                         />
 
                         <MyContentCompo
                             icon={<FaStar className="text-2xl text-indigo-500"/>}
                             contents={reviews}
                             name={"내가 작성한 리뷰"}
-                            total={Number(reviews[0]?.total)}
+                            total={Number(reviews[0]?.total ?? 0)}
                         />
 
                     </div>

@@ -13,16 +13,12 @@ public class LayOutController {
     }
     @GetMapping("/index2")
     public String index2(){
-        return "index_temp";
+        return "redirect:/";
     }
 
     @GetMapping("/login")
     public String login(){
         return "auth/login";
-    }
-    @GetMapping("/logout")
-    public String logout(){
-        return "auth/logout";
     }
     @GetMapping("/member/mem1")
     public String member(){

@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 public class MarketFavoriteDTO {
     private Long productId;
     private String productTitle;
+    private String status;
     private String thumbnailUrl;
     private BigDecimal price;
     private Long userId;

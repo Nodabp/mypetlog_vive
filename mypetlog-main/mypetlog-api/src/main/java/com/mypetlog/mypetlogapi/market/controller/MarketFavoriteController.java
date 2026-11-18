@@ -10,7 +10,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.Authentication;
+import com.mypetlog.mypetlogapi.market.security.MarketAccess;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 @Tag(name = "Market Favorite API", description = "상품 찜 관련 API")
 public class MarketFavoriteController {
+    private final MarketAccess access;
 
     private final MarketFavoriteService marketFavoriteService;
 
@@ -25,8 +27,10 @@ public class MarketFavoriteController {
     @PostMapping("/{productId}")
     public ResponseEntity<ApiResponse<MarketFavoriteDTO>> addFavorite(
             @PathVariable Long productId,
-            @AuthenticationPrincipal Users user
+            Authentication authentication
     ) {
+        Users user=access.user(authentication);
+        access.visible(authentication,productId);
         MarketFavoriteDTO dto = marketFavoriteService.addFavorite(productId, user);
         return ResponseEntity.ok(ApiResponse.success(dto));
     }
@@ -35,8 +39,9 @@ public class MarketFavoriteController {
     @DeleteMapping("/{productId}")
     public ResponseEntity<ApiResponse<MarketFavoriteDTO>> removeFavorite(
             @PathVariable Long productId,
-            @AuthenticationPrincipal Users user
+            Authentication authentication
     ) {
+        Users user=access.user(authentication);
         MarketFavoriteDTO dto = marketFavoriteService.removeFavorite(productId, user);
         return ResponseEntity.ok(ApiResponse.success(dto));
     }
@@ -45,8 +50,10 @@ public class MarketFavoriteController {
     @GetMapping("/{productId}/status")
     public ResponseEntity<ApiResponse<MarketFavoriteDTO>> getFavoriteStatus(
             @PathVariable Long productId,
-            @AuthenticationPrincipal Users user
+            Authentication authentication
     ) {
+        Users user=access.user(authentication);
+        access.visible(authentication,productId);
         MarketFavoriteDTO dto = marketFavoriteService.getFavoriteStatus(productId, user);
         return ResponseEntity.ok(ApiResponse.success(dto));
     }
@@ -54,9 +61,10 @@ public class MarketFavoriteController {
     @Operation(summary = "나의 찜 목록 조회", description = "사용자가 찜한 상품 목록을 페이징 처리하여 조회합니다.")
     @GetMapping("/my")
     public ResponseEntity<ApiResponse<PageResponse<MarketFavoriteDTO>>> getMyFavorites(
-            @AuthenticationPrincipal Users user,
+            Authentication authentication,
             SearchRequest request
     ) {
+        Users user=access.user(authentication);
         PageResponse<MarketFavoriteDTO> pageResponse = marketFavoriteService.getMyFavorites(user.getId(), request);
         return ResponseEntity.ok(ApiResponse.success(pageResponse));
     }

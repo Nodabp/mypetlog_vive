@@ -1,14 +1,14 @@
 import { useState } from "react";
 import ConfirmModal from "../common/ConfirmModal.jsx";
 
-export function DeliveryInfoCard({ address, userId, onDelete, onSetDefault }) {
+export function DeliveryInfoCard({ address, busy, onDelete, onSetDefault }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     if (!address) return null;
 
     return (
         <>
-            <div className={`${address.isDefault ? "bg-indigo-100" : "bg-white"} rounded-2xl shadow-lg mt-10 max-w-3xl mx-auto p-8 hover:shadow-xl transition`}>
+            <section aria-label={`배송지 ${address.receiverName}`} className={`${address.isDefault ? "bg-indigo-100" : "bg-white"} rounded-2xl shadow-lg mt-10 max-w-3xl mx-auto p-8 hover:shadow-xl transition`}>
                 <div className="divide-y divide-gray-300">
                     <div className="flex justify-between items-center py-4">
                         <div className="w-32 font-semibold text-gray-600 text-lg">주문자</div>
@@ -32,22 +32,23 @@ export function DeliveryInfoCard({ address, userId, onDelete, onSetDefault }) {
                         <div className="text-gray-800 text-right">{address.deliveryMemo}</div>
                     </div>
 
+                    <div className="flex justify-between py-4"><span>휴대폰 번호</span><span>{address.receiverPhone}</span></div>
                     {/* 버튼 영역 */}
                     <div className="flex justify-end gap-4 pt-4">
                         <button
                             onClick={() => !address.isDefault && onSetDefault(address.id)}
-                            disabled={address.isDefault}
+                            disabled={busy || address.isDefault}
                             className={`px-2 py-1 rounded-xl transition cursor-pointer
                                 ${address.isDefault
                                 ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                                 : "bg-indigo-500 text-white hover:bg-indigo-600"}`}
                         >
-                            기본 배송지로 설정
+                            {address.isDefault ? '기본 배송지' : '기본 배송지로 설정'}
                         </button>
 
                         <button
                             onClick={() => !address.isDefault && setIsModalOpen(true)}
-                            disabled={address.isDefault}
+                            disabled={busy || address.isDefault}
                             className={`px-4 py-2 rounded-xl transition cursor-pointer 
                                 ${address.isDefault
                                 ? "bg-gray-300 text-gray-500 cursor-not-allowed"
@@ -57,7 +58,7 @@ export function DeliveryInfoCard({ address, userId, onDelete, onSetDefault }) {
                         </button>
                     </div>
                 </div>
-            </div>
+            </section>
 
             <ConfirmModal
                 isOpen={isModalOpen}

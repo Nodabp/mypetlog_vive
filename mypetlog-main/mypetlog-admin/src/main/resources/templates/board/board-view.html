@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 게시글 상세</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+    <div class="section">
+        <div class="notice success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+        <div class="notice danger" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+        <article class="panel"><div class="panel-body">
+            <h2 th:text="${board.title}">게시글 제목</h2>
+            <p class="muted"><span th:text="${board.authorNickname}">작성자</span> · <time th:text="${#temporals.format(board.createdAt, 'yyyy-MM-dd HH:mm')}"></time></p>
+            <p class="muted">조회 <span th:text="${board.viewCount}"></span> · 좋아요 <span th:text="${board.likeCount}"></span> · 댓글 <span th:text="${board.commentCount}"></span></p>
+            <div style="white-space: pre-wrap; overflow-wrap: anywhere" th:text="${board.content}"></div>
+        </div></article>
+        <div class="space-top">
+            <a class="action secondary" th:href="@{/admin/board/list}">목록</a>
+            <a class="action primary" th:href="@{/admin/board/{id}/edit(id=${board.id})}">수정</a>
+            <form method="post" class="inline" th:action="@{/admin/board/{id}/delete(id=${board.id})}" onsubmit="return confirm('게시글을 삭제하시겠습니까?');">
+                <button class="action destructive" type="submit">삭제</button>
+            </form>
+        </div>
+    </div>
+</main></body></html>

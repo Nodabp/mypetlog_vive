@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {confirmPayment} from "../../api/paymentApi/tossApi.jsx";
+import {paymentFailurePath} from "./paymentResult.js";
 
 
 export function SuccessPage() {
@@ -8,6 +9,7 @@ export function SuccessPage() {
     const [searchParams] = useSearchParams();
 
     useEffect(() => {
+        let active = true;
         const baseData = {
             orderId: searchParams.get("orderId"),
             amount: searchParams.get("amount"),
@@ -16,17 +18,18 @@ export function SuccessPage() {
 
         async function confirmAndNotify() {
             const { ok, data } = await confirmPayment(baseData, "payReceive");
+            if (!active) return;
 
             if (!ok) {
-                await confirmPayment(baseData, "orderFail");
-                navigate(`/fail?message=${data.message}&code=${data.code}`);
+                navigate(paymentFailurePath(data, baseData.orderId));
                 return;
             }
 
-            navigate("/toss/complete");
+            navigate(`/toss/complete?orderId=${encodeURIComponent(baseData.orderId)}`, {replace:true});
         }
 
         confirmAndNotify();
+        return () => { active = false; };
     }, []);
 
     return (

@@ -1,5 +1,6 @@
 import {loadTossPayments} from "@tosspayments/tosspayments-sdk";
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
+import {createCheckoutSession, validCheckoutOrderId} from "./checkoutSession.js";
 import {getAmount} from "../../api/paymentApi/tossApi.jsx";
 import {cancelOrder} from "../../api/shopApi/shopOrderItemApi.js";
 import {useNavigate, useSearchParams} from "react-router-dom";
@@ -10,96 +11,55 @@ const customerKey = import.meta.env.VITE_TOSS_CUSTOMERKEY;
 
 
 export function CheckoutPage() {
-    const [amount, setAmount] = useState({currency: "KRW", value: 0});
-    const [ready, setReady] = useState(false);
-    const [widgets, setWidgets] = useState(null);
-
-    /* 커스텀 */
     const [searchParams] = useSearchParams();
     const orderId = searchParams.get("orderId");
+    return <CheckoutOrder key={orderId ?? 'missing'} orderId={orderId}/>;
+}
+
+function CheckoutOrder({orderId}) {
     const navigate = useNavigate();
+    const [view, setView] = useState({status: 'loading', amount: null, message: '', retryable: false});
+    const [attempt, setAttempt] = useState(0);
+    const [canceling, setCanceling] = useState(false);
+    const sessionRef = useRef(null);
+    const cancelPending = useRef(false);
+    const ready = view.status === 'ready' && !canceling;
+    const paymentPending = view.status === 'paying' || view.status === 'processing';
 
     useEffect(() => {
+        const session = createCheckoutSession({orderId, clientKey, customerKey, getAmount, loadTossPayments, onChange: setView});
+        sessionRef.current = session;
+        session.start();
+        return () => {
+            if (sessionRef.current === session) sessionRef.current = null;
+            void session.dispose();
+        };
+    }, [orderId, attempt]);
 
-
-        const fetchAmount = async () => {
-            try {
-                const response = await getAmount(orderId).then(res =>
-                    setAmount({currency: "KRW", value: Number(res.totalAmount)}));
-                console.log(response)
-            } catch (err) {
-                console.error(err)
-            }
-        }
-        fetchAmount();
-    }, [])
-
-    // TossPayments 위젯 초기화
-    useEffect(() => {
-        async function initWidgets() {
-            const tossPayments = await loadTossPayments(clientKey);
-            const initializedWidgets = tossPayments.widgets({customerKey});
-            setWidgets(initializedWidgets);
-        }
-
-        initWidgets();
-    }, []);
-
-    // 결제 UI 렌더링
-    useEffect(() => {
-        if (!widgets) return;
-
-        async function renderWidgets() {
-            await widgets.setAmount(amount);
-            await Promise.all([
-                widgets.renderPaymentMethods({
-                    selector: "#payment-method",
-                    variantKey: "DEFAULT",
-                }),
-                widgets.renderAgreement({
-                    selector: "#agreement",
-                    variantKey: "AGREEMENT",
-                }),
-            ]);
-            setReady(true);
-        }
-
-        renderWidgets();
-    }, [widgets]);
-
-    // 주문 취소 처리
     const handleCancel = async () => {
-        const hashingOrderID = "mypetlog1234567890_"+ orderId
-        await cancelOrder(hashingOrderID)
-            .then(data => {
-                toast.error("주문이 취소 되었습니다.")
-                navigate("/")
-            })
-            .catch(err => {
-                toast.error("주문 취소실패")
-                console.error(err)
-            });
-    };
-
-    // 결제 요청 처리
-    const handlePayment = async () => {
+        if (cancelPending.current || paymentPending || !validCheckoutOrderId(orderId) || !sessionRef.current?.canCancel()) return;
+        cancelPending.current = true;
+        setCanceling(true);
+        await sessionRef.current?.dispose();
         try {
-            await widgets.requestPayment({
-                orderId: ("mypetlog1234567890_"+ orderId),
-                orderName: "마이펫로그 주문",
-                successUrl: `${window.location.origin}/toss/success`,
-                failUrl: `${window.location.origin}/toss/fail`,
-                customerEmail: "mypetlog@mymmy.com",
-                customerName: "mypetlogBasic",
-                customerMobilePhone: "01012345678",
-            });
-        } catch (error) {
-            console.error(error);
+            await cancelOrder('mypetlog1234567890_' + orderId);
+            toast.info('주문이 취소되었습니다.');
+            navigate('/');
+        } catch {
+            setView(current => ({...current, status: 'failed', retryable: true, message: '주문 취소 결과를 확인하지 못했습니다. 주문 상태를 다시 확인해 주세요.'}));
+        } finally {
+            cancelPending.current = false;
+            setCanceling(false);
         }
+    };
+    const handlePayment = () => {
+        if (ready && !cancelPending.current) void sessionRef.current?.requestPayment(window.location.origin);
     };
 
     return (
         <div className="max-w-3xl mx-auto px-4 py-8">
+            {view.message && <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">{view.message}</p>}
+            {view.retryable && !canceling && <button type="button" onClick={() => { setView({status: 'loading', amount: null, message: '', retryable: false}); setAttempt(value => value + 1); }} className="mb-4 text-indigo-700 underline">결제 정보 다시 불러오기</button>}
             {/* 결제 수단 */}
             <div className="flex flex-col sm:flex-row gap-4 border-b-2 border-gray-300 pb-6 mb-6 relative">
                 <div className="flex-1 flex flex-col justify-between">
@@ -127,7 +87,7 @@ export function CheckoutPage() {
                         결제 금액
                     </h2>
                     <div className="text-right text-base sm:text-lg md:text-xl font-bold text-indigo-600 space-y-1">
-                        <p>최종 결제 금액: {amount.value.toLocaleString()} 원</p>
+                        <p>최종 결제 금액: {view.amount ? view.amount.value.toLocaleString() : '확인 중'} 원</p>
                     </div>
                 </div>
             </div>
@@ -136,6 +96,7 @@ export function CheckoutPage() {
             <div className="flex justify-end gap-3">
                 <button
                     onClick={handleCancel}
+                    disabled={canceling || paymentPending || !validCheckoutOrderId(orderId) || (view.status === 'failed' && !view.retryable)}
                     className="px-4 py-2 text-sm md:text-base font-medium bg-gray-100 border border-gray-300 rounded-lg hover:bg-gray-200 transition"
                 >
                     취소

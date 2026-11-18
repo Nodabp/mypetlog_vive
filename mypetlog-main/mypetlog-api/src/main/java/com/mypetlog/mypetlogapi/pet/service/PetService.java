@@ -10,6 +10,8 @@ import com.mypetlog.mypetlogapi.pet.dto.PetResponseDTO;
 import com.mypetlog.mypetlogapi.repository.loginRepository.UsersRepository;
 import com.mypetlog.mypetlogapi.repository.petRepository.PetAPIRepository;
 import com.mypetlog.mypetlogapi.repository.petRepository.PetBreedAPIRepository;
+import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
+import com.mypetlog.mypetlogapi.file.FtpFileUploader;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,8 @@ public class PetService {
     private final PetAPIRepository petAPIRepository;
     private final PetBreedAPIRepository petBreedAPIRepository;
     private final UsersRepository usersRepository;
+    private final FileUploadRepository fileUploadRepository;
+    private final FtpFileUploader fileUploader;
 
     // Pet → PetResponseDTO 변환
     private PetResponseDTO toResponseDTO(Pet p) {
@@ -120,8 +124,13 @@ public class PetService {
     // 삭제
     @Transactional
     public void deletePet(Long petId) {
-        Pet pet = petAPIRepository.findById(petId)
+        Pet pet = petAPIRepository.findProfileForUpdate(petId)
                 .orElseThrow(() -> new CustomException(ErrorCode.PET_NOT_FOUND));
         petAPIRepository.delete(pet);
+        // Check DB constraints before deleting file bytes that cannot be restored.
+        petAPIRepository.flush();
+        for (var file : fileUploadRepository.findByTargetTypeIgnoreCaseAndTargetIdAndDeletedAtIsNull("PET", petId)) {
+            fileUploader.deleteFile(file.getStoragePath());
+        }
     }
 }

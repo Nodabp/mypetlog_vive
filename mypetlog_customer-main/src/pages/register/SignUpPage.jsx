@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useState} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { postSignUp } from "../../api/registerApi/signUpApi.js";
 import AddressSearch from "../../components/common/AddressSearch.jsx";
@@ -9,6 +9,10 @@ function SignUpPage() {
     const location = useLocation();
     const { termsAgreements } = location.state || {};
     const navigate = useNavigate();
+    const [submitting, setSubmitting] = useState(false);
+    const hasRequiredAgreements = Array.isArray(termsAgreements) &&
+        ['TERMS001', 'TERMS002'].every(code =>
+            termsAgreements.some(item => item.termCode === code && item.agreed === true));
 
     const [form, setForm] = useState({
         email: "",
@@ -29,10 +33,6 @@ function SignUpPage() {
             detail: "",
         },
     });
-
-    useEffect(() => {
-        console.log(form)
-    }, [form])
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -71,7 +71,8 @@ function SignUpPage() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!isValid) return;
+        if (!isValid || !hasRequiredAgreements || submitting) return;
+        setSubmitting(true);
 
         const payload = {
             email: form.email,
@@ -79,8 +80,8 @@ function SignUpPage() {
             nickname: form.nickname,
             birthDate: form.birthDate,
             gender: form.gender,
-            termsAgreements: termsAgreements || {},
-            address: form.address,
+            termsAgreements,
+            address: form.address.street ? form.address : null,
             receiverName: form.receiverName,
             receiverPhone: form.receiverPhone,
             isDefault: true,
@@ -88,14 +89,23 @@ function SignUpPage() {
 
         try {
             const res = await postSignUp(payload);
-            console.log(res.message);
-            toast.info(res.message);
-            if (res.success) navigate("/login");
+            if (res.success) {
+                toast.success(res.message);
+                navigate("/login");
+            } else {
+                toast.error(res.message || "회원가입에 실패했습니다.");
+            }
         } catch (err) {
-            console.error("회원가입 실패:", err);
-            toast.error("회원가입에 실패했습니다.")
+            toast.error(err.response?.data?.message || "회원가입에 실패했습니다.");
+        } finally {
+            setSubmitting(false);
         }
     };
+
+    if (!hasRequiredAgreements) return <div role="alert">
+        필수 약관 동의가 필요합니다.
+        <button onClick={() => navigate('/agree')}>약관 동의로 이동</button>
+    </div>;
 
     return (
         <div className="bg-gradient-to-b from-indigo-100 via-indigo-200 via-purple-100 to-purple-200 min-h-screen flex items-start">
@@ -344,7 +354,7 @@ function SignUpPage() {
                     {/* 버튼 */}
                     <button
                         type="submit"
-                        disabled={!isValid}
+                        disabled={!isValid || submitting}
                         className={`w-full py-3 rounded font-semibold transition ${
                             isValid
                                 ? "bg-indigo-500 text-white hover:bg-indigo-600"

@@ -1,0 +1,53 @@
+name: Application verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Windows / fresh MySQL 8.4
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      npm_config_cache: ${{ github.workspace }}/.tools/npm-cache
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check aggregate report contracts
+        run: ./scripts/verification/tests/TestCiReport.ps1
+
+      - name: Install and verify from a new database
+        run: ./scripts/verification/InvokeVerificationPipeline.ps1 -GradleUserHome "$env:RUNNER_TEMP/mypetlog-gradle"
+
+      - name: Export aggregate results
+        if: ${{ always() }}
+        run: |
+          ./scripts/verification/ExportCiReport.ps1
+          Get-Content mypetlog-main/build/ci-report/verification.md | Add-Content $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload aggregate results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            mypetlog-main/build/ci-report/summary.json
+            mypetlog-main/build/ci-report/verification.md
+          if-no-files-found: error
+          retention-days: 7

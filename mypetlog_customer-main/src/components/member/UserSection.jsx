@@ -8,12 +8,12 @@ import { getUserAddress } from "../../api/myPageApi/UserAddressApi.js";
 import { unRegisterUser } from "../../api/myPageApi/MyPageApi.js";
 import Modal from "../community/Modal.jsx";
 import {DeleteUserModal} from "./DeleteUserModal.jsx";
+import defaultProfile from '../../assets/react.svg';
 
 export function UserSection() {
     const user = useUserStore().user;
-    const [address, setAddress] = useState(null);
-    const [phone, setPhone] = useState(null);
-    const [loading, setLoading] = useState(false);
+    const [address, setAddress] = useState('등록된 주소 없음');
+    const [phone, setPhone] = useState('');
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     // ✅ 공통 알림 모달 상태
@@ -43,7 +43,6 @@ export function UserSection() {
 
         const fetchAddress = async () => {
             try {
-                setLoading(true);
                 const res = await getUserAddress(user.id);
 
                 const defaultAddr = res.find((addr) => addr.isDefault);
@@ -56,13 +55,14 @@ export function UserSection() {
                         " " +
                         defaultAddr.street;
                     setAddress(add);
-                    setPhone(res[0].receiverPhone);
+                    setPhone(defaultAddr.receiverPhone);
+                } else {
+                    setAddress('등록된 기본 주소 없음');
+                    setPhone('');
                 }
-            } catch (error) {
-                console.error("주소 불러오기 실패:", error);
-                setAddress("주소 정보 없음");
-            } finally {
-                setLoading(false);
+            } catch {
+                setAddress("주소 정보를 불러오지 못했습니다.");
+                setPhone('');
             }
         };
 
@@ -120,7 +120,7 @@ export function UserSection() {
                     <div className="flex flex-col items-center gap-4 pr-0 md:pr-6 pt-4 flex-shrink-0 md:w-1/4">
                         <div className="w-32 md:w-40 h-32 md:h-40 rounded-full border-4 border-indigo-300 overflow-hidden">
                             <img
-                                src={user.profileImageUrl || "./src/assets/react.svg"}
+                                src={user.profileImageUrl || defaultProfile}
                                 alt="프로필"
                                 className="w-full h-full object-cover rounded-full"
                             />
@@ -142,7 +142,7 @@ export function UserSection() {
                                 My Information
                             </div>
                             <div className="flex items-center gap-4">
-                                <Link to={`/mypage/modifymyinfo/${user.id}`}>
+                                <Link to={`/mypage/modifymyinfo/${user.id}`} aria-label="내 정보 수정">
                                     <BiEditAlt className="text-3xl text-gray-500 cursor-pointer" />
                                 </Link>
 
