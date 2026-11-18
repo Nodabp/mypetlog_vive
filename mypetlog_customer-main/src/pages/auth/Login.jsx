@@ -151,16 +151,17 @@ export default function Login() {
 
                     <div className="flex flex-col gap-3">
                         {/* 카카오 로그인 버튼 이미지 */}
-                        <a onClick={handleKakaoLogin} className="block cursor-pointer">
+                        <button type="button" onClick={handleKakaoLogin}
+                                className="block w-full cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600">
                             <img src="/kakao_login_medium_narrow.png" alt="카카오 로그인" className="mx-auto"
                                  style={{width: 'auto', height: 'auto'}}/>
-                        </a>
+                        </button>
 
-                        {/* 구글 로그인 버튼은 그대로 */}
-                        <a onClick={handleGoogleLogin} className="block cursor-pointer">
+                        <button type="button" onClick={handleGoogleLogin}
+                                className="block w-full cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600">
                             <img src="/web_neutral_sq_SI@1x.png" alt="구글 로그인" className="mx-auto"
                                  style={{width: 'auto', height: 'auto'}}/>
-                        </a>
+                        </button>
                     </div>
 
                     <div className="text-center text-sm text-gray-600">
