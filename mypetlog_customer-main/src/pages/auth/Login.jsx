@@ -99,7 +99,9 @@ export default function Login() {
                     <div
                         className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-full px-4 py-2 shadow-sm focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-200 transition">
                         <FaCircleUser className="text-gray-500"/>
+                        <label htmlFor="login-username" className="sr-only">아이디</label>
                         <input
+                            id="login-username"
                             type="text"
                             placeholder="아이디"
                             value={username}
@@ -111,7 +113,9 @@ export default function Login() {
                     <div
                         className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-full px-4 py-2 shadow-sm focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-200 transition">
                         <FaUnlockAlt className="text-gray-500"/>
+                        <label htmlFor="login-password" className="sr-only">비밀번호</label>
                         <input
+                            id="login-password"
                             type="password"
                             placeholder="비밀번호"
                             value={password}
