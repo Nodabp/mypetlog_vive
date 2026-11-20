@@ -1,33 +1,11 @@
-import {FaCircleUser} from "react-icons/fa6";
-import {PiStarFill} from "react-icons/pi";
+import {UserRound, Star} from 'lucide-react';
 
 export default function ReviewList({reviews}) {
-    return (
-        <div className="space-y-4">
-            {reviews.map((r) => (
-                <div key={r.id} className="border-b border-gray-300 p-4">
-                    <div className="flex flex-col sm:flex-row sm:justify-between items-start sm:items-center">
-            <span className="flex items-center gap-1 pb-2">
-              <FaCircleUser className="text-gray-400"/>
-              <span className="text-gray-600">{r.user}</span>
-            </span>
-                        <span className="text-sm text-gray-500">{r.date}</span>
-                    </div>
-                    <div className="flex items-center gap-1 text-yellow-500 mt-1">
-                        {Array.from({length: r.rating || 0}, (_, i) => (
-                            <PiStarFill key={i}/>
-                        ))}
-                    </div>
-                    {r.image && (
-                        <img
-                            src={r.image}
-                            alt="리뷰 이미지"
-                            className="mt-2 w-32 h-32 sm:w-48 sm:h-48 object-cover rounded border border-gray-300"
-                        />
-                    )}
-                    <p className="mt-2 whitespace-pre-wrap">{r.comment}</p>
-                </div>
-            ))}
-        </div>
-    );
+    return <div>{reviews.map(review => <article key={review.id} className="ps-review-item">
+        <div className="ps-review-meta"><span className="flex items-center gap-2"><UserRound size={18} aria-hidden="true"/>{review.user}</span><span>{review.date}</span></div>
+        <div className="ps-review-stars" role="img" aria-label={`별점 ${review.rating}점`}>
+            {Array.from({length: Math.min(5, Math.max(0, Math.floor(Number(review.rating) || 0)))}, (_, index) => <Star key={index} size={16} fill="currentColor" aria-hidden="true"/>)}</div>
+        {review.image && <img src={review.image} alt="구매자가 올린 상품 사진" className="ps-review-image" loading="lazy"/>}
+        <p className="ps-review-comment">{review.comment}</p>
+    </article>)}</div>;
 }

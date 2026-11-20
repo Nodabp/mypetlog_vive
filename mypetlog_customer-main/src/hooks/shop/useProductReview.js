@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
     createReview,
     getProductReviewSearch,
@@ -10,9 +10,13 @@ import { toast } from "react-toastify";
 
 export function useProductReview(productId, userId) {
     const [reviews, setReviews] = useState([]);
+    const [status, setStatus] = useState('loading');
+    const requestVersion = useRef(0);
     const pendingPhoto = useRef(null);
 
-    const fetchReviews = async () => {
+    const fetchReviews = useCallback(async () => {
+        const version = ++requestVersion.current;
+        setStatus('loading');
         try {
             const r = await getProductReviewSearch({
                 page: 1,
@@ -22,17 +26,20 @@ export function useProductReview(productId, userId) {
                 productId: productId,
                 keyword: "",
             })
+            if (r?.success !== true || !Array.isArray(r.data?.content)) throw new Error('Invalid review response');
+            if (version !== requestVersion.current) return;
             setReviews(normalizeReviews(r.data));
-        } catch (e) {
-            console.error("리뷰 불러오기 실패:", e);
+            setStatus('ready');
+        } catch {
+            if (version === requestVersion.current) setStatus('error');
         }
-    };
+    }, [productId]);
 
     useEffect(() => {
         /* 리뷰 로딩 */
         if (productId) fetchReviews();
-
-    }, [productId]);
+        return () => { requestVersion.current++; };
+    }, [productId, fetchReviews]);
 
     const submitReview = async (newReview) => {
         /* 리뷰 작성 */
@@ -83,5 +90,5 @@ export function useProductReview(productId, userId) {
         }
     };
 
-    return { reviews, submitReview };
+    return { reviews, status, retry: fetchReviews, submitReview };
 }

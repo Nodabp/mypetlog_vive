@@ -1,9 +1,10 @@
-import {useMemo, useState} from "react";
+import {useId, useMemo, useState} from "react";
 import PhotoPicker from "../common/PhotoPicker.jsx";
 import {PiStarFill} from "react-icons/pi";
 
 export default function ReviewForm({onSubmit}) {
     const [submitting, setSubmitting] = useState(false);
+    const commentId = useId();
     const [newReview, setNewReview] = useState({
         rating: 5,
         comment: "",
@@ -40,34 +41,37 @@ export default function ReviewForm({onSubmit}) {
     };
 
     return (
-        <form onSubmit={handleSubmit} className="mt-10 border border-gray-300 p-4 rounded shadow-md" encType="multipart/form-data" >
-            <h2 className="font-bold text-lg mb-4">리뷰 작성하기</h2>
-            <p className="text-sm text-gray-500 mb-3">배송 완료한 상품은 주문 상품별로 한 번 작성할 수 있습니다.</p>
+        <form onSubmit={handleSubmit} className="ps-review-form" encType="multipart/form-data" >
+            <h3>이야기 남기기</h3>
+            <p className="ps-hint">배송 완료한 상품은 주문 상품별로 한 번 작성할 수 있습니다.</p>
 
-            <div className="flex items-center mb-3">
+            <div className="ps-rating" role="group" aria-label="상품 별점">
                 {Array.from({length: 5}, (_, i) => (
                     <button type="button"
                         key={i}
                         aria-label={`${i + 1}점`}
                         aria-pressed={i < newReview.rating}
+                        disabled={submitting}
                         onClick={() => handleStarClick(i + 1)}
-                        className={`cursor-pointer ${i < newReview.rating ? "text-yellow-500" : "text-gray-300"}`}
+                        className="ps-rating-star"
                     ><PiStarFill /></button>
                 ))}
             </div>
 
+            <label htmlFor={commentId}>리뷰 내용</label>
             <textarea
+                id={commentId}
                 name="comment"
                 placeholder="리뷰를 입력하세요"
                 value={newReview.comment}
                 onChange={handleReviewChange}
-                className="border border-gray-400 rounded p-2 w-full mb-3"
+                disabled={submitting}
                 rows={3}
                 maxLength={1000}
                 required
             />
 
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 gap-4">
+            <div className="ps-review-submit">
                 <div className="w-full"><PhotoPicker files={photos}
                     onChange={files => setNewReview(previous => ({...previous, file: files[0] || null, fileName: files[0]?.name || null}))}
                     maxCount={1} disabled={submitting} label="리뷰 사진"/></div>
@@ -75,7 +79,7 @@ export default function ReviewForm({onSubmit}) {
                 <button
                     type="submit"
                     disabled={submitting}
-                    className="bg-indigo-500 text-white px-6 py-2 rounded hover:bg-indigo-600 mt-2 sm:mt-0 sm:ml-auto flex-shrink-0 w-full sm:w-auto text-center"
+                    className="ps-button"
                 >
                     {submitting ? '등록 중...' : '등록하기'}
                 </button>

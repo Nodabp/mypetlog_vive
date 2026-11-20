@@ -62,3 +62,19 @@
 @media(max-width:1000px){.ps-detail{gap:28px;}.ps-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-width:767px){.ps-shop{padding-block:28px 56px;}.ps-page-heading h1{font-size:32px;}.ps-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px;}.ps-detail{grid-template-columns:minmax(0,1fr);gap:28px;}.ps-detail h1{font-size:30px;}.ps-card-media{border-radius:18px;}.ps-card-price{font-size:14px;}.ps-search{padding-left:12px;gap:8px;}.ps-search button{padding-inline:16px;}.ps-filters{gap:16px;}.ps-chips button{padding-inline:14px;}.ps-sort{flex-wrap:wrap;}}
 @media(prefers-reduced-motion:reduce){.ps-card-media img{transition:none;}.ps-card-media:hover img{transform:none;}}
+.ps-review-state{padding-block:24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;color:var(--pg-sub);}
+.ps-review-form{margin-top:32px;padding-top:28px;border-top:1px solid var(--pg-line);display:flex;flex-direction:column;gap:16px;}
+.ps-review-form h3{font:400 24px/1.4 var(--pg-heading);}
+.ps-review-form textarea{width:100%;min-height:120px;resize:vertical;padding:14px;border:1px solid var(--pg-line);border-radius:14px;background:var(--pg-paper);font-size:16px;}
+.ps-rating{display:flex;gap:4px;}
+.ps-rating-star{width:44px;height:44px;display:grid;place-items:center;color:var(--pg-sub);border-radius:12px;border:1px solid var(--pg-line);}
+.ps-rating-star svg{width:22px;height:22px;}
+.ps-rating-star[aria-pressed=true]{color:var(--pg-primary);background:var(--pg-soft);}
+.ps-review-submit{display:flex;align-items:flex-start;gap:20px;}
+.ps-review-submit>.ps-button{flex-shrink:0;}
+.ps-review-item{padding-block:24px;border-bottom:1px solid var(--pg-line);overflow-wrap:anywhere;}
+.ps-review-meta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--pg-sub);}
+.ps-review-stars{display:flex;gap:3px;color:var(--pg-primary);margin-block:12px;}
+.ps-review-image{width:160px;height:160px;object-fit:cover;border-radius:14px;margin-block:12px;}
+.ps-review-comment{white-space:pre-wrap;line-height:1.8;}
+@media(max-width:767px){.ps-review-submit{flex-direction:column;}.ps-review-submit>.ps-button{width:100%;}.ps-total strong{font-size:22px;}}

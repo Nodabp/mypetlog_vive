@@ -29,7 +29,7 @@ export default function Product() {
 function ProductContent({product}) {
     const userId = useUserStore(state => state.user?.id);
     const navigate = useNavigate();
-    const {reviews, submitReview} = useProductReview(product.id, userId);
+    const {reviews, status: reviewStatus, retry: retryReviews, submitReview} = useProductReview(product.id, userId);
     const [optionId, setOptionId] = useState('');
     const [quantity, setQuantity] = useState(1);
     const [imageIndex, setImageIndex] = useState(0);
@@ -80,12 +80,17 @@ function ProductContent({product}) {
                 {options.length > 0 && <label className="ps-option" htmlFor="ps-option">옵션<select id="ps-option" value={optionId} disabled={pending} onChange={event => {setOptionId(event.target.value); setQuantity(1); setNotice(null);}}><option value="">옵션을 선택해 주세요</option>{options.map(item => <option key={item.id} value={item.id} disabled={item.stock === 0}>{item.name}{item.priceDiff ? ` (${item.priceDiff > 0 ? '+' : ''}${item.priceDiff.toLocaleString('ko-KR')}원)` : ''}{item.stock === 0 ? ' · 품절' : ''}</option>)}</select></label>}
                 <div className="ps-quantity-row"><label htmlFor="ps-quantity">수량</label><div className="ps-stepper"><button aria-label="수량 줄이기" disabled={pending || quantity <= 1} onClick={() => {setQuantity(value => Math.max(1, Number(value) - 1)); setNotice(null);}}><Minus size={16} aria-hidden="true"/></button><input id="ps-quantity" type="number" min="1" max={Number.isFinite(stock) ? stock : undefined} value={quantity} disabled={pending || soldOut} onChange={event => {setQuantity(event.target.value === '' ? '' : Number(event.target.value)); setNotice(null);}} onBlur={() => {if (!Number.isSafeInteger(quantity) || quantity < 1) setQuantity(1);}}/><button aria-label="수량 늘리기" disabled={pending || !validQuantity || quantity >= stock} onClick={() => {setQuantity(value => value + 1); setNotice(null);}}><Plus size={16} aria-hidden="true"/></button></div></div>
                 {!soldOut && option && stock > 0 && <p className="ps-hint">선택한 구성은 최대 {stock.toLocaleString('ko-KR')}개까지 담을 수 있어요.</p>}
-                <div className="ps-total"><span>상품 금액</span><strong>{(price * (Number(quantity) || 0)).toLocaleString('ko-KR')}원</strong></div>
+                {!validQuantity && !soldOut && (!options.length || option) && <p className="ps-hint" role="status">수량은 1부터 {stock ?? 0}까지의 정수로 입력해 주세요.</p>}
+                <div className="ps-total"><span>상품 금액</span><strong>{validQuantity ? `${(price * quantity).toLocaleString('ko-KR')}원` : '수량 확인 필요'}</strong></div>
                 <p className="ps-hint">쿠폰·포인트와 최종 주문금액은 주문서에서 확인해 주세요.</p>
                 <div className="ps-purchase-actions"><button className="ps-button" disabled={!available || pending} onClick={() => add()}><ShoppingBag size={18} aria-hidden="true"/>{pending ? '담는 중이에요…' : buttonLabel}</button><button className="ps-button ps-secondary" disabled={!available || pending} onClick={() => add(true)}>담고 장바구니로</button></div>
                 {notice && <div className={`ps-notice${notice.error ? ' ps-error' : ''}`} role={notice.error ? 'alert' : 'status'}><p>{notice.text}</p>{(notice.added || notice.check) && <Link to="/shop/cart">장바구니 확인하기 →</Link>}{notice.login && <Link to="/login">로그인하기 →</Link>}</div>}
             </section>
         </div>
-        <section className="ps-reviews" aria-labelledby="ps-reviews-title"><h2 id="ps-reviews-title">함께 써 본 이야기</h2><ReviewList reviews={reviews}/><ReviewForm onSubmit={submitReview}/></section>
+        <section className="ps-reviews" aria-labelledby="ps-reviews-title"><h2 id="ps-reviews-title">함께 써 본 이야기</h2>
+            {reviewStatus === 'loading' ? <p className="ps-review-state" role="status">이야기를 불러오고 있어요.</p>
+                : reviewStatus === 'error' ? <div className="ps-review-state" role="alert"><p>이야기를 불러오지 못했어요.</p><button className="ps-button ps-secondary" onClick={retryReviews}>다시 시도</button></div>
+                : reviews.length === 0 ? <p className="ps-review-state">아직 등록된 이야기가 없어요.</p> : <ReviewList reviews={reviews}/>}
+            <ReviewForm onSubmit={submitReview}/></section>
     </>;
 }
