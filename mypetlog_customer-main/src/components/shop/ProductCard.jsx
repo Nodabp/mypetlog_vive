@@ -1,46 +1,17 @@
-import { Link } from "react-router-dom";
-import { ShoppingCart } from "lucide-react";
+import {Link} from 'react-router-dom';
+import ShopMedia from './ShopMedia.jsx';
 
-const ProductCard = ({ product}) => (
-    <div className="border border-indigo-100 rounded-sm shadow-md p-4 w-[23%] flex flex-col min-h-80 min-w-64">
-        <Link to={`/shop/product/${product.id}`}>
-            <div className="w-full h-56 flex items-center justify-center bg-indigo-500 text-white rounded-2xl overflow-hidden">
-                <img
-                    src={product.imageUrls?.[0]}
-                    alt={product.name}
-                    className="object-cover h-full w-full"
-                />
-            </div>
+export default function ProductCard({product, search = ''}) {
+    const price = product.finalPrice ?? product.price;
+    const soldOut = product.stock === 0 || (product.options?.length > 0 && product.options.every(option => option.stock === 0));
+    return <article className="ps-card">
+        <Link to={`/shop/product/${product.id}`} state={{shopSearch: search}} className="ps-card-media" aria-label={`${product.name} 상세 보기`}>
+            <ShopMedia src={product.imageUrls?.[0] || product.thumbnailUrl} name={product.name}/>
+            {soldOut && <span className="ps-sold-out">품절</span>}
         </Link>
-        <div className="mt-4 flex-1 flex flex-col justify-between">
-            <Link to={`/shop/product/${product.id}`}>
-                <div className="flex justify-between items-center">
-                    <h1 className="font-medium text-lg">{product.name}</h1>
-                    <div className="inline-block bg-indigo-500 text-gray-100 rounded px-1 py-0.5 text-xs">
-                        {product.categoryName}
-                    </div>
-                </div>
-            </Link>
-            <hr className="text-indigo-100 my-2" />
-            <div className="flex justify-between items-center">
-                {product.discountAmount ? (
-                    <>
-                        <h1 className="font-extrabold text-lg text-red-600">
-                            {product.finalPrice.toLocaleString()}원
-                        </h1>
-                        <h1 className="text-gray-400 line-through text-base">
-                            {product.price.toLocaleString()}원
-                        </h1>
-                    </>
-                ) : (
-                    <h1 className="font-extrabold text-lg">
-                        {product.price.toLocaleString()}원
-                    </h1>
-                )}
-                <ShoppingCart className="text-xl" />
-            </div>
-        </div>
-    </div>
-);
-
-export default ProductCard;
+        <p className="ps-category">{product.categoryName || '펫샵'}</p>
+        <h2><Link to={`/shop/product/${product.id}`} state={{shopSearch: search}}>{product.name}</Link></h2>
+        <div className="ps-card-price"><strong>{typeof price === 'number' ? `${price.toLocaleString('ko-KR')}원` : '가격 확인 필요'}</strong>
+            {price < product.price && <del>{product.price.toLocaleString('ko-KR')}원</del>}</div>
+    </article>;
+}

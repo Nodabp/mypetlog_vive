@@ -1,169 +1,62 @@
-import {useEffect, useState} from "react";
-import {useSearchParams} from "react-router-dom";
-import {CircleStar} from "lucide-react";
-import {FaSearch} from "react-icons/fa";
-import {getProductsByParents} from "../../api/shopApi/shopProductApi.js";
-import categoryUI from "../../data/shopData.jsx";
-import CategorySelector from "../../components/shop/CategorySelector.jsx";
-import ProductCard from "../../components/shop/ProductCard.jsx";
-import ShopPagination from "../../components/shop/ShopPagination.jsx";
-import {useBestItems} from "../../hooks/useBestItems.js";
+import {useEffect, useState} from 'react';
+import {useSearchParams} from 'react-router-dom';
+import {Search, PawPrint} from 'lucide-react';
+import {getProductsByParents} from '../../api/shopApi/shopProductApi.js';
+import categoryUI from '../../data/shopData.jsx';
+import ProductCard from '../../components/shop/ProductCard.jsx';
+import './shop-playground.css';
 
-const Shop = () => {
-    const [searchParams, setSearchParams] = useSearchParams();
-    const activeCat = categoryUI.some(cat => cat.label === searchParams.get('category'))
-        ? searchParams.get('category') : '전체';
-    const [products, setProducts] = useState([]);
-    const [pageInfo, setPageInfo] = useState({
-        page: 0,
-        size: 9,
-        totalPages: 1,
-        hasPrev: false,
-        hasNext: false,
-        keyword: "",
-        minAmount: 0,
-        maxAmount: 1000000,
-    });
-    const [loading, setLoading] = useState(false);
-    const [loadError, setLoadError] = useState(false);
-    const [keyword, setKeyword] = useState(() => searchParams.get('keyword') ?? '');
-
-    useEffect(() => {
-        let active = true;
-        const readNumber = (key, fallback, minimum) => {
-            const value = Number(searchParams.get(key) ?? fallback);
-            return Number.isSafeInteger(value) && value >= minimum ? value : fallback;
-        };
-        const page = readNumber('page', 1, 1);
-        const minAmount = readNumber('minAmount', 0, 0);
-        const maxAmount = readNumber('maxAmount', 1000000, minAmount);
-        const queryKeyword = searchParams.get('keyword') ?? '';
-        setKeyword(queryKeyword);
-        setLoading(true);
-        setLoadError(false);
-        const selected = categoryUI.find(cat => cat.label === activeCat);
-        const parentId = selected?.id ?? null;
-        getProductsByParents(parentId, {
-                page,
-                size: 9,
-                sortBy: "createdAt",
-                asc: false,
-                keyword: queryKeyword,
-                minAmount,
-                maxAmount,
-            }).then(res => {
-            if (!res.success || !Array.isArray(res.data?.content)) throw new Error('Invalid product response');
-            if (!active) return;
-            setProducts(res.data.content);
-            setPageInfo((prev) => ({
-                ...prev,
-                page: res.data.page,
-                size: res.data.size,
-                totalPages: res.data.totalPages,
-                hasPrev: res.data.hasPrev,
-                hasNext: res.data.hasNext,
-            }));
-        }).catch(() => {
-            if (!active) return;
-            setLoadError(true);
-            setProducts([]);
-        }).finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
-    }, [searchParams, activeCat]);
-
-    const fetchProducts = (label = activeCat, page = 1, queryKeyword = keyword) => {
-        const next = new URLSearchParams(searchParams);
-        next.set('category', label);
-        next.set('page', String(page));
-        next.set('keyword', queryKeyword);
-        setSearchParams(next);
-    };
-
-
-    {/* 베스트 상품 부분 */}
-    const {items: bestItems, status: bestStatus} = useBestItems();
-
-
-
-    return (
-        <div className="container mx-auto px-4 sm:px-6 md:px-10 lg:px-20 mb-10 mt-6">
-            {/* 배너 */}
-            <div
-                className="relative bg-center bg-cover h-[400px] text-white rounded-lg overflow-hidden"
-                style={{backgroundImage: "url('/1755074646711.png')"}}
-            >
-                <div className="absolute inset-0 bg-black/40 flex flex-col p-8">
-                    <h1 className="text-4xl md:text-5xl font-bold">MYPETLOG SHOP</h1>
-                    <p className="mt-4 text-lg md:text-xl">당신의 반려동물을 위한 특별한 상품</p>
-                </div>
-            </div>
-
-            {/* BEST ITEM */}
-            <h1 className="text-center pt-12 text-2xl font-extrabold flex items-center justify-center gap-2">
-                <CircleStar className="text-yellow-400 text-4xl" /> BEST ITEM
-            </h1>
-
-            <div className="flex flex-wrap justify-evenly gap-6 mt-8">
-                {bestStatus === 'loading' ? (
-                    <p role="status" className="text-gray-500">추천 상품을 불러오는 중입니다...</p>
-                ) : bestStatus === 'error' ? (
-                    <p role="alert" className="text-gray-500">추천 상품을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
-                ) : bestItems.length === 0 ? (
-                    <p className="text-gray-500">아직 추천 상품이 없습니다.</p>
-                ) : (
-                    bestItems.map((p, index) => (
-                        <ProductCard key={p.id ?? index} product={p} params={pageInfo} />
-                    ))
-                )}
-            </div>
-
-
-            {/* 검색 */}
-            <form onSubmit={event => { event.preventDefault(); fetchProducts(activeCat, 1); }} className="flex w-full mb-4 relative mt-8">
-                <input
-                    type="text"
-                    placeholder="검색어를 입력하세요"
-                    value={keyword}
-                    onChange={(e) => setKeyword(e.target.value)}
-                    className="flex-1 py-2 pl-4 pr-4 border border-gray-300 rounded-l-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-                <button
-                    type="submit"
-                    aria-label="상품 검색"
-                    className="bg-indigo-500 hover:bg-indigo-600 text-white px-4 rounded-r-lg flex items-center justify-center"
-                >
-                    <FaSearch />
-                </button>
-            </form>
-
-
-            {/* 카테고리 */}
-            <div className="p-4 pb-10">
-                <h1 className="font-extrabold text-2xl mb-12 text-center">카테고리</h1>
-                <CategorySelector categories={categoryUI} activeCat={activeCat} onSelect={label => fetchProducts(label, 1)}/>
-            </div>
-
-            <hr className="border border-gray-300"/>
-
-            {/* 상품 목록 */}
-            <div className="flex flex-wrap justify-center md:justify-evenly gap-x-6 gap-y-8 pt-12 pb-16">
-                {loading ? (
-                    <p className="text-center text-gray-500">상품을 불러오는 중입니다...</p>
-                ) : loadError ? (
-                    <p role="alert" className="text-center text-gray-500">상품을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
-                ) : products.filter(p => p.active).length === 0 ? (
-                    <p className="text-center text-gray-500">해당 카테고리에 상품이 없습니다.</p>
-                ) : (
-                    products.filter(p => p.active).map((p, index) =>
-                            <ProductCard key={index} product={p} params={pageInfo}/>
-                    )
-                )}
-            </div>
-
-            {/* 페이징  */}
-            {!loadError && !loading && <ShopPagination pageInfo={pageInfo} onPageChange={page => fetchProducts(activeCat, page, searchParams.get('keyword') ?? '')}/>}
-        </div>
-    );
+const sorts = {latest: ['createdAt', false], low: ['price.amount', true], high: ['price.amount', false]};
+const readNumber = (params, key, fallback, minimum) => {
+    const value = Number(params.get(key) ?? fallback);
+    return Number.isSafeInteger(value) && value >= minimum ? value : fallback;
 };
 
-export default Shop;
+export default function Shop() {
+    const [params, setParams] = useSearchParams();
+    const query = params.toString();
+    const category = categoryUI.find(item => item.label === params.get('category')) ?? categoryUI[0];
+    const sort = Object.hasOwn(sorts, params.get('sort')) ? params.get('sort') : 'latest';
+    const page = readNumber(params, 'page', 1, 1);
+    const [keyword, setKeyword] = useState(params.get('keyword') ?? '');
+    const [result, setResult] = useState({query: null, status: 'loading', items: [], totalPages: 0});
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        let active = true;
+        const search = new URLSearchParams(query);
+        setKeyword(search.get('keyword') ?? '');
+        setResult({query, status: 'loading', items: [], totalPages: 0});
+        const minAmount = readNumber(search, 'minAmount', 0, 0);
+        getProductsByParents(category.id, {
+            page, size: 12, sortBy: sorts[sort][0], asc: sorts[sort][1], keyword: search.get('keyword') ?? '',
+            minAmount, maxAmount: readNumber(search, 'maxAmount', 1000000, minAmount),
+        }).then(response => {
+            if (!response.success || !Array.isArray(response.data?.content)) throw new Error('Invalid product response');
+            if (active) setResult({query, status: 'ready', items: response.data.content.filter(item => item.active), totalPages: response.data.totalPages});
+        }).catch(() => { if (active) setResult({query, status: 'error', items: [], totalPages: 0}); });
+        return () => { active = false; };
+    }, [query, category.id, sort, page, attempt]);
+    const update = changes => {
+        const next = new URLSearchParams(params);
+        Object.entries(changes).forEach(([key, value]) => next.set(key, String(value)));
+        setParams(next);
+    };
+    const status = result.query === query ? result.status : 'loading';
+    return <div className="pg-container ps-shop">
+        <header className="ps-page-heading"><p className="ps-eyebrow">LITTLE THINGS, LOTS OF LOVE</p><h1>작은 취향을 모았어요</h1><p>잘 먹고, 잘 놀고, 오래 함께 걷기.</p></header>
+        <form className="ps-search" onSubmit={event => {event.preventDefault(); update({keyword: keyword.trim(), page: 1});}}>
+            <label htmlFor="ps-keyword" className="sr-only">상품 검색어</label>
+            <Search size={20} aria-hidden="true"/><input id="ps-keyword" value={keyword} onChange={event => setKeyword(event.target.value)} placeholder="어떤 취향을 찾고 있나요?"/>
+            <button type="submit">검색</button>
+        </form>
+        <div className="ps-filters"><div className="ps-chips" role="group" aria-label="상품 분류">
+            {categoryUI.map(item => <button key={item.label} type="button" aria-pressed={category.label === item.label} onClick={() => update({category: item.label, page: 1})}>{item.label}</button>)}
+        </div><label className="ps-sort">정렬<select value={sort} onChange={event => update({sort: event.target.value, page: 1})}><option value="latest">최신순</option><option value="low">기본 가격 낮은순</option><option value="high">기본 가격 높은순</option></select></label></div>
+        <div className="ps-results-heading"><h2>{category.label === '전체' ? '모든 작은 취향' : category.label}</h2><p>가격 정렬은 할인 전 기본 가격 기준입니다.</p></div>
+        {status === 'loading' ? <div className="ps-state" role="status">상품을 불러오고 있어요.</div>
+            : status === 'error' ? <div className="ps-state" role="alert"><PawPrint aria-hidden="true"/><p>상품을 불러오지 못했어요.</p><button className="ps-button ps-secondary" onClick={() => setAttempt(value => value + 1)}>다시 시도</button></div>
+            : !result.items.length ? <div className="ps-state"><PawPrint aria-hidden="true"/><h2>아직 만나는 취향이 없어요</h2><p>다른 검색어나 분류로 찾아보세요.</p><button className="ps-button ps-secondary" onClick={() => setParams({})}>전체 상품 보기</button></div>
+            : <div className="ps-grid">{result.items.map(product => <ProductCard key={product.id} product={product} search={query}/>)}</div>}
+        {status === 'ready' && result.totalPages > 1 && <nav className="ps-pagination" aria-label="상품 목록 페이지"><button disabled={page <= 1} onClick={() => update({page: page - 1})}>이전</button><span aria-live="polite">{page} / {result.totalPages}</span><button disabled={page >= result.totalPages} onClick={() => update({page: page + 1})}>다음</button></nav>}
+    </div>;
+}

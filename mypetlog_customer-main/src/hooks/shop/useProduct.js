@@ -1,31 +1,23 @@
-import { useEffect, useState } from "react";
-import { getProductById } from "../../api/shopApi/shopProductApi.js";
+import {useEffect, useState} from 'react';
+import {getProductById} from '../../api/shopApi/shopProductApi.js';
 
 export function useProduct(productId) {
-    const [product, setProduct] = useState({
-        id: 0,
-        name: "",
-        description: "",
-        price: 0,
-        stock: 0,
-        thumbnailUrl: "",
-        active: false,
-        categoryId: 0,
-        categoryName: "",
-        options: [],
-        imageUrls: [],
-    });
-
+    const [result, setResult] = useState({id: null, product: null, status: 'loading'});
+    const [attempt, setAttempt] = useState(0);
     useEffect(() => {
-        (async () => {
-            try {
-                const p = await getProductById(productId);
-                setProduct(p.data);
-            } catch (e) {
-                console.error("상품 정보 로드 실패:", e);
-            }
-        })();
-    }, [productId]);
-
-    return { product };
+        let active = true;
+        setResult({id: productId, product: null, status: 'loading'});
+        if (!Number.isSafeInteger(productId) || productId < 1) {
+            setResult({id: productId, product: null, status: 'missing'});
+            return;
+        }
+        getProductById(productId).then(response => {
+            if (!response.success || !response.data?.id) throw new Error('Invalid product response');
+            if (active) setResult({id: productId, product: response.data, status: 'ready'});
+        }).catch(error => {
+            if (active) setResult({id: productId, product: null, status: error.response?.status === 404 ? 'missing' : 'error'});
+        });
+        return () => { active = false; };
+    }, [productId, attempt]);
+    return {...(Object.is(result.id, productId) ? result : {product: null, status: 'loading'}), retry: () => setAttempt(value => value + 1)};
 }
