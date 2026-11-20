@@ -57,9 +57,11 @@ function CheckoutOrder({orderId}) {
     };
 
     return (
-        <div className="max-w-3xl mx-auto px-4 py-8">
+        <div className="pg-page pg-form-page">
+            <h1>주문 결제</h1>
+            {view.status === 'loading' && <p role="status">서버 금액과 결제 수단을 준비하고 있어요.</p>}
             {view.message && <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">{view.message}</p>}
-            {view.retryable && !canceling && <button type="button" onClick={() => { setView({status: 'loading', amount: null, message: '', retryable: false}); setAttempt(value => value + 1); }} className="mb-4 text-indigo-700 underline">결제 정보 다시 불러오기</button>}
+            {view.retryable && !canceling && <button type="button" onClick={() => { setView({status: 'loading', amount: null, message: '', retryable: false}); setAttempt(value => value + 1); }} className="mb-4 text-[var(--pg-primary)] underline">결제 정보 다시 불러오기</button>}
             {/* 결제 수단 */}
             <div className="flex flex-col sm:flex-row gap-4 border-b-2 border-gray-300 pb-6 mb-6 relative">
                 <div className="flex-1 flex flex-col justify-between">
@@ -86,7 +88,7 @@ function CheckoutOrder({orderId}) {
                     <h2 className="font-bold text-lg sm:text-xl md:text-2xl mb-2">
                         결제 금액
                     </h2>
-                    <div className="text-right text-base sm:text-lg md:text-xl font-bold text-indigo-600 space-y-1">
+                    <div className="text-right text-base sm:text-lg md:text-xl font-bold text-[var(--pg-primary)] space-y-1">
                         <p>최종 결제 금액: {view.amount ? view.amount.value.toLocaleString() : '확인 중'} 원</p>
                     </div>
                 </div>
@@ -106,7 +108,7 @@ function CheckoutOrder({orderId}) {
                     disabled={!ready}
                     className={`px-5 py-2 text-sm md:text-base font-semibold rounded-lg transition ${
                         ready
-                            ? "bg-indigo-500 text-white hover:bg-indigo-600"
+                            ? "bg-[var(--pg-primary)] text-white hover:bg-[var(--pg-primary)]"
                             : "bg-gray-300 text-gray-500 cursor-not-allowed"
                     }`}
                 >

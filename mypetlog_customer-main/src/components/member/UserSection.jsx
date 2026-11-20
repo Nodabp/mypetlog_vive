@@ -8,7 +8,7 @@ import { getUserAddress } from "../../api/myPageApi/UserAddressApi.js";
 import { unRegisterUser } from "../../api/myPageApi/MyPageApi.js";
 import Modal from "../community/Modal.jsx";
 import {DeleteUserModal} from "./DeleteUserModal.jsx";
-import defaultProfile from '../../assets/react.svg';
+import ShopMedia from '../shop/ShopMedia.jsx';
 
 export function UserSection() {
     const user = useUserStore().user;
@@ -106,7 +106,7 @@ export function UserSection() {
         <div className="flex-col mb-6">
             <div className="flex items-center gap-1 text-2xl font-bold text-gray-700 mb-2 pl-2">
                 <FaUser className="text-2xl" />
-                <span>USER</span>
+                <span>내 프로필</span>
             </div>
 
             {!user ? (
@@ -114,31 +114,27 @@ export function UserSection() {
             ) : (
                 <div
                     key={user.id}
-                    className="flex flex-col md:flex-row w-full gap-6 border border-indigo-100 p-4 md:p-6 mb-6 rounded-2xl shadow-md"
+                    className="flex flex-col md:flex-row w-full gap-6 border border-[var(--pg-line)] p-4 md:p-6 mb-6 rounded-2xl shadow-none"
                 >
                     {/* 프로필 이미지 & 기본 정보 */}
                     <div className="flex flex-col items-center gap-4 pr-0 md:pr-6 pt-4 flex-shrink-0 md:w-1/4">
-                        <div className="w-32 md:w-40 h-32 md:h-40 rounded-full border-4 border-indigo-300 overflow-hidden">
-                            <img
-                                src={user.profileImageUrl || defaultProfile}
-                                alt="프로필"
-                                className="w-full h-full object-cover rounded-full"
-                            />
+                        <div className="w-32 md:w-40 h-32 md:h-40 rounded-full border border-[var(--pg-line)] overflow-hidden">
+                            <ShopMedia src={user.profileImageUrl} name="프로필"/>
                         </div>
                         <div className="text-center pb-4">
                             <p className="font-semibold text-gray-600 text-lg">
                                 {user.nickname}
                             </p>
-                            <p className="text-gray-400 text-sm md:text-base break-words">
+                            <p className="text-[var(--pg-sub)] text-sm md:text-base break-words">
                                 {user.email}
                             </p>
                         </div>
                     </div>
 
-                    {/* My Information */}
+                    {/* 기본 정보 */}
                     <div className="flex flex-col flex-1 px-0 md:px-6 mt-4 md:mt-0 min-w-[220px]">
                         <div className="flex items-center justify-between mb-2">
-                            <div className="text-indigo-400 font-semibold text-lg">
+                            <div className="text-[var(--pg-primary)] font-semibold text-lg">
                                 My Information
                             </div>
                             <div className="flex items-center gap-4">
@@ -156,38 +152,32 @@ export function UserSection() {
                             </div>
                         </div>
 
-                        <hr className="w-full border-dashed border-indigo-200 mb-4" />
+                        <hr className="w-full border-dashed border-[var(--pg-line)] mb-4" />
 
                         <div className="flex flex-col gap-3 text-gray-600">
                             <div className="flex justify-between flex-wrap">
-                                <span className="font-bold">Phone</span>
+                                <span className="font-bold">연락처</span>
                                 <span className="font-medium break-words">
                                     {formatPhone(phone)}
                                 </span>
                             </div>
                             <div className="flex justify-between flex-wrap">
-                                <span className="font-bold">Birth</span>
+                                <span className="font-bold">생일</span>
                                 <span className="font-medium break-words">
                                     {formatDate(user.birthDate)}
                                 </span>
                             </div>
                             <div className="flex justify-between flex-wrap">
-                                <span className="font-bold">Address</span>
+                                <span className="font-bold">주소</span>
                                 <span className="font-medium break-words">{address}</span>
                             </div>
                             <div className="flex justify-between flex-wrap">
-                                <span className="font-bold">Created At</span>
+                                <span className="font-bold">가입일</span>
                                 <span className="font-medium break-words">
                                     {formatDate(user.createdAt)}
                                 </span>
                             </div>
-                            <Link to={`/mypage/deliveryInfo/${user.id}`}>
-                                <div className="flex justify-end">
-                                    <button className="bg-indigo-400 text-white rounded-md px-1 py-0.5 hover:bg-indigo-500 cursor-pointer">
-                                        배송지 정보
-                                    </button>
-                                </div>
-                            </Link>
+                            <Link to={`/mypage/deliveryinfo/${user.id}`} className="pg-button pg-button-secondary">배송지 관리</Link>
                         </div>
                     </div>
                 </div>

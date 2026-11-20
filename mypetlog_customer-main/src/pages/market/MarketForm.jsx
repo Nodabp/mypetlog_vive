@@ -46,9 +46,9 @@ export default function MarketForm() {
         } catch (reason) { setError(marketError(reason)); }
         finally { setBusy(false); }
     };
-    if (!user?.id) return <div className="max-w-2xl mx-auto p-8"><Link to="/login" className="text-indigo-600 underline">로그인 후 판매글을 등록·수정할 수 있습니다.</Link></div>;
-    return <div className="max-w-2xl mx-auto px-4 py-8">
-        <Link to={id ? '/market/' + id : '/market'} className="text-indigo-600">← 돌아가기</Link>
+    if (!user?.id) return <div className="pg-page pg-form-page"><Link to="/login" className="text-[var(--pg-primary)] underline">로그인 후 판매글을 등록·수정할 수 있습니다.</Link></div>;
+    return <div className="pg-page pg-form-page">
+        <Link to={id ? '/market/' + id : '/market'} className="text-[var(--pg-primary)]">← 돌아가기</Link>
         <h1 className="text-3xl font-bold my-6">{id ? '판매글 수정' : '판매글 등록'}</h1>
         {error && <p role="alert" className="p-4 rounded-lg bg-red-50 text-red-800 mb-5">{error}</p>}
         {loading ? <p role="status">판매글을 불러오는 중입니다.</p> : allowed && (!id || Number(ownerId) === Number(user.id)) && <form onSubmit={submit} className="space-y-5">
@@ -58,7 +58,7 @@ export default function MarketForm() {
             <label className="block font-medium">상품 설명<textarea name="description" rows={7} maxLength={4000} value={form.description} onChange={change} className="block w-full border border-gray-300 rounded-lg p-3 mt-2"/></label>
             {id && (['ACTIVE', 'HIDDEN'].includes(form.status) ? <label className="block font-medium">공개 여부<select name="status" value={form.status} onChange={change} className="block w-full border border-gray-300 rounded-lg p-3 mt-2"><option value="ACTIVE">공개</option><option value="HIDDEN">숨김</option></select></label> : <p>{PRODUCT_STATUS[form.status]} 상품입니다. 예약·완료는 받은 요청 화면에서 처리해 주세요.</p>)}
             <PhotoPicker files={files} onChange={setFiles} disabled={busy} label="상품 사진"/>
-            <button disabled={busy} className="bg-indigo-600 text-white rounded-lg px-6 py-3 disabled:opacity-50">{busy ? '저장 중…' : '판매글 저장'}</button>
+            <button disabled={busy} className="bg-[var(--pg-primary)] text-white rounded-lg px-6 py-3 disabled:opacity-50">{busy ? '저장 중…' : '판매글 저장'}</button>
         </form>}
     </div>;
 }

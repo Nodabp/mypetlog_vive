@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import PlaygroundDialog from '../common/PlaygroundDialog.jsx';
 import {getMaxUsablePoints, normalizeUsedPoints, getCouponDiscount, isCouponEligible, buildPaymentOptions} from '../../pages/shop/paymentOptions.js';
 
 export default function PaymentModal({
@@ -7,11 +8,12 @@ export default function PaymentModal({
                                          point = { balance: 0 },
                                          couponList = [],
                                          originalAmount = 0,
-                                         orderResult,
+                                         busy = false,
                                      }) {
 
     const [rawInput, setRawInput] = useState(""); // 입력된 값 그대로
     const [selectedCouponId, setSelectedCouponId] = useState();
+    const pending = useRef(false);
 
     // 슬라이더 변경
     const handleSliderChange = (e) => {
@@ -33,14 +35,15 @@ export default function PaymentModal({
     // 최종 결제 금액
     const finalAmount = Math.max(originalAmount - usedPoints - couponDiscount, 0);
 
-    const handleFinalSubmit = () => {
-        if (!couponValid) return;
-        onSubmit(buildPaymentOptions(selectedCoupon, originalAmount, point?.balance ?? 0, rawInput));
+    const handleFinalSubmit = async () => {
+        if (!couponValid || busy || pending.current) return;
+        pending.current = true;
+        try {await onSubmit(buildPaymentOptions(selectedCoupon, originalAmount, point?.balance ?? 0, rawInput));}
+        finally {pending.current = false;}
     };
     return (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg shadow-lg p-6 w-full max-w-md border border-gray-300">
-                <h2 className="text-xl font-bold mb-4">결제 옵션 선택</h2>
+        <PlaygroundDialog title="주문 할인 확인" onClose={onClose} busy={busy}>
+            <fieldset disabled={busy} className="pg-dialog-form">
 
                 {/* 포인트 입력 */}
                 <div className="mb-4">
@@ -51,9 +54,10 @@ export default function PaymentModal({
                         </span>
                     </p>
 
-                    <label className="block mb-1 font-semibold">사용할 포인트</label>
+                    <label htmlFor="order-points" className="block mb-1 font-semibold">사용할 포인트</label>
                     <input
                         type="text"
+                        id="order-points"
                         inputMode="numeric"
                         value={rawInput}
                         onChange={(e) => setRawInput(e.target.value)}
@@ -64,12 +68,13 @@ export default function PaymentModal({
                     {/* 슬라이더 */}
                     <input
                         type="range"
+                        aria-label="사용할 포인트 조절"
                         min={0}
                         max={maxUsablePoints}
                         step={1000}
                         value={usedPoints}
                         onChange={handleSliderChange}
-                        className="w-full accent-indigo-500"
+                        className="w-full accent-[var(--pg-primary)]"
                     />
 
                     <p className="text-xs text-gray-500 mt-1">
@@ -79,8 +84,9 @@ export default function PaymentModal({
 
                 {/* 쿠폰 선택 */}
                 <div className="mb-4">
-                    <label className="block mb-1 font-semibold">쿠폰 선택</label>
+                    <label htmlFor="order-coupon" className="block mb-1 font-semibold">쿠폰 선택</label>
                     <select
+                        id="order-coupon"
                         value={selectedCouponId ?? 0}
                         onChange={(e) =>
                             setSelectedCouponId(Number(e.target.value) || undefined)
@@ -104,9 +110,10 @@ export default function PaymentModal({
                     <p>- 쿠폰 할인: {couponDiscount.toLocaleString()} 원</p>
                     <p>- 포인트 사용: {usedPoints.toLocaleString()} 원</p>
                     <p className="font-bold text-lg mt-2">
-                        최종 결제 금액: {finalAmount.toLocaleString()} 원
+                        주문 예상 금액: {finalAmount.toLocaleString()} 원
                     </p>
                 </div>
+                <p className="ps-hint">주문을 생성한 뒤 서버가 확인한 최종 금액으로 결제를 준비합니다.</p>
 
                 {/* 버튼 영역 */}
                 <div className="flex justify-end gap-2">
@@ -118,13 +125,13 @@ export default function PaymentModal({
                     </button>
                     <button
                         onClick={handleFinalSubmit}
-                        disabled={!couponValid}
-                        className="px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600 transition"
+                        disabled={!couponValid || busy}
+                        className="px-4 py-2 bg-[var(--pg-primary)] text-white rounded hover:bg-[var(--pg-primary)] transition"
                     >
-                        결제하기
+                        {busy ? '주문 생성 중…' : '주문 생성 후 결제로'}
                     </button>
                 </div>
-            </div>
-        </div>
+            </fieldset>
+        </PlaygroundDialog>
     );
 }

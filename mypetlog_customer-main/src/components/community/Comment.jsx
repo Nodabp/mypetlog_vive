@@ -33,7 +33,7 @@ function Comment({
                         isEditing ? (
                             <>
                                 <button onClick={onEditSave}
-                                        className="bg-indigo-400 px-2 py-1 text-white text-sm rounded-md hover:bg-indigo-500">저장
+                                        className="bg-[var(--pg-primary)] px-2 py-1 text-white text-sm rounded-md hover:bg-[var(--pg-primary)]">저장
                                 </button>
                                 <button onClick={onEditCancel}
                                         className="bg-gray-400 px-2 py-1 text-white text-sm rounded-md hover:bg-gray-500">취소
@@ -42,7 +42,7 @@ function Comment({
                         ) : (
                             <>
                                 <button onClick={onEditStart}
-                                        className="bg-indigo-200 px-2 py-1 text-gray-500 text-sm rounded-md hover:bg-indigo-400 hover:text-gray-900">수정
+                                        className="bg-[var(--pg-soft)] px-2 py-1 text-gray-500 text-sm rounded-md hover:bg-[var(--pg-primary)] hover:text-gray-900">수정
                                 </button>
                                 <button onClick={onDeleteClick}
                                         className="bg-red-200 px-2 py-1 text-gray-500 text-sm rounded-md hover:bg-red-400 hover:text-gray-900">삭제

@@ -92,35 +92,35 @@ export default function AddDelivery() {
 
     if (!user) return <Navigate to="/login" replace/>;
     return (
-        <div className="container mx-auto px-4 sm:px-6 lg:px-20 mb-10 pt-10">
+        <div className="pg-page">
             <h1 className="text-4xl font-extrabold text-center mb-10">배송지 추가</h1>
 
-            <div className="bg-white rounded-2xl shadow-lg max-w-3xl mx-auto p-6 sm:p-8 hover:shadow-xl transition">
+            <div className="bg-white rounded-2xl shadow-none max-w-3xl mx-auto p-6 sm:p-8 hover:shadow-xl transition">
                 <div className="divide-y divide-gray-300">
 
                     {/* 주문자 */}
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center py-4">
                         <label className="w-full md:w-32 font-semibold text-gray-600 text-lg mb-2 md:mb-0">주문자</label>
-                        <input
+                        <input aria-label="수령인 이름"
                             type="text"
                             name="receiverName"
                             value={form.receiverName}
                             onChange={handleChange}
                             placeholder="주문자 이름 입력"
-                            className="w-full md:w-2/3 p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
+                            className="w-full md:w-2/3 p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--pg-primary)] bg-white"
                         />
                     </div>
 
                     {/* 휴대폰 */}
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center py-4">
                         <label className="w-full md:w-32 font-semibold text-gray-600 text-lg mb-2 md:mb-0">휴대폰 번호</label>
-                        <input
+                        <input aria-label="휴대폰 번호"
                             type="text"
                             name="receiverPhone"
                             value={form.receiverPhone}
                             onChange={handleChange}
                             placeholder="010-1234-5678"
-                            className="w-full md:w-2/3 p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
+                            className="w-full md:w-2/3 p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--pg-primary)] bg-white"
                         />
                     </div>
 
@@ -128,7 +128,7 @@ export default function AddDelivery() {
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center py-4 gap-2">
                         <label className="w-full md:w-32 font-semibold text-gray-600 text-lg mb-2 md:mb-0">도로명 주소</label>
                         <div className="flex flex-col sm:flex-row w-full md:w-2/3 gap-2">
-                            <input
+                            <input aria-label="도로명 주소"
                                 type="text"
                                 value={`${form.state} ${form.city} ${form.street}`}
                                 readOnly
@@ -141,39 +141,39 @@ export default function AddDelivery() {
                     {/* 상세주소 */}
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center py-4">
                         <label className="w-full md:w-32 font-semibold text-gray-600 text-lg mb-2 md:mb-0">상세주소</label>
-                        <input
+                        <input aria-label="상세 주소"
                             type="text"
                             name="detailAddress"
                             value={form.detailAddress}
                             onChange={handleChange}
                             placeholder="상세주소 입력"
-                            className="w-full md:w-2/3 p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
+                            className="w-full md:w-2/3 p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--pg-primary)] bg-white"
                         />
                     </div>
 
                     {/* 우편번호 */}
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center py-4">
                         <label className="w-full md:w-32 font-semibold text-gray-600 text-lg mb-2 md:mb-0">우편번호</label>
-                        <input
+                        <input aria-label="우편번호"
                             type="text"
                             name="zipCode"
                             value={form.zipCode}
                             onChange={handleChange}
                             placeholder="우편번호 입력"
-                            className="w-full md:w-2/3 p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
+                            className="w-full md:w-2/3 p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--pg-primary)] bg-white"
                         />
                     </div>
 
                     {/* 요청사항 */}
                     <div className="flex flex-col md:flex-row justify-between items-start py-4">
                         <label className="w-full md:w-32 font-semibold text-gray-600 text-lg mb-2 md:mb-0">요청사항</label>
-                        <textarea
+                        <textarea aria-label="배송 메모"
                             name="deliveryMemo"
                             value={form.deliveryMemo}
                             onChange={handleChange}
                             placeholder="요청사항 입력"
                             rows={3}
-                            className="w-full md:w-2/3 p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none bg-white"
+                            className="w-full md:w-2/3 p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--pg-primary)] resize-none bg-white"
                         />
                     </div>
                 </div>
@@ -185,7 +185,7 @@ export default function AddDelivery() {
                     <button
                         onClick={handleSubmit}
                         disabled={submitting}
-                        className="w-full sm:w-auto px-10 py-3 bg-indigo-500 text-white font-semibold rounded-xl shadow-lg hover:bg-indigo-600 transition-all cursor-pointer"
+                        className="w-full sm:w-auto px-10 py-3 bg-[var(--pg-primary)] text-white font-semibold rounded-xl shadow-none hover:bg-[var(--pg-primary)] transition-all cursor-pointer"
                     >
                         배송지 등록
                     </button>

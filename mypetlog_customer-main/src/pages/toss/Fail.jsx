@@ -47,15 +47,15 @@ function PaymentResult({orderId, userId}) {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center">
-            <div className="bg-white rounded-lg shadow-lg p-8 w-full max-w-md text-center">
+        <div className="pg-page pg-form-page">
+            <div className="pg-panel text-center">
                 <h1 className="text-2xl font-bold mb-4">{progress?.processed ? "결제 완료가 확인되었습니다" : "결제 상태를 확인해 주세요"}</h1>
                 <p className="text-lg mb-6" role="alert">{message}</p>
                 {validOrder && <div className="flex justify-center gap-2 mb-4">
                     <button type="button" disabled={busy} className="border rounded px-3 py-2 disabled:opacity-50" onClick={() => refresh()}>상태 새로고침</button>
                     {progress?.canReconcile && <button type="button" disabled={busy} className="border rounded px-3 py-2 disabled:opacity-50" onClick={() => refresh(true)}>결제 결과 조회</button>}
                 </div>}
-                <button type="button" className="rounded bg-black text-white px-4 py-2" onClick={() => navigate(orderDetailPath(orderId))}>{validOrder ? "주문 상세 보기" : "주문 내역 보기"}</button>
+                <button type="button" className="pg-button" onClick={() => navigate(orderDetailPath(orderId))}>{validOrder ? "주문 상세 보기" : "주문 내역 보기"}</button>
             </div>
         </div>
     );

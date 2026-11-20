@@ -21,7 +21,7 @@ export default function CommentPagination({
                 <button
                     key={p}
                     onClick={() => movePage(p)}
-                    className={`px-2 py-1 sm:px-3 sm:py-1 border rounded cursor-pointer text-xs sm:text-sm ${p === commentPage ? "bg-indigo-500 text-white" : "bg-white text-gray-700"}`}
+                    className={`px-2 py-1 sm:px-3 sm:py-1 border rounded cursor-pointer text-xs sm:text-sm ${p === commentPage ? "bg-[var(--pg-primary)] text-white" : "bg-white text-gray-700"}`}
                 >
                     {p + 1}
                 </button>

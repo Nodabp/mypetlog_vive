@@ -34,10 +34,10 @@ function TermsOfUse() {
     const isRequiredChecked = checked.terms && checked.privacy;
 
     return (
-        <div className="max-w-screen-md mx-auto px-4 py-8">
+        <div className="pg-page pg-form-page">
             <h1 className="text-3xl font-bold text-center mb-8">이용약관</h1>
 
-            <div className="bg-white rounded-lg shadow-lg p-6 space-y-6">
+            <div className="bg-white rounded-lg shadow-none p-6 space-y-6">
                 <label className="flex items-center gap-3">
                     <input
                         type="checkbox"
@@ -72,7 +72,7 @@ function TermsOfUse() {
                         disabled={!isRequiredChecked}
                         className={`w-full py-3 rounded text-lg font-semibold transition t ${
                             isRequiredChecked
-                                ? "bg-indigo-500 text-white hover:bg-indigo-700"
+                                ? "bg-[var(--pg-primary)] text-white hover:bg-[var(--pg-primary)]"
                                 : "bg-gray-300 text-gray-500 cursor-not-allowed"
                         }`}
                     >

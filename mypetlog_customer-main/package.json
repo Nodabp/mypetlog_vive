@@ -9,7 +9,7 @@
     "npm": ">=12.2.2 <13"
   },
   "scripts": {
-    "test:auth": "node --test tests/auth-client.test.mjs tests/checkout-session.test.mjs",
+    "test:auth": "node --test tests/auth-client.test.mjs tests/checkout-session.test.mjs tests/cart-model.test.mjs",
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",

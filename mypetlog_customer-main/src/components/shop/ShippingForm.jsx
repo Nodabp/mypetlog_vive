@@ -61,7 +61,7 @@ export default function ShippingForm({ form, setForm, addressList = [] }) {
             {/* 드롭다운 (주소 리스트가 있을 경우만 표시) */}
             {addressList.length > 0 && (
                 <div className="mb-4">
-                    <select
+                    <select aria-label="저장된 배송지 선택"
                         onChange={(e) => handleSelectAddress(e.target.value)}
                         className="w-full border border-gray-300 rounded px-3 py-2"
                         defaultValue=""
@@ -77,7 +77,7 @@ export default function ShippingForm({ form, setForm, addressList = [] }) {
             )}
 
             <div className="space-y-4">
-                <input
+                <input aria-label="수령인 이름"
                     type="text"
                     name="receiverName"
                     value={form.receiverName}
@@ -85,7 +85,7 @@ export default function ShippingForm({ form, setForm, addressList = [] }) {
                     className="w-full border border-gray-300 rounded px-3 py-2"
                     placeholder="수령인 이름"
                 />
-                <input
+                <input aria-label="휴대폰 번호"
                     type="text"
                     name="receiverPhone"
                     value={form.receiverPhone}
@@ -94,7 +94,7 @@ export default function ShippingForm({ form, setForm, addressList = [] }) {
                     placeholder="연락처"
                 />
                 <div className="flex gap-2">
-                    <input
+                    <input aria-label="우편번호"
                         type="text"
                         name="zipCode"
                         value={form.shippingAddress.zipCode}
@@ -104,7 +104,7 @@ export default function ShippingForm({ form, setForm, addressList = [] }) {
                     />
                     <AddressSearch onComplete={handleAddressComplete} />
                 </div>
-                <input
+                <input aria-label="시·도"
                     type="text"
                     name="state"
                     value={form.shippingAddress.state}
@@ -112,7 +112,7 @@ export default function ShippingForm({ form, setForm, addressList = [] }) {
                     className="w-full border border-gray-300 rounded px-3 py-2"
                     placeholder="시/도"
                 />
-                <input
+                <input aria-label="시·군·구"
                     type="text"
                     name="city"
                     value={form.shippingAddress.city}
@@ -120,7 +120,7 @@ export default function ShippingForm({ form, setForm, addressList = [] }) {
                     className="w-full border border-gray-300 rounded px-3 py-2"
                     placeholder="시/군/구"
                 />
-                <input
+                <input aria-label="상세 주소"
                     type="text"
                     name="street"
                     value={form.shippingAddress.street}
@@ -128,7 +128,7 @@ export default function ShippingForm({ form, setForm, addressList = [] }) {
                     className="w-full border border-gray-300 rounded px-3 py-2"
                     placeholder="상세 주소"
                 />
-                <textarea
+                <textarea aria-label="배송 메모"
                     name="deliveryMemo"
                     value={form.deliveryMemo}
                     onChange={handleChange}

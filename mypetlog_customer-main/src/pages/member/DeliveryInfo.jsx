@@ -39,9 +39,9 @@ export default function DeliveryInfo() {
     }
     if (!user) return <Navigate to="/login" replace/>;
     if (!ownsPage) return <div role="alert">본인의 배송지만 조회할 수 있습니다. <Link to="/mypage">마이페이지로</Link></div>;
-    return <div className="container mx-auto px-4 sm:px-6 lg:px-50 mb-10 pt-10">
+    return <div className="pg-page">
         <h1 className="text-4xl font-extrabold text-center mb-8">배송지 정보</h1>
-        <div className="flex justify-end mb-4"><Link to="/mypage/adddelivery" className="bg-indigo-400 text-white px-4 py-2 rounded-md">배송지 추가</Link></div>
+        <div className="flex justify-end mb-4"><Link to="/mypage/adddelivery" className="bg-[var(--pg-primary)] text-white px-4 py-2 rounded-md">배송지 추가</Link></div>
         {loading && <p role="status">배송지를 불러오는 중입니다.</p>}
         {failed && <div role="alert">배송지를 불러오지 못했습니다. <button onClick={()=>fetchAddresses().catch(()=>{})}>다시 불러오기</button></div>}
         {!loading && !failed && addresses.length===0 && <p className="text-center text-gray-500">등록된 배송지가 없습니다.</p>}

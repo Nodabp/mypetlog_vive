@@ -296,7 +296,7 @@ export default function Board() {
 
     // 🔹 렌더링
     return (
-        <div className="container mx-auto px-4 sm:px-6 lg:px-20 mb-10 pt-4">
+        <div className="pg-page pg-form-page">
             {loadingPost ? (
                 <PostSpinner />
             ) : errorPost ? (
@@ -304,11 +304,11 @@ export default function Board() {
             ) : (
                 <>
                     {/* 상단 네비 */}
-                    <h1 className="font-extrabold text-2xl flex items-center gap-2">
+                    <div className="ps-back">
                         <Link to="/community" className="flex items-center gap-2 hover:text-gray-600">
                             <FaComments /> 커뮤니티
                         </Link>
-                    </h1>
+                    </div>
                     <p className="font-medium h-10">"함께 나누는 반려의 이야기"</p>
 
                     {/* 글 헤더 */}
@@ -319,7 +319,7 @@ export default function Board() {
                         LikesSpinner={LikesSpinner}
                     />
 
-                    <hr className="text-gray-200 border-t-2" />
+                    <hr className="text-white border-t-2" />
 
                     {/* 이미지 */}
                     {loadingImages ? (
@@ -334,20 +334,18 @@ export default function Board() {
                     <div className="pt-6 whitespace-pre-line">{post.content}</div>
 
                     {/* 좋아요 */}
-                    <PostLikeCount likeCount={likeCount} isLike={isLike} toggleLike={toggleLike} />
+                    <PostLikeCount likeCount={likeCount} isLike={isLike} toggleLike={toggleLike} busy={loadingLike}/>
 
                     {/* 글 수정 버튼 */}
                     {user?.id === post.authorId && (
                         <div className="flex justify-end pt-10">
-                            <Link to={`/community/modifyPage/${post.id}`}>
-                                <button className="bg-indigo-500 p-1 rounded-md text-white text-sm hover:bg-indigo-700">
+                            <Link to={`/community/modifypage/${post.id}`} className="pg-button">
                                     글 수정
-                                </button>
                             </Link>
                         </div>
                     )}
 
-                    <hr className="mt-10 text-gray-200 border-t-2" />
+                    <hr className="mt-10 text-white border-t-2" />
 
                     {/* 댓글 */}
                     <div className="flex items-center gap-2 mt-4 text-xl text-gray-600">

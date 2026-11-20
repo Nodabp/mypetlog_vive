@@ -5,8 +5,9 @@ import {useUserStore} from '../../hooks/store/useUserStore.js';
 import {listMarket, changeMarketTrade, marketError} from '../../api/marketApi/marketApi.js';
 
 import {PRODUCT_STATUS, TRADE_STATUS, won} from './marketFormat.js';
+import ShopMedia from '../../components/shop/ShopMedia.jsx';
 const views = {all: '전체 상품', mine: '내 판매글', favorites: '찜한 상품', buying: '구매 요청', selling: '받은 요청'};
-const button = 'rounded-lg border border-gray-300 px-4 py-2 disabled:opacity-50 hover:bg-indigo-50';
+const button = 'rounded-lg border border-gray-300 px-4 py-2 disabled:opacity-50 hover:bg-[var(--pg-soft)]';
 
 export default function Market() {
     const user = useUserStore(state => state.user);
@@ -48,13 +49,13 @@ export default function Market() {
         finally { setBusy(false); }
     };
     const currentData = loadedKey === dataKey ? data : null;
-    return <div className="container mx-auto px-4 sm:px-6 lg:px-20 py-8">
+    return <div className="pg-page">
         <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-            <div><h1 className="text-3xl font-bold">중고거래</h1><p className="text-gray-600 mt-2">반려생활 용품을 이웃과 나누세요. 판매자와 직접 만나 거래합니다.</p></div>
-            <Link className="rounded-lg bg-indigo-600 text-white px-5 py-3" to={user?.id ? '/market/new' : '/login'}>판매글 등록</Link>
+            <div><p className="pg-eyebrow">A LITTLE CLOSER, TOGETHER</p><h1>동네마켓</h1><p className="text-gray-600 mt-2">반려생활 용품을 이웃과 나누세요. 판매자와 직접 만나 거래합니다.</p></div>
+            <Link className="rounded-lg bg-[var(--pg-primary)] text-white px-5 py-3" to={user?.id ? '/market/new' : '/login'}>판매글 등록</Link>
         </div>
         <nav aria-label="중고거래 목록" className="flex flex-wrap gap-2 mb-6">
-            {Object.entries(views).map(([key, label]) => <button key={key} onClick={() => move(key)} aria-current={key === view ? 'page' : undefined} className={button + (key === view ? ' bg-indigo-600 text-white' : '')}>{label}</button>)}
+            {Object.entries(views).map(([key, label]) => <button key={key} onClick={() => move(key)} aria-current={key === view ? 'page' : undefined} className={button + (key === view ? ' bg-[var(--pg-primary)] text-white' : '')}>{label}</button>)}
         </nav>
         {view === 'all' && <form className="flex gap-2 mb-6" onSubmit={event => { event.preventDefault(); move('all', 1, draft); }}>
             <label htmlFor="market-search" className="sr-only">상품 제목 검색</label>
@@ -62,17 +63,17 @@ export default function Market() {
             <button className={button}>검색</button>
         </form>}
         {error && !pending && <div role="alert" className="rounded-lg bg-red-50 p-4 mb-4 text-red-800">{error} <button className="underline ml-2" onClick={() => setRevision(value => value + 1)}>다시 조회</button></div>}
-        {privateView && !user?.id ? <p className="py-12 text-center"><Link className="text-indigo-600 underline" to="/login">로그인</Link> 후 확인할 수 있습니다.</p>
+        {privateView && !user?.id ? <p className="py-12 text-center"><Link className="text-[var(--pg-primary)] underline" to="/login">로그인</Link> 후 확인할 수 있습니다.</p>
             : loading ? <p role="status" className="py-12 text-center">목록을 불러오는 중입니다.</p>
             : currentData?.content.length === 0 ? <p className="py-12 text-center text-gray-500">표시할 내역이 없습니다.</p>
-            : <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{currentData?.content.map(item => {
+            : <div className="pg-market-grid">{currentData?.content.map(item => {
                 const trade = view === 'buying' || view === 'selling';
                 const id = trade ? item.transactionId : (item.id || item.productId);
                 const productId = trade ? item.productId : id;
-                return <article key={id} className="border border-gray-200 rounded-xl overflow-hidden bg-white">
-                    {!trade && (item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" className="w-full h-44 object-cover" loading="lazy"/> : <div className="h-36 bg-indigo-50 flex items-center justify-center text-indigo-400">등록된 사진 없음</div>)}
-                    <div className="p-5">
-                        <p className="text-sm text-indigo-700 mb-2">{trade ? TRADE_STATUS[item.status] : PRODUCT_STATUS[item.status]}</p>
+                return <article key={id} className="pg-market-card">
+                    {!trade && <Link to={'/market/' + productId} className="pg-market-image" aria-label={`${item.title} 상세 보기`}><ShopMedia src={item.thumbnailUrl} name={item.title}/></Link>}
+                    <div className="pg-market-info">
+                        <p className="pg-market-status">{trade ? TRADE_STATUS[item.status] : PRODUCT_STATUS[item.status]}</p>
                         <Link to={'/market/' + productId} className="font-semibold text-lg break-words hover:underline">{item.title || item.productTitle}</Link>
                         <p className="font-bold text-xl mt-3">{won(trade ? item.agreedPrice : item.price)}</p>
                         {trade && <><p className="text-sm text-gray-600 mt-3">{view === 'selling' ? '구매자: ' + item.buyerName : '판매자: ' + item.sellerName}</p><p className="text-sm whitespace-pre-wrap break-words mt-2">{item.note}</p><p className="text-sm text-gray-500 mt-2">상품: {PRODUCT_STATUS[item.productStatus]}</p></>}

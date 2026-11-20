@@ -6,7 +6,7 @@ import {useUserStore} from '../../hooks/store/useUserStore.js';
 import * as api from '../../api/marketApi/marketApi.js';
 import {PRODUCT_STATUS, won} from './marketFormat.js';
 
-const button = 'rounded-lg border border-gray-300 px-4 py-2 hover:bg-indigo-50 disabled:opacity-50';
+const button = 'rounded-lg border border-gray-300 px-4 py-2 hover:bg-[var(--pg-soft)] disabled:opacity-50';
 export default function MarketDetail() {
     const {id} = useParams();
     const location = useLocation();
@@ -66,13 +66,13 @@ export default function MarketDetail() {
         if (!editText.trim()) return;
         act(async () => { await api.editMarketComment(editing, editText.trim()); setEditing(null); }, '댓글을 수정했습니다.');
     };
-    return <div className="max-w-4xl mx-auto px-4 py-8">
-        <Link to="/market" className="text-indigo-600">← 중고거래 목록</Link>
-        {notice && <p role="status" className="bg-indigo-50 rounded-lg p-4 mt-5">{notice}</p>}
+    return <div className="pg-page pg-form-page">
+        <Link to="/market" className="text-[var(--pg-primary)]">← 중고거래 목록</Link>
+        {notice && <p role="status" className="bg-[var(--pg-soft)] rounded-lg p-4 mt-5">{notice}</p>}
         {error && !pending && <div role="alert" className="bg-red-50 text-red-800 p-4 rounded-lg mt-5">{error} <button onClick={() => { setPending(null); setRevision(value => value + 1); }} className="underline">다시 조회</button></div>}
         {loading ? <p role="status" className="py-12">판매글을 불러오는 중입니다.</p> : product && (product.status !== 'HIDDEN' || own) && <>
             <div className="flex flex-wrap justify-between items-start gap-4 mt-6">
-                <div><p className="text-indigo-700">{PRODUCT_STATUS[product.status]}</p><h1 className="text-3xl font-bold mt-2 break-words">{product.title}</h1><p className="text-gray-600 mt-2">판매자 {product.sellerName}</p></div>
+                <div><p className="text-[var(--pg-primary)]">{PRODUCT_STATUS[product.status]}</p><h1 className="text-3xl font-bold mt-2 break-words">{product.title}</h1><p className="text-gray-600 mt-2">판매자 {product.sellerName}</p></div>
                 {own && <div className="flex flex-wrap gap-2"><Link className={button} to={'/market/' + id + '/edit'}>수정</Link><button disabled={busy} className={button} onClick={() => setPending({type: 'product', label: '판매글을 삭제'})}>삭제</button><Link className={button} to="/market?view=selling&page=1">받은 요청</Link></div>}
             </div>
             {images.length > 0 && <div className="grid sm:grid-cols-2 gap-3 mt-6">{images.map((image, index) => <img key={image.id || image.storagePath} src={image.publicUrl} alt={'상품 사진 ' + (index + 1)} className="w-full rounded-xl object-contain max-h-96 bg-gray-50"/>)}</div>}
@@ -81,13 +81,13 @@ export default function MarketDetail() {
             <p className="text-sm text-gray-500 mt-3">상품 상태: {{NEW: '새 상품', LIKE_NEW: '거의 새 상품', USED: '사용한 상품'}[product.conditionGrade] || '미입력'} · 판매자와 직접 거래하며 앱 결제를 진행하지 않습니다.</p>
             {user?.id ? <div className="mt-6 space-y-4">
                 {!own && <button disabled={busy} className={button} aria-pressed={favorite} onClick={() => act(() => api.setMarketFavorite(id, !favorite), favorite ? '찜을 취소했습니다.' : '찜했습니다.')}>{favorite ? '찜 취소' : '찜하기'}</button>}
-                {!own && product.status === 'ACTIVE' && <section className="p-5 rounded-xl bg-indigo-50"><h2 className="font-bold">직거래 요청</h2><label className="block text-sm mt-3">판매자에게 남길 말<textarea maxLength={400} rows={3} value={note} onChange={event => setNote(event.target.value)} className="w-full border border-gray-300 rounded-lg p-3 bg-white mt-2"/></label><button disabled={busy} className={button + ' mt-3'} onClick={() => setPending({type: 'request', label: '이 상품의 직거래를 요청'})}>거래 요청</button><p className="text-sm text-gray-600 mt-3">판매자가 예약을 확정합니다. 내 구매 요청에서 취소할 수 있습니다.</p></section>}
+                {!own && product.status === 'ACTIVE' && <section className="p-5 rounded-xl bg-[var(--pg-soft)]"><h2 className="font-bold">직거래 요청</h2><label className="block text-sm mt-3">판매자에게 남길 말<textarea maxLength={400} rows={3} value={note} onChange={event => setNote(event.target.value)} className="w-full border border-gray-300 rounded-lg p-3 bg-white mt-2"/></label><button disabled={busy} className={button + ' mt-3'} onClick={() => setPending({type: 'request', label: '이 상품의 직거래를 요청'})}>거래 요청</button><p className="text-sm text-gray-600 mt-3">판매자가 예약을 확정합니다. 내 구매 요청에서 취소할 수 있습니다.</p></section>}
                 {own && <section className="border border-gray-200 rounded-xl p-5"><h2 className="font-bold">상품 사진 관리</h2><div className="mt-3"><PhotoPicker files={files} onChange={setFiles} disabled={busy} label="추가할 사진"/></div><div className="flex flex-wrap gap-2 mt-4"><button disabled={busy || files.length === 0} className={button} onClick={() => act(async () => { await api.uploadMarketImages(id, files); setFiles([]); }, '사진을 추가했습니다.')}>선택한 사진 추가</button>{images.length > 0 && <button disabled={busy} className={button} onClick={() => setPending({type: 'images', label: '상품 사진 전체를 삭제'})}>사진 전체 삭제</button>}</div></section>}
-            </div> : <p className="mt-6"><Link className="text-indigo-600 underline" to="/login">로그인</Link> 후 찜·거래 요청·댓글을 이용할 수 있습니다.</p>}
+            </div> : <p className="mt-6"><Link className="text-[var(--pg-primary)] underline" to="/login">로그인</Link> 후 찜·거래 요청·댓글을 이용할 수 있습니다.</p>}
             <section className="mt-10"><h2 className="text-xl font-bold">댓글 {comments?.totalElements || 0}개</h2>
                 {user?.id && <form onSubmit={sendComment} className="my-5"><label className="block">댓글 작성<textarea required maxLength={1000} rows={3} value={content} onChange={event => setContent(event.target.value)} className="w-full border border-gray-300 rounded-lg p-3 mt-2"/></label><button disabled={busy || !content.trim()} className={button + ' mt-2'}>댓글 등록</button></form>}
                 <ul className="divide-y divide-gray-200">{comments?.content.map(comment => <li key={comment.id} className="py-4"><p className="font-semibold">{comment.authorName}</p>{editing === comment.id ? <div><label className="sr-only" htmlFor="market-edit-comment">수정할 댓글</label><textarea id="market-edit-comment" maxLength={1000} value={editText} onChange={event => setEditText(event.target.value)} className="border border-gray-300 w-full rounded-lg p-3 mt-2"/><button disabled={busy || !editText.trim()} className={button} onClick={saveComment}>저장</button><button disabled={busy} className={button + ' ml-2'} onClick={() => setEditing(null)}>취소</button></div> : <p className="whitespace-pre-wrap break-words mt-2">{comment.content}</p>}
-                    {Number(comment.authorId) === Number(user?.id) && editing !== comment.id && <div className="flex gap-3 mt-2"><button disabled={busy} className="text-sm text-indigo-600" onClick={() => { setEditing(comment.id); setEditText(comment.content); }}>수정</button><button disabled={busy} className="text-sm text-red-700" onClick={() => setPending({type: 'comment', id: comment.id, label: '댓글을 삭제'})}>삭제</button></div>}</li>)}</ul>
+                    {Number(comment.authorId) === Number(user?.id) && editing !== comment.id && <div className="flex gap-3 mt-2"><button disabled={busy} className="text-sm text-[var(--pg-primary)]" onClick={() => { setEditing(comment.id); setEditText(comment.content); }}>수정</button><button disabled={busy} className="text-sm text-red-700" onClick={() => setPending({type: 'comment', id: comment.id, label: '댓글을 삭제'})}>삭제</button></div>}</li>)}</ul>
                 {comments?.totalPages > 1 && <div className="flex gap-4 justify-center mt-5"><button disabled={commentPage <= 1} className={button} onClick={() => setCommentPage(value => value - 1)}>이전 댓글</button><span>{commentPage} / {comments.totalPages}</span><button disabled={commentPage >= comments.totalPages} className={button} onClick={() => setCommentPage(value => value + 1)}>다음 댓글</button></div>}
             </section>
         </>}

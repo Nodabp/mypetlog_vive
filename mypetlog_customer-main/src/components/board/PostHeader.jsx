@@ -7,7 +7,7 @@ export default function PostHeader({ post, likeCount, loadingLike, LikesSpinner 
     return (
         <>
             <div className="py-2 mb-2">
-                <span className="px-2 py-1 bg-indigo-500 text-gray-200 rounded text-xm">
+                <span className="px-2 py-1 bg-[var(--pg-primary)] text-white rounded text-xm">
                     {post.petTypesId && post.categoryMap?.[post.petTypesId]}
                 </span>
             </div>
@@ -16,7 +16,7 @@ export default function PostHeader({ post, likeCount, loadingLike, LikesSpinner 
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 pb-4 text-gray-500 text-sm">
                 <div className="flex gap-4 items-center">
                     <div className="flex gap-2 items-center">
-                        <FaCircleUser className="text-gray-400 text-xl" />
+                        <FaCircleUser className="text-[var(--pg-sub)] text-xl" />
                         {post.authorNickname}
                     </div>
                     <div>{post.createdAt && dayjs(post.createdAt).format("YYYY.MM.DD HH:mm")}</div>

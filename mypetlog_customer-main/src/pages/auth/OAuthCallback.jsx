@@ -49,7 +49,7 @@ const OAuthCallback = () => {
         fetchUser();
     }, [navigate]);
 
-    return <div>로그인 처리중...</div>;
+    return <div className="pg-auth"><h1 className="pg-auth-title">로그인 확인</h1><p role="status">로그인을 처리하고 있어요.</p></div>;
 };
 
 export default OAuthCallback;

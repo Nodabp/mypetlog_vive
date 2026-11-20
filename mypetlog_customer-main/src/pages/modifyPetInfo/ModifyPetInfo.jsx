@@ -144,36 +144,36 @@ export default function ModifyPetInfo() {
         <button onClick={()=>setReload(value=>value+1)}>다시 불러오기</button><Link to="/mypage">마이페이지로</Link></div>;
     if (loadingData) {
         return (
-            <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-20 text-center text-gray-500">
+            <div className="pg-page pg-form-page">
                 펫 정보를 불러오는 중...
             </div>
         );
     }
 
     return (
-        <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-8 pb-16">
+        <div className="pg-page">
             <h1 className="text-3xl font-bold mb-10 inline-block pb-2">펫 정보 수정</h1>
 
             {/* 이름 */}
             <section className="mb-10">
                 <h2 className="text-xl font-semibold mb-4 text-gray-700">이름</h2>
-                <input
+                <input aria-label="펫의 이름을 입력하세요"
                     type="text"
                     placeholder="펫의 이름을 입력하세요"
                     value={pet.name}
                     onChange={(e) => setPet({ ...pet, name: e.target.value })}
-                    className="w-full max-w-md p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none"
+                    className="w-full max-w-md p-3 border-2 border-[var(--pg-primary)] rounded-xl focus:ring-2 focus:ring-[var(--pg-primary)] outline-none"
                 />
             </section>
 
             {/* 생일 */}
             <section className="mb-10">
                 <h2 className="text-xl font-semibold mb-4 text-gray-700">생일</h2>
-                <input
+                <input aria-label="생일"
                     type="date"
                     value={pet.birthDate}
                     onChange={(e) => setPet({ ...pet, birthDate: e.target.value })}
-                    className="w-full p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none"
+                    className="w-full p-3 border-2 border-[var(--pg-primary)] rounded-xl focus:ring-2 focus:ring-[var(--pg-primary)] outline-none"
                 />
             </section>
 
@@ -187,8 +187,8 @@ export default function ModifyPetInfo() {
                             className={`flex items-center gap-2 px-6 py-3 rounded-xl border-2 cursor-pointer transition-all ${
                                 (pet.gender === "MALE" && g === "수컷") ||
                                 (pet.gender === "FEMALE" && g === "암컷")
-                                    ? "bg-indigo-500 border-indigo-500 text-white shadow-lg scale-105"
-                                    : "bg-white border-gray-300 text-gray-700 hover:bg-indigo-100"
+                                    ? "bg-[var(--pg-primary)] border-[var(--pg-primary)] text-white shadow-none scale-105"
+                                    : "bg-white border-gray-300 text-gray-700 hover:bg-[var(--pg-soft)]"
                             }`}
                         >
                             <input
@@ -202,7 +202,7 @@ export default function ModifyPetInfo() {
                                 onChange={() =>
                                     setPet({ ...pet, gender: g === "수컷" ? "MALE" : "FEMALE" })
                                 }
-                                className="hidden"
+                                className="sr-only"
                             />
                             <span className="font-medium">{g}</span>
                         </label>
@@ -213,35 +213,35 @@ export default function ModifyPetInfo() {
             {/* 마이크로칩 번호 */}
             <section className="mb-10">
                 <h2 className="text-xl font-semibold mb-4 text-gray-700">마이크로칩 번호</h2>
-                <input
+                <input aria-label="마이크로칩 번호를 입력하세요"
                     type="text"
                     placeholder="마이크로칩 번호를 입력하세요"
                     value={pet.microchipNumber}
                     onChange={(e) => setPet({ ...pet, microchipNumber: e.target.value })}
-                    className="w-full p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none"
+                    className="w-full p-3 border-2 border-[var(--pg-primary)] rounded-xl focus:ring-2 focus:ring-[var(--pg-primary)] outline-none"
                 />
             </section>
 
             {/* 자기소개 */}
             <section className="mb-10">
                 <h2 className="text-xl font-semibold mb-4 text-gray-700">자기소개</h2>
-                <textarea
+                <textarea aria-label="펫에 대해 소개해주세요"
                     placeholder="펫에 대해 소개해주세요"
                     value={pet.notes}
                     onChange={(e) => setPet({ ...pet, notes: e.target.value })}
                     rows="4"
-                    className="w-full p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none resize-none"
+                    className="w-full p-3 border-2 border-[var(--pg-primary)] rounded-xl focus:ring-2 focus:ring-[var(--pg-primary)] outline-none resize-none"
                 />
             </section>
 
             {/* 이미지 */}
             <section className="mb-10">
                 <h2 className="text-xl font-semibold mb-4 text-gray-700">이미지</h2>
-                <input
+                <input aria-label="사진 선택"
                     type="file"
                     accept={PHOTO_ACCEPT}
                     onChange={handleImageChange}
-                    className="block w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-500 file:text-white hover:file:bg-indigo-600"
+                    className="block w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-[var(--pg-primary)] file:text-white hover:file:bg-[var(--pg-primary)]"
                 />
                 {previewImage && (
                     <div className="mt-4">
@@ -259,7 +259,7 @@ export default function ModifyPetInfo() {
                 <button
                     onClick={handleSubmit}
                     disabled={loading}
-                    className={`px-10 py-3 bg-indigo-500 text-white font-semibold rounded-xl shadow-lg hover:bg-indigo-600 transition-all cursor-pointer ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
+                    className={`px-10 py-3 bg-[var(--pg-primary)] text-white font-semibold rounded-xl shadow-none hover:bg-[var(--pg-primary)] transition-all cursor-pointer ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
                 >
                     {loading ? "저장 중..." : "저장하기"}
                 </button>

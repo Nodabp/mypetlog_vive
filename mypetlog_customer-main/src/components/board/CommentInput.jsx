@@ -7,7 +7,7 @@ export default function CommentInput({ newComment, setNewComment, handleAddComme
                                           onChange={(e) => setNewComment(e.target.value)}/>
                 <div className="flex justify-end mt-2">
                     <button onClick={handleAddComment}
-                            className="bg-indigo-500 rounded-md p-1 text-sm border text-white hover:bg-indigo-600">댓글
+                            className="bg-[var(--pg-primary)] rounded-md p-1 text-sm border text-white hover:bg-[var(--pg-primary)]">댓글
                         등록
                     </button>
                 </div>

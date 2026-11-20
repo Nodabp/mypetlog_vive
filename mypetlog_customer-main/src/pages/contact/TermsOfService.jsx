@@ -1,7 +1,7 @@
 function TermsOfService() {
     return (
-        <section className="mb-10">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4">이용약관</h2>
+        <section className="pg-page pg-form-page pg-prose">
+            <h1>이용약관</h1>
             <div className="space-y-4 text-gray-700 text-sm leading-relaxed">
                 <p>
                     본 웹사이트를 이용함으로써 사용자는 아래의 이용약관에 동의하게 됩니다. 본 약관은 서비스 제공자와 사용자 간의 권리, 의무 및 책임사항을 규정합니다.

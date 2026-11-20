@@ -1,28 +1,3 @@
-import React from "react";
-
-export default function CategorySelector({categories, selectedCategory, setSelectedCategory}) {
-    return (
-        <>
-            {categories.map(cat => (
-                <label
-                    key={cat.petTypeId}
-                    className="relative cursor-pointer select-none flex flex-col items-center"
-                >
-                    <input
-                        type="radio"
-                        name="category"
-                        className="peer hidden"
-                        checked={selectedCategory === cat.petTypeId}
-                        onChange={() => setSelectedCategory(cat.petTypeId)}
-                    />
-                    <div
-                        className={`w-20 h-20 rounded-full flex items-center justify-center mb-2 ${cat.bg} transition-transform transform peer-checked:scale-120`}
-                    >
-                        {cat.icon}
-                    </div>
-                    <span className="font-bold text-base text-gray-700">{cat.label}</span>
-                </label>
-            ))}
-        </>
-    );
+export default function CategorySelector({categories,selectedCategory,setSelectedCategory}) {
+ return <div className="pg-filter-chips" role="group" aria-label="이야기 분류"><button type="button" aria-pressed={selectedCategory === null} onClick={()=>setSelectedCategory(null)}>전체</button>{categories.filter(category=>category.petTypeId!==null).map(category=><button key={category.petTypeId} type="button" aria-pressed={selectedCategory === category.petTypeId} onClick={()=>setSelectedCategory(category.petTypeId)}>{category.label}</button>)}</div>;
 }

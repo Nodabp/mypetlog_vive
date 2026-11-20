@@ -5,46 +5,7 @@ import { useNavigate } from "react-router-dom";
 import {useUser} from "../../hooks/useUser.jsx";
 import {useUserStore} from "../../hooks/store/useUserStore.js";
 
-// 🔹 공용 Alert/Confirm 모달 컴포넌트
-function Modal({ isOpen, message, onClose, onConfirm, confirmMode = false }) {
-    if (!isOpen) return null;
-
-    return (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={onClose}>
-            <div className="bg-white p-6 rounded-lg shadow-lg w-80" onClick={(e) => e.stopPropagation()}>
-                <p className="text-gray-700 mb-4">{message}</p>
-                <div className="flex justify-end gap-2">
-                    {confirmMode ? (
-                        <>
-                            <button
-                                onClick={onClose}
-                                className="px-4 py-2 border rounded hover:bg-gray-100"
-                            >
-                                취소
-                            </button>
-                            <button
-                                onClick={() => {
-                                    onConfirm?.();
-                                    onClose();
-                                }}
-                                className="px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600"
-                            >
-                                확인
-                            </button>
-                        </>
-                    ) : (
-                        <button
-                            onClick={onClose}
-                            className="px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600"
-                        >
-                            확인
-                        </button>
-                    )}
-                </div>
-            </div>
-        </div>
-    );
-}
+import Modal from '../../components/community/Modal.jsx';
 
 export default function AddPage() {
     const [category, setCategory] = useState(0);
@@ -136,17 +97,17 @@ export default function AddPage() {
     };
 
     return (
-        <div className="container mx-auto px-4 sm:px-6 lg:px-20 mb-10 pt-4">
+        <div className="pg-page pg-form-page">
             <h1 className="text-3xl font-bold mb-8">글 등록</h1>
-            {savedBoardId && <p role="status" className="mb-5 rounded-lg bg-indigo-50 p-4 text-indigo-900">글은 저장되었습니다. 다시 등록하면 같은 글의 내용과 사진을 반영합니다.</p>}
+            {savedBoardId && <p role="status" className="mb-5 rounded-lg bg-[var(--pg-soft)] p-4 text-[var(--pg-primary)]">글은 저장되었습니다. 다시 등록하면 같은 글의 내용과 사진을 반영합니다.</p>}
 
             <form onSubmit={handleSubmit} encType="multipart/form-data">
                 {/* 작성자 */}
                 <div>
                     <div className="text-xl font-bold">작성자</div>
-                    <input
+                    <input aria-label="작성자"
                         type="text"
-                        className="border-2 border-gray-300 rounded-md w-full h-12 p-1 mt-4 shadow-md mb-4"
+                        className="border-2 border-gray-300 rounded-md w-full h-12 p-1 mt-4 shadow-none mb-4"
                         value={user?.nickname || ""}
                         readOnly
                     />
@@ -161,11 +122,11 @@ export default function AddPage() {
                                 <input
                                     type="radio"
                                     name="category"
-                                    className="peer hidden"
+                                    className="peer sr-only"
                                     checked={category === parseInt(id)}
                                     onChange={() => setCategory(parseInt(id))}
                                 />
-                                <div className="px-3 py-1 rounded-md bg-indigo-400 text-white transition-transform transform scale-100 peer-checked:scale-110 peer-checked:bg-indigo-600">
+                                <div className="px-3 py-1 rounded-md bg-[var(--pg-primary)] text-white transition-transform transform scale-100 peer-checked:scale-110 peer-checked:bg-[var(--pg-primary)]">
                                     {name}
                                 </div>
                             </label>
@@ -176,9 +137,9 @@ export default function AddPage() {
                 {/* 글 제목 */}
                 <div className="pt-8">
                     <div className="text-xl font-bold">글 제목</div>
-                    <input
+                    <input aria-label="제목을 입력해주세요."
                         type="text"
-                        className="border-2 border-gray-300 rounded-md w-full h-12 p-1 mt-4 shadow-md"
+                        className="border-2 border-gray-300 rounded-md w-full h-12 p-1 mt-4 shadow-none"
                         placeholder="제목을 입력해주세요."
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
@@ -189,8 +150,8 @@ export default function AddPage() {
                 {/* 글 내용 */}
                 <div className="pt-8">
                     <div className="text-xl font-bold">글 내용</div>
-                    <textarea
-                        className="border-2 border-gray-300 rounded-md w-full h-64 p-2 shadow-md mt-4"
+                    <textarea aria-label="글 내용을 입력해주세요."
+                        className="border-2 border-gray-300 rounded-md w-full h-64 p-2 shadow-none mt-4"
                         placeholder="글 내용을 입력해주세요."
                         value={content}
                         onChange={(e) => setContent(e.target.value)}
@@ -206,7 +167,7 @@ export default function AddPage() {
                     <button
                         type="submit"
                         disabled={saving}
-                        className="bg-indigo-500 rounded-md p-3 px-6 text-white shadow-md hover:bg-indigo-600 transition"
+                        className="bg-[var(--pg-primary)] rounded-md p-3 px-6 text-white shadow-none hover:bg-[var(--pg-primary)] transition"
                     >
                         {saving ? '저장 중…' : savedBoardId ? '저장 다시 시도' : '글 등록'}
                     </button>

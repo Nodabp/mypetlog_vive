@@ -1,7 +1,7 @@
 function PrivacyPolicy() {
     return (
-        <section className="mb-10">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4">개인정보처리방침</h2>
+        <section className="pg-page pg-form-page pg-prose">
+            <h1>개인정보처리방침</h1>
             <div className="space-y-4 text-gray-700 text-sm leading-relaxed">
                 <p>
                     본 웹사이트는 사용자의 개인정보를 중요하게 생각하며, 아래와 같은 방침에 따라 개인정보를 수집, 이용 및 보호합니다.

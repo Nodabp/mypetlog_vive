@@ -146,7 +146,7 @@ export default function EditPage() {
         return <>로딩중.....</>
     }else {
     return (
-        <div className="container mx-auto px-4 sm:px-6 lg:px-20 mb-10 pt-4">
+        <div className="pg-page pg-form-page">
             <h1 className="text-3xl font-bold mb-8">글 수정</h1>
 
             <form onSubmit={handleSubmit} encType="multipart/form-data">
@@ -156,17 +156,18 @@ export default function EditPage() {
                     <div className="text-xl font-bold">작성자</div>
                     <input
                         type="text"
-                        className="border-2 border-gray-300 rounded-md w-full h-12 p-1 mt-4 shadow-md"
+                        className="border-2 border-gray-300 rounded-md w-full h-12 p-1 mt-4 shadow-none"
                         value={posts.authorNickname || ""}
+                        aria-label="작성자"
                         readOnly
                     />
                 </div>
 
                 <div className="pt-8">
                     <div className="text-xl font-bold">글 제목</div>
-                    <input
+                    <input aria-label="제목을 입력해주세요."
                         type="text"
-                        className="border-2 border-gray-300 rounded-md w-full h-12 p-1 mt-4 shadow-md"
+                        className="border-2 border-gray-300 rounded-md w-full h-12 p-1 mt-4 shadow-none"
                         placeholder="제목을 입력해주세요."
                         value={posts.title || ""}
                         onChange={(e) =>
@@ -178,8 +179,8 @@ export default function EditPage() {
 
                 <div className="pt-8">
                     <div className="text-xl font-bold">글 내용</div>
-                    <textarea
-                        className="border-2 border-gray-300 rounded-md w-full h-64 p-2 shadow-md mt-4"
+                    <textarea aria-label="글 내용을 입력해주세요."
+                        className="border-2 border-gray-300 rounded-md w-full h-64 p-2 shadow-none mt-4"
                         placeholder="글 내용을 입력해주세요."
                         value={posts.content || ""}
                         onChange={(e) =>
@@ -199,14 +200,14 @@ export default function EditPage() {
                     <button
                         type="submit"
                         disabled={saving}
-                        className="bg-indigo-500 rounded-md px-4 py-2 text-white shadow-md hover:bg-indigo-600 transition"
+                        className="bg-[var(--pg-primary)] rounded-md px-4 py-2 text-white shadow-none hover:bg-[var(--pg-primary)] transition"
                     >
                         {saving ? '저장 중…' : '글 수정'}
                     </button>
                     <button
                         type="button"
                         disabled={saving}
-                        className="bg-red-500 rounded-md px-4 py-2 text-white shadow-md hover:bg-red-600 transition"
+                        className="bg-red-500 rounded-md px-4 py-2 text-white shadow-none hover:bg-red-600 transition"
                         onClick={handleDelete}
                     >
                         글 삭제

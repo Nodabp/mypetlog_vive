@@ -33,6 +33,6 @@ export function SuccessPage() {
     }, []);
 
     return (
-        <></>
+        <div className="pg-page pg-form-page"><h1>결제 결과 확인</h1><p role="status">서버에서 결제 결과를 확인하고 있어요. 잠시만 기다려 주세요.</p></div>
     );
 }

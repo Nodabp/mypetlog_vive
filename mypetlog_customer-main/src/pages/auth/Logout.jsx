@@ -25,10 +25,10 @@ const Logout = () => {
         handleLogout();
     }, [clearUser]);
 
-    return failed ? <div role="alert">로그아웃하지 못했습니다.
+    return failed ? <div className="pg-auth" role="alert">로그아웃하지 못했습니다.
         <button onClick={() => window.location.reload()}>다시 시도</button>
         <Link to="/">홈으로</Link>
-    </div> : <div>로그아웃 중입니다..</div>;
+    </div> : <div className="pg-auth" role="status">로그아웃하고 있어요.</div>;
 };
 
 export default Logout;

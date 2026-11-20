@@ -80,46 +80,46 @@ export default function ModifyMyInfo() {
 
     if (!user) return <Navigate to="/login" replace/>;
     if (!ownsPage) return <div role="alert">본인의 정보만 수정할 수 있습니다. <Link to="/mypage">마이페이지로</Link></div>;
-    const inputClass='w-full min-w-0 max-w-full p-3 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none';
-    return <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-8 pb-16">
+    const inputClass='w-full min-w-0 max-w-full p-3 border-2 border-[var(--pg-primary)] rounded-xl focus:ring-2 focus:ring-[var(--pg-primary)] outline-none';
+    return <div className="pg-page pg-form-page">
         <h1 className="text-3xl font-bold mb-10 inline-block pb-2">내 정보 수정</h1>
         {loadError && <div role="alert">주소 정보를 불러오지 못했습니다. <button onClick={() => setReload(value => value + 1)}>다시 불러오기</button></div>}
         {loading && <div role="status">주소 정보를 불러오는 중입니다.</div>}
-        <form onSubmit={handleSubmit} className="border border-indigo-100 shadow-md rounded-lg p-6 space-y-6 bg-white">
+        <form onSubmit={handleSubmit} className="border border-[var(--pg-line)] shadow-none rounded-lg p-6 space-y-6 bg-white">
             <fieldset disabled={loading || loadError || submitting} className="min-w-0 space-y-6">
-                <div><label htmlFor="profileImage" className="block mb-2 font-bold text-indigo-400">프로필 이미지</label>
+                <div><label htmlFor="profileImage" className="block mb-2 font-bold text-[var(--pg-primary)]">프로필 이미지</label>
                     <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center">
-                        <div className="w-32 h-32 shrink-0 rounded-full border-2 border-indigo-300 overflow-hidden flex justify-center items-center bg-gray-100">
+                        <div className="w-32 h-32 shrink-0 rounded-full border-2 border-[var(--pg-primary)] overflow-hidden flex justify-center items-center bg-gray-100">
                             {preview || user.profileImageUrl ? <img src={preview || user.profileImageUrl} alt="프로필 미리보기" className="w-full h-full object-cover"/> : <span>이미지 없음</span>}
                         </div>
-                        <input id="profileImage" type="file" accept={PHOTO_ACCEPT} aria-describedby="profile-photo-hint" className="block w-full min-w-0 max-w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-500 file:px-4 file:py-2 file:font-semibold file:text-white hover:file:bg-indigo-600" onChange={event => {
+                        <input id="profileImage" type="file" accept={PHOTO_ACCEPT} aria-describedby="profile-photo-hint" className="block w-full min-w-0 max-w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--pg-primary)] file:px-4 file:py-2 file:font-semibold file:text-white hover:file:bg-[var(--pg-primary)]" onChange={event => {
                             const file=event.target.files?.[0]; if (!file) return;
                             event.target.value = '';
                             const error=photoSelectionError([file],1); if(error){ toast.error(error); event.target.value=""; return; }
                             setForm(prev => ({...prev,profileImage:file})); setPreview(URL.createObjectURL(file));
                         }}/>
                     </div><p id="profile-photo-hint" className="mt-3 text-xs leading-5 text-gray-500">{PHOTO_HINT}</p></div>
-                <div><label htmlFor="birthDate" className="block mb-2 font-bold text-indigo-400">생년월일</label>
+                <div><label htmlFor="birthDate" className="block mb-2 font-bold text-[var(--pg-primary)]">생년월일</label>
                     <input id="birthDate" type="date" className={inputClass} value={form.birthDate} onChange={event => setForm(prev => ({...prev,birthDate:event.target.value}))}/></div>
-                <div><label htmlFor="email" className="block mb-2 font-bold text-indigo-400">이메일</label>
+                <div><label htmlFor="email" className="block mb-2 font-bold text-[var(--pg-primary)]">이메일</label>
                     <input id="email" type="email" readOnly value={user.email} className={inputClass + ' bg-gray-100'}/></div>
-                <div><label htmlFor="nickname" className="block mb-2 font-bold text-indigo-400">닉네임</label>
+                <div><label htmlFor="nickname" className="block mb-2 font-bold text-[var(--pg-primary)]">닉네임</label>
                     <input id="nickname" required maxLength={60} className={inputClass} value={form.nickname} onChange={event => setForm(prev => ({...prev,nickname:event.target.value}))}/></div>
                 {address ? <>
-                    <div><label htmlFor="phone" className="block mb-2 font-bold text-indigo-400">휴대폰 번호</label>
+                    <div><label htmlFor="phone" className="block mb-2 font-bold text-[var(--pg-primary)]">휴대폰 번호</label>
                         <input id="phone" className={inputClass} value={address.receiverPhone || ''} onChange={event => setAddress(prev => ({...prev,receiverPhone:event.target.value}))} placeholder="010-1234-5678"/></div>
                     <AddressSearch onComplete={({fullAddress,zipCode}) => {
                         const [state,city,...rest]=fullAddress.split(' ');
                         setAddress(prev => ({...prev,country:'대한민국',state,city,street:rest.join(' '),zipCode}));
                     }}/>
-                    <div><label htmlFor="street" className="block mb-2 font-bold text-indigo-400">도로명 주소</label>
+                    <div><label htmlFor="street" className="block mb-2 font-bold text-[var(--pg-primary)]">도로명 주소</label>
                         <input id="street" readOnly value={[address.state,address.city,address.street].filter(Boolean).join(' ')} className={inputClass + ' bg-gray-100'}/></div>
-                    <div><label htmlFor="zipCode" className="block mb-2 font-bold text-indigo-400">우편번호</label>
+                    <div><label htmlFor="zipCode" className="block mb-2 font-bold text-[var(--pg-primary)]">우편번호</label>
                         <input id="zipCode" readOnly value={address.zipCode || ''} className={inputClass + ' bg-gray-100'}/></div>
-                    <div><label htmlFor="detail" className="block mb-2 font-bold text-indigo-400">상세 주소</label>
+                    <div><label htmlFor="detail" className="block mb-2 font-bold text-[var(--pg-primary)]">상세 주소</label>
                         <input id="detail" className={inputClass} value={detail} onChange={event => setDetail(event.target.value)} placeholder="상세 주소 입력"/></div>
                 </> : !loading && <p>기본 배송지가 없습니다. 주소·휴대폰 번호는 <Link to={`/mypage/deliveryinfo/${user.id}`}>배송지 정보</Link>에서 기본 배송지를 등록한 뒤 수정해주세요.</p>}
-                <div className="text-center mt-12"><button type="submit" className="px-10 py-3 bg-indigo-500 text-white font-semibold rounded-xl shadow-lg hover:bg-indigo-600">{submitting ? '저장 중...' : '저장하기'}</button></div>
+                <div className="text-center mt-12"><button type="submit" className="px-10 py-3 bg-[var(--pg-primary)] text-white font-semibold rounded-xl shadow-none hover:bg-[var(--pg-primary)]">{submitting ? '저장 중...' : '저장하기'}</button></div>
             </fieldset>
         </form>
         <Link to="/mypage">마이페이지로</Link>

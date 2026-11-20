@@ -108,52 +108,52 @@ function SignUpPage() {
     </div>;
 
     return (
-        <div className="bg-gradient-to-b from-indigo-100 via-indigo-200 via-purple-100 to-purple-200 min-h-screen flex items-start">
-            <div className="max-w-md mx-auto px-4 py-10 w-full">
+        <div className="pg-page pg-form-page">
+            <div className="pg-signup-form">
                 <h1 className="text-3xl font-bold text-center mb-8 flex flex-col items-center gap-2">
-                    <FaPaw className="text-4xl text-indigo-500" />
-                    <span className="bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent">
+                    <FaPaw className="text-4xl text-[var(--pg-primary)]" />
+                    <span className="text-[var(--pg-primary)]">
                         회원가입
                     </span>
                 </h1>
 
                 <form
                     onSubmit={handleSubmit}
-                    className="border border-indigo-50 shadow-indigo-100 shadow-md rounded-lg p-6 space-y-6 bg-white/80 backdrop-blur-sm"
+                    className="border border-[var(--pg-line)] shadow-indigo-100 shadow-none rounded-lg p-6 space-y-6 bg-white/80 backdrop-blur-sm"
                 >
                     {/* 이름 */}
                     <div>
-                        <label className="block mb-2 font-bold text-indigo-400">
-                            <span className="text-indigo-500 mr-1">*</span>이름
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
+                            <span className="text-[var(--pg-primary)] mr-1">*</span>이름
                         </label>
-                        <input
+                        <input aria-label="이름"
                             type="text"
                             name="receiverName"
                             value={form.receiverName}
                             onChange={handleChange}
-                            className="w-full bg-white border-2 border-indigo-300 rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full bg-white border-2 border-[var(--pg-primary)] rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             placeholder="홍길동"
                         />
                     </div>
 
                     {/* 생년월일 */}
                     <div>
-                        <label className="block mb-2 font-bold text-indigo-400">
-                            <span className="text-indigo-500 mr-1">*</span>생년월일
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
+                            <span className="text-[var(--pg-primary)] mr-1">*</span>생년월일
                         </label>
-                        <input
+                        <input aria-label="생일"
                             type="date"
                             name="birthDate"
                             value={form.birthDate}
                             onChange={handleChange}
-                            className="w-full text-indigo-400 font-medium bg-white border-2 border-indigo-300 rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full text-[var(--pg-primary)] font-medium bg-white border-2 border-[var(--pg-primary)] rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                     </div>
 
                     {/* 성별 */}
                     <div>
-                        <label className="block mb-2 font-bold text-indigo-400">
-                            <span className="text-indigo-500 mr-1">*</span>성별
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
+                            <span className="text-[var(--pg-primary)] mr-1">*</span>성별
                         </label>
                         <div className="flex gap-3">
                             {/* 남성 */}
@@ -161,8 +161,8 @@ function SignUpPage() {
                                 className={`flex items-center justify-center px-4 py-1.5 rounded-full cursor-pointer text-sm font-medium transition-all duration-200
         ${
                                     form.gender === "male"
-                                        ? "bg-indigo-500 text-white shadow-md"
-                                        : "bg-white/60 border-2 border-indigo-300 text-indigo-500 hover:bg-indigo-100/80"
+                                        ? "bg-[var(--pg-primary)] text-white shadow-none"
+                                        : "bg-white/60 border-2 border-[var(--pg-primary)] text-[var(--pg-primary)] hover:bg-[var(--pg-soft)]/80"
                                 }`}
                             >
                                 <input
@@ -171,7 +171,7 @@ function SignUpPage() {
                                     value="male"
                                     checked={form.gender === "male"}
                                     onChange={handleChange}
-                                    className="hidden"
+                                    className="sr-only"
                                 />
                                 남성
                             </label>
@@ -181,8 +181,8 @@ function SignUpPage() {
                                 className={`flex items-center justify-center px-4 py-1.5 rounded-full cursor-pointer text-sm font-medium transition-all duration-200
         ${
                                     form.gender === "female"
-                                        ? "bg-indigo-500 text-white shadow-md"
-                                        : "bg-white/60 border-2 border-indigo-300 text-indigo-500 hover:bg-indigo-100/80"
+                                        ? "bg-[var(--pg-primary)] text-white shadow-none"
+                                        : "bg-white/60 border-2 border-[var(--pg-primary)] text-[var(--pg-primary)] hover:bg-[var(--pg-soft)]/80"
                                 }`}
                             >
                                 <input
@@ -191,7 +191,7 @@ function SignUpPage() {
                                     value="female"
                                     checked={form.gender === "female"}
                                     onChange={handleChange}
-                                    className="hidden"
+                                    className="sr-only"
                                 />
                                 여성
                             </label>
@@ -207,45 +207,45 @@ function SignUpPage() {
                                 올바른 이메일 형식을 입력해주세요.
                             </p>
                         )}
-                        <label className="block mb-2 font-bold text-indigo-400">
-                            <span className="text-indigo-500 mr-1">*</span>이메일
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
+                            <span className="text-[var(--pg-primary)] mr-1">*</span>이메일
                         </label>
-                        <input
+                        <input aria-label="이메일"
                             type="email"
                             name="email"
                             value={form.email}
                             onChange={handleChange}
-                            className="w-full bg-white border-2 border-indigo-300 rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full bg-white border-2 border-[var(--pg-primary)] rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             placeholder="이메일"
                         />
                     </div>
 
                     {/* 비밀번호 */}
                     <div>
-                        <label className="block mb-2 font-bold text-indigo-400">
-                            <span className="text-indigo-500 mr-1">*</span>비밀번호
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
+                            <span className="text-[var(--pg-primary)] mr-1">*</span>비밀번호
                         </label>
-                        <input
+                        <input aria-label="비밀번호"
                             type="password"
                             name="password"
                             value={form.password}
                             onChange={handleChange}
-                            className="w-full bg-white border-2 border-indigo-300 rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full bg-white border-2 border-[var(--pg-primary)] rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             placeholder="비밀번호 입력"
                         />
                     </div>
 
                     {/* 비밀번호 확인 */}
                     <div>
-                        <label className="block mb-2 font-bold text-indigo-400">
-                            <span className="text-indigo-500 mr-1">*</span>비밀번호 확인
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
+                            <span className="text-[var(--pg-primary)] mr-1">*</span>비밀번호 확인
                         </label>
-                        <input
+                        <input aria-label="비밀번호 확인"
                             type="password"
                             name="confirmPassword"
                             value={form.confirmPassword}
                             onChange={handleChange}
-                            className="w-full bg-white border-2 border-indigo-300 rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full bg-white border-2 border-[var(--pg-primary)] rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             placeholder="비밀번호 재입력"
                         />
                         {form.confirmPassword && form.password !== form.confirmPassword && (
@@ -257,15 +257,15 @@ function SignUpPage() {
 
                     {/* 닉네임 */}
                     <div>
-                        <label className="block mb-2 font-bold text-indigo-400">
-                            <span className="text-indigo-500 mr-1">*</span>닉네임
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
+                            <span className="text-[var(--pg-primary)] mr-1">*</span>닉네임
                         </label>
-                        <input
+                        <input aria-label="닉네임"
                             type="text"
                             name="nickname"
                             value={form.nickname}
                             onChange={handleChange}
-                            className="w-full bg-white border-2 border-indigo-300 rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full bg-white border-2 border-[var(--pg-primary)] rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             placeholder="닉네임"
                         />
                     </div>
@@ -277,15 +277,15 @@ function SignUpPage() {
                                 휴대폰 번호 형식이 올바르지 않습니다. 예: 010-1234-5678
                             </p>
                         )}
-                        <label className="block mb-2 font-bold text-indigo-400">
-                            <span className="text-indigo-500 mr-1">*</span>휴대폰 번호
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
+                            <span className="text-[var(--pg-primary)] mr-1">*</span>휴대폰 번호
                         </label>
-                        <input
+                        <input aria-label="휴대폰 번호"
                             type="phone"
                             name="receiverPhone"
                             value={form.receiverPhone}
                             onChange={handleChange}
-                            className="w-full bg-white border-2 border-indigo-300 rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full bg-white border-2 border-[var(--pg-primary)] rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             placeholder="휴대폰 번호 입력"
                         />
                     </div>
@@ -312,41 +312,42 @@ function SignUpPage() {
 
                     {/* 도로명 주소 */}
                     <div>
-                        <label className="block mb-2 font-bold text-indigo-400">
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
                             도로명 주소
                         </label>
-                        <input
+                        <input aria-label="도로명 주소"
                             type="text"
                             value={`${form.address.state} ${form.address.city} ${form.address.street}`}
                             readOnly
-                            className="w-full border-2 border-indigo-300 px-4 py-2 rounded bg-gray-100 text-indigo-700 hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full border-2 border-[var(--pg-primary)] px-4 py-2 rounded bg-gray-100 text-[var(--pg-primary)] hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                     </div>
 
                     {/* 우편번호 */}
                     <div>
-                        <label className="block mb-2 font-bold text-indigo-400">
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
                             우편번호
                         </label>
                         <input
                             type="text"
                             value={form.address.zipCode}
+                            aria-label="우편번호"
                             readOnly
-                            className="w-full border-2 border-indigo-300 px-4 py-2 rounded bg-gray-100 text-indigo-700 hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full border-2 border-[var(--pg-primary)] px-4 py-2 rounded bg-gray-100 text-[var(--pg-primary)] hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                     </div>
 
                     {/* 상세 주소 */}
                     <div>
-                        <label className="block mb-2 font-bold text-indigo-400">
+                        <label className="block mb-2 font-bold text-[var(--pg-primary)]">
                             상세 주소
                         </label>
-                        <input
+                        <input aria-label="상세 주소"
                             type="text"
                             name="address.detail"
                             value={form.address.detail}
                             onChange={handleChange}
-                            className="w-full bg-white border-2 border-indigo-300 rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full bg-white border-2 border-[var(--pg-primary)] rounded px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             placeholder="아파트, 동/호수 등"
                         />
                     </div>
@@ -357,7 +358,7 @@ function SignUpPage() {
                         disabled={!isValid || submitting}
                         className={`w-full py-3 rounded font-semibold transition ${
                             isValid
-                                ? "bg-indigo-500 text-white hover:bg-indigo-600"
+                                ? "bg-[var(--pg-primary)] text-white hover:bg-[var(--pg-primary)]"
                                 : "bg-gray-300 text-gray-500 cursor-not-allowed"
                         }`}
                     >

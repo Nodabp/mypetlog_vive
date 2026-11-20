@@ -8,7 +8,7 @@ export function DeliveryInfoCard({ address, busy, onDelete, onSetDefault }) {
 
     return (
         <>
-            <section aria-label={`배송지 ${address.receiverName}`} className={`${address.isDefault ? "bg-indigo-100" : "bg-white"} rounded-2xl shadow-lg mt-10 max-w-3xl mx-auto p-8 hover:shadow-xl transition`}>
+            <section aria-label={`배송지 ${address.receiverName}`} className={`${address.isDefault ? "bg-[var(--pg-soft)]" : "bg-white"} rounded-2xl shadow-none mt-10 max-w-3xl mx-auto p-8 hover:shadow-xl transition`}>
                 <div className="divide-y divide-gray-300">
                     <div className="flex justify-between items-center py-4">
                         <div className="w-32 font-semibold text-gray-600 text-lg">주문자</div>
@@ -41,7 +41,7 @@ export function DeliveryInfoCard({ address, busy, onDelete, onSetDefault }) {
                             className={`px-2 py-1 rounded-xl transition cursor-pointer
                                 ${address.isDefault
                                 ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                                : "bg-indigo-500 text-white hover:bg-indigo-600"}`}
+                                : "bg-[var(--pg-primary)] text-white hover:bg-[var(--pg-primary)]"}`}
                         >
                             {address.isDefault ? '기본 배송지' : '기본 배송지로 설정'}
                         </button>

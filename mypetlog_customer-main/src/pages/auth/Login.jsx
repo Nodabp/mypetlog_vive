@@ -84,11 +84,11 @@ export default function Login() {
 
     return (
         <div
-            className="relative h-screen bg-center bg-cover"
-            style={{backgroundImage: "url('/noel.png')"}}
+            className="pg-auth"
+
         >
-            <div className="absolute inset-0 bg-black/50 flex items-center justify-center px-4">
-                <div className="bg-white/70 backdrop-blur-md rounded-2xl shadow-2xl p-8 w-full max-w-sm space-y-6">
+            <div className="pg-auth-layout">
+                <div className="pg-auth-form space-y-6">
 
                     <div className="flex flex-col items-center space-y-2">
                         <FaPaw className="text-5xl"/>
@@ -97,7 +97,7 @@ export default function Login() {
                     </div>
 
                     <div
-                        className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-full px-4 py-2 shadow-sm focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-200 transition">
+                        className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-full px-4 py-2 shadow-sm focus-within:border-[var(--pg-primary)] focus-within:ring-2 focus-within:ring-[var(--pg-primary)] transition">
                         <FaCircleUser className="text-gray-500"/>
                         <label htmlFor="login-username" className="sr-only">아이디</label>
                         <input
@@ -111,7 +111,7 @@ export default function Login() {
                     </div>
 
                     <div
-                        className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-full px-4 py-2 shadow-sm focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-200 transition">
+                        className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-full px-4 py-2 shadow-sm focus-within:border-[var(--pg-primary)] focus-within:ring-2 focus-within:ring-[var(--pg-primary)] transition">
                         <FaUnlockAlt className="text-gray-500"/>
                         <label htmlFor="login-password" className="sr-only">비밀번호</label>
                         <input
@@ -127,25 +127,25 @@ export default function Login() {
                     <div className="flex items-center justify-between text-sm text-gray-600">
                         <label className="flex items-center gap-2 cursor-pointer">
                             <input type="checkbox"
-                                   className="accent-indigo-500"
+                                   className="accent-[var(--pg-primary)]"
                                    checked={rememberMe}
                                    onChange={(e) => setRememberMe(e.target.checked)}
                             />
-                            Remember me
+                            로그인 유지
                         </label>
-                        <a href="#" className="hover:text-indigo-500 transition">비밀번호 찾기</a>
+
                     </div>
 
                     <button
                         onClick={handleLogin}
                         disabled={submitting}
-                        className="w-full bg-indigo-500 text-white py-2 rounded-full font-semibold shadow-md hover:bg-indigo-600 hover:shadow-lg transition">
+                        className="w-full bg-[var(--pg-primary)] text-white py-2 rounded-full font-semibold shadow-none hover:bg-[var(--pg-primary)] hover:shadow-none transition">
                         로그인
                     </button>
 
                     <div className="flex items-center gap-3">
                         <div className="flex-1 h-px bg-gray-300"></div>
-                        <span className="text-xs text-gray-400">또는</span>
+                        <span className="text-xs text-[var(--pg-sub)]">또는</span>
                         <div className="flex-1 h-px bg-gray-300"></div>
                     </div>
 
@@ -170,7 +170,7 @@ export default function Login() {
                         </div>
                         <Link to="/agree">
                             <div
-                                className="bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent font-semibold hover:opacity-80 transition cursor-pointer">
+                                className="text-[var(--pg-primary)] font-semibold hover:opacity-80 transition cursor-pointer">
                                 회원가입
                             </div>
                         </Link>

@@ -20,8 +20,8 @@ export default function PageComponent({ serverData, movePage }) {
                     aria-label={`${pageNum} 페이지`}
                     aria-current={serverData.current === pageNum ? "page" : undefined}
                     className={`px-2 py-1 sm:px-3 sm:py-2 border rounded cursor-pointer text-sm sm:text-base
-                    ${serverData.current === pageNum ? "bg-indigo-500 text-white" : "bg-white text-gray-700"}
-                    hover:bg-indigo-100`}
+                    ${serverData.current === pageNum ? "bg-[var(--pg-primary)] text-white" : "bg-white text-gray-700"}
+                    hover:bg-[var(--pg-soft)]`}
                     onClick={() => movePage(pageNum)}
                 >
                     {pageNum}

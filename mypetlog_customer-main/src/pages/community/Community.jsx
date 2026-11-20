@@ -1,198 +1,47 @@
-import { Link, useSearchParams } from "react-router-dom";
-import { FaComments } from "react-icons/fa";
-import { useState, useEffect } from "react";
-import { useLoading } from "../../hooks/useLoading.jsx";
-import { getListByPetTypeId, getPopularList, getBoardImage } from "../../api/communityApi/boardApi.jsx";
-import { toThumbnailUrl } from "../../util/fileUtil.js";
+import {useEffect,useState} from 'react';
+import {Link,useSearchParams} from 'react-router-dom';
+import {useQuery} from '@tanstack/react-query';
+import {getListByPetTypeId,getPopularList,getBoardImage} from '../../api/communityApi/boardApi.jsx';
+import {toThumbnailUrl} from '../../util/fileUtil.js';
+import {CATEGORIES,CATEGORY_MAP} from '../../data/CommunityData.jsx';
+import SearchBar from '../../components/community/SearchBar.jsx';
+import CategorySelector from '../../components/community/CategorySelector.jsx';
+import PostList from '../../components/community/PostList.jsx';
+import {useUserStore} from '../../hooks/store/useUserStore.js';
 
-import { CATEGORIES, CATEGORY_MAP } from "../../data/CommunityData.jsx";
-import PageComponent from "../../components/community/PageComponent.jsx";
-import PopularPosts from "../../components/community/PopularPosts.jsx";
-import SearchBar from "../../components/community/SearchBar.jsx";
-import CategorySelector from "../../components/community/CategorySelector.jsx";
-import PostList from "../../components/community/PostList.jsx";
-import {useUserStore} from "../../hooks/store/useUserStore.js";
-
-export default function Community() {
-    const [posts, setPosts] = useState([]);
-    const [postImages, setPostImages] = useState({});
-    const [popularPosts, setPopularPosts] = useState([]);
-    const [serverData, setServerData] = useState(null);
-    const [loadError, setLoadError] = useState(false);
-    const [windowWidth, setWindowWidth] = useState(window.innerWidth);
-
-    const { loading, setLoading, Spinner } = useLoading(true);
-    const user = useUserStore((state) => state.user);
-    const [searchParams, setSearchParams] = useSearchParams();
-    const [keyword, setKeyword] = useState(searchParams.get("keyword") || "");
-    const committedKeyword = searchParams.get("keyword") || "";
-    const categoryValue = Number(searchParams.get("category"));
-    const selectedCategory = CATEGORIES.some((item) => item.petTypeId === categoryValue) ? categoryValue : null;
-    const positive = (value, fallback, max = Number.MAX_SAFE_INTEGER) => {
-        const parsed = Number(value);
-        return Number.isInteger(parsed) && parsed > 0 && parsed <= max ? parsed : fallback;
-    };
-
-    const pageParam = {
-        page: positive(searchParams.get("page"), 1),
-        size: positive(searchParams.get("size"), 10, 100),
-        sortBy: searchParams.get("sortBy") || "id",
-        asc: searchParams.get("asc") === "true",
-    };
-
-    const movePage = (newPage) =>
-        setSearchParams({
-            page: newPage,
-            size: pageParam.size,
-            sortBy: pageParam.sortBy,
-            asc: pageParam.asc,
-            keyword: committedKeyword,
-            category: selectedCategory || "",
-        });
-
-    // 브라우저 리사이즈 감지
-    useEffect(() => {
-        const handleResize = () => setWindowWidth(window.innerWidth);
-        window.addEventListener("resize", handleResize);
-        return () => window.removeEventListener("resize", handleResize);
-    }, []);
-
-    const updateFilters = (nextKeyword, nextCategory) => setSearchParams({
-        ...pageParam, page: 1, keyword: nextKeyword, category: nextCategory || "",
-    });
-    const setDebouncedKeyword = (value) => updateFilters(value, selectedCategory);
-    const setSelectedCategory = (value) => updateFilters(committedKeyword, value);
-    useEffect(() => { setKeyword(committedKeyword); }, [committedKeyword]);
-
-    // 글 목록 + 인기글 fetch
-    useEffect(() => {
-        let active = true;
-        setLoading(true);
-        setLoadError(false);
-
-        const { page, size, sortBy, asc } = pageParam;
-
-        Promise.all([
-            getListByPetTypeId(selectedCategory, 1, { page, size, sortBy, asc, keyword: committedKeyword }),
-            getPopularList(),
-        ])
-            .then(([listRes, popularRes]) => {
-                if (!active) return;
-                if (!listRes.success || !Array.isArray(listRes.data?.content) ||
-                    !popularRes.success || !Array.isArray(popularRes.data)) throw new Error('Invalid community response');
-                setPosts(listRes.data.content);
-                setPopularPosts(popularRes.data);
-
-                const pageBlockSize = windowWidth < 640 ? 5 : 10;
-                const currentPage = listRes.data.page + 1;
-                const startPage = Math.floor((currentPage - 1) / pageBlockSize) * pageBlockSize + 1;
-                const endPage = Math.min(startPage + pageBlockSize - 1, listRes.data.totalPages);
-
-                setServerData({
-                    hasPrev: startPage > 1,
-                    hasNext: endPage < listRes.data.totalPages,
-                    current: currentPage,
-                    pageNumList: Array.from({ length: Math.max(0, endPage - startPage + 1) }, (_, i) => startPage + i),
-                });
-            })
-            .catch(() => {
-                if (!active) return;
-                setLoadError(true);
-                setPosts([]);
-                setPopularPosts([]);
-                setServerData(null);
-            })
-            .finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
-    }, [selectedCategory, committedKeyword, windowWidth, pageParam.page, pageParam.size, pageParam.sortBy, pageParam.asc]);
-
-    // 게시글 이미지 fetch
-    useEffect(() => {
-        let active = true;
-        setPostImages({});
-        if (!posts.length) return;
-
-        const fetchImages = async () => {
-            try {
-                const imagesMap = {};
-                await Promise.all(
-                    posts.map(async (post) => {
-                        const res = await getBoardImage(post.id);
-                        if (res?.length) imagesMap[post.id] = toThumbnailUrl(res[0].publicUrl);
-                    })
-                );
-                if (active) setPostImages(imagesMap);
-            } catch (err) {
-                console.error("게시글 이미지 로딩 실패", err);
-            }
-        };
-
-        fetchImages();
-        return () => { active = false; };
-    }, [posts]);
-
-    return (
-        <div className="container mx-auto px-4 sm:px-6 lg:px-20 mb-10 pt-4">
-            {loading ? (
-                <Spinner />
-            ) : (
-                <>
-                    {/* 헤더 */}
-                    <h1 className="font-extrabold text-2xl flex items-center gap-2">
-                        <Link to="/community" className="flex items-center gap-2 hover:text-gray-600">
-                            <FaComments />커뮤니티
-                        </Link>
-                    </h1>
-                    <p className="font-medium h-10">“함께 나누는 반려의 이야기”</p>
-
-                    {/* 인기글 */}
-                    <PopularPosts popularPosts={popularPosts} categoryMap={CATEGORY_MAP} error={loadError} />
-
-                    {/* 검색 */}
-                    <div className="mb-4 mt-8">
-                        <SearchBar keyword={keyword} setKeyword={setKeyword} setDebouncedKeyword={setDebouncedKeyword} />
-                    </div>
-
-                    {/* 카테고리 */}
-                    <div className="p-4 text-center">
-                        <div className="pb-4 text-xl font-bold">카테고리</div>
-                        <div className="flex justify-center flex-wrap gap-6">
-                            <CategorySelector
-                                categories={CATEGORIES}
-                                selectedCategory={selectedCategory}
-                                setSelectedCategory={setSelectedCategory}
-                            />
-                        </div>
-                    </div>
-
-                    {/* 글쓰기 버튼 */}
-                    {user?.id && (
-                        <div className="pb-4 text-end">
-                            <Link to="/community/addpage">
-                                <button className="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold px-2 py-1 rounded-lg transition-colors duration-200">
-                                    글쓰기
-                                </button>
-                            </Link>
-                        </div>
-                    )}
-
-                    <hr className="border border-gray-300" />
-
-                    {/* 게시글 리스트 */}
-                    {loading ? (
-                        <div className="text-center text-gray-500 py-6">
-                            게시글 데이터를 불러오는 중입니다...
-                        </div>
-                    ) : loadError ? (
-                        <div role="alert" className="text-center text-gray-500 py-6">게시글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>
-                    ) : (
-                        <PostList posts={posts} postImages={postImages} categoryMap={CATEGORY_MAP} />
-                    )}
-
-                    {/* 페이징 */}
-                    {serverData && <PageComponent serverData={serverData} movePage={movePage} />}
-                </>
-            )}
-        </div>
-    );
+const positive=(value,fallback,max=100000)=>Number.isSafeInteger(Number(value))&&Number(value)>0&&Number(value)<=max?Number(value):fallback;
+export default function Community(){
+ const [params,setParams]=useSearchParams();
+ const user=useUserStore(state=>state.user);
+ const keyword=params.get('keyword') || '';
+ const category=CATEGORIES.some(item=>item.petTypeId===Number(params.get('category')))?Number(params.get('category')):null;
+ const page=positive(params.get('page'),1),size=positive(params.get('size'),10,100);
+ const sortBy=['id','createdAt','updatedAt','title','viewCount','likeCount','commentCount'].includes(params.get('sortBy'))?params.get('sortBy'):'id';
+ const asc=params.get('asc')==='true';
+ const [draft,setDraft]=useState(keyword);
+ const [images,setImages]=useState({});
+ useEffect(()=>setDraft(keyword),[keyword]);
+ const list=useQuery({queryKey:['community',category,page,size,sortBy,asc,keyword],queryFn:async()=>{
+  const result=await getListByPetTypeId(category,1,{page,size,sortBy,asc,keyword});
+  if(!result.success||!Array.isArray(result.data?.content))throw new Error('Invalid community response');
+  return result.data;
+ },retry:false});
+ const popular=useQuery({queryKey:['community-popular'],queryFn:async()=>{
+  const result=await getPopularList();if(!result.success||!Array.isArray(result.data))throw new Error('Invalid popular response');return result.data;
+ },retry:false});
+ const posts=list.data?.content;
+ useEffect(()=>{
+  let active=true;setImages({});
+  Promise.allSettled((posts??[]).map(async post=>{const photos=await getBoardImage(post.id);return [post.id,photos?.[0]?.publicUrl?toThumbnailUrl(photos[0].publicUrl):null];}))
+   .then(results=>{if(active)setImages(Object.fromEntries(results.filter(result=>result.status==='fulfilled').map(result=>result.value)));});
+  return ()=>{active=false;};
+ },[posts]);
+ const update=changes=>{const next=new URLSearchParams(params);Object.entries(changes).forEach(([key,value])=>next.set(key,String(value??'')));setParams(next);};
+ return <div className="pg-page"><header className="pg-page-heading"><div><p className="pg-eyebrow">LIFE WITH LITTLE FRIENDS</p><h1>함께 사는 이야기</h1><p>별일 없는 하루도, 나누면 특별해지니까.</p></div>{user?.id&&<Link className="pg-button" to="/community/addpage">이야기 쓰기</Link>}</header>
+  <section className="pg-popular" aria-label="인기 이야기"><h2>지금 나누는 이야기</h2>{popular.isPending?<p role="status">인기 이야기를 불러오고 있어요.</p>:popular.isError?<p role="alert">인기 이야기를 불러오지 못했어요. <button onClick={()=>popular.refetch()}>다시 조회</button></p>:popular.data.length?<div className="pg-popular-grid">{popular.data.slice(0,3).map(post=><Link key={post.id} to={`/community/board/${post.id}`}><span>{CATEGORY_MAP[post.petTypesId] || '반려생활'}</span><strong>{post.title}</strong></Link>)}</div>:<p>아직 인기 이야기가 없어요.</p>}</section>
+  <SearchBar keyword={draft} setKeyword={setDraft} setDebouncedKeyword={value=>update({keyword:value,page:1})}/>
+  <div className="pg-community-filters"><CategorySelector categories={CATEGORIES} selectedCategory={category} setSelectedCategory={value=>update({category:value,page:1})}/></div>
+  {list.isPending?<div className="ps-state" role="status">이야기를 불러오고 있어요.</div>:list.isError?<div className="ps-state" role="alert"><p>이야기를 불러오지 못했어요.</p><button className="pg-button" onClick={()=>list.refetch()}>다시 조회</button></div>:!posts.length?<div className="ps-state"><h2>아직 나눌 이야기가 없어요</h2><p>검색 조건을 바꾸거나 첫 이야기를 남겨 주세요.</p><button className="pg-button pg-button-secondary" onClick={()=>setParams({})}>전체 이야기</button></div>:<PostList posts={posts} postImages={images} categoryMap={CATEGORY_MAP}/>}
+  {list.isSuccess&&list.data.totalPages>1&&<nav className="ps-pagination" aria-label="이야기 페이지"><button disabled={page<=1} onClick={()=>update({page:page-1})}>이전</button><span>{page} / {list.data.totalPages}</span><button disabled={page>=list.data.totalPages} onClick={()=>update({page:page+1})}>다음</button></nav>}
+ </div>;
 }

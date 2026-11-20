@@ -26,9 +26,9 @@ export default function PhotoPicker({files, onChange, maxCount = 5, disabled = f
             {previews.map(({file, url}, index) => <div key={url} className="relative overflow-hidden rounded-xl border border-gray-200 bg-white">
                 <img src={url} alt={'선택한 사진 ' + (index + 1)} className="aspect-square w-full object-cover"/>
                 <p className="truncate px-2 py-2 text-xs text-gray-600" title={file.name}>{file.name}</p>
-                <button type="button" disabled={disabled} aria-label={file.name + ' 선택 취소'} onClick={() => { setError(''); onChange(files.filter((_, position) => position !== index)); }} className="absolute right-2 top-2 rounded-full bg-gray-900/80 px-3 py-2 text-xs text-white hover:bg-gray-900 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50">삭제</button>
+                <button type="button" disabled={disabled} aria-label={file.name + ' 선택 취소'} onClick={() => { setError(''); onChange(files.filter((_, position) => position !== index)); }} className="absolute right-2 top-2 rounded-full bg-gray-900/80 px-3 py-2 text-xs text-white hover:bg-gray-900 focus-visible:ring-2 focus-visible:ring-[var(--pg-primary)] disabled:opacity-50">삭제</button>
             </div>)}
-            {files.length < maxCount && <div className="relative flex aspect-square items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50 focus-within:ring-2 focus-within:ring-indigo-500">
+            {files.length < maxCount && <div className="relative flex aspect-square items-center justify-center rounded-xl border-2 border-dashed border-[var(--pg-line)] bg-white text-[var(--pg-primary)] hover:bg-[var(--pg-soft)] focus-within:ring-2 focus-within:ring-[var(--pg-primary)]">
                 <label htmlFor={inputId} className="text-center"><span aria-hidden="true" className="block text-3xl font-light">+</span><span className="mt-1 block text-sm font-medium">사진 추가</span></label>
                 <input id={inputId} type="file" accept={PHOTO_ACCEPT} multiple={maxCount > 1} disabled={disabled} onChange={select} aria-describedby={inputId + '-hint'} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-wait"/>
             </div>}

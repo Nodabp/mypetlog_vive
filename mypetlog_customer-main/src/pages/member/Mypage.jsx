@@ -1,4 +1,4 @@
-import {FaComments, FaGoogle, FaStar} from "react-icons/fa";
+import {FaComments, FaStar} from "react-icons/fa";
 import {SiKakaotalk} from "react-icons/si";
 import {UserSection} from "../../components/member/UserSection.jsx";
 import {PetSection} from "../../components/member/PetSection.jsx";
@@ -10,76 +10,46 @@ import {getUserReviews} from "../../api/shopApi/shopReviewApi.js";
 import {useUserStore} from "../../hooks/store/useUserStore.js";
 import {Link, Navigate} from 'react-router-dom';
 
-export default function MyPage() {
+function MyPageContent() {
 
     const [posts, setPosts] = useState([]);
     const [comments, setComments] = useState([]);
     const [reviews, setReviews] = useState([]);
     const [activityError, setActivityError] = useState(false);
+    const [activityLoading, setActivityLoading] = useState(true);
+    const [revision, setRevision] = useState(0);
 
     const user = useUserStore((state) => state.user);
 
     useEffect(() => {
         if (!user?.id) return;
-        /* 보드 불러오기 */
-        /* todo : 두가지 다 유효한 불러오기임 */
-        getMyBoard(
-            {
-                page: 1,
-                size: 5,
-                sortBy: "createdAt",
-                asc: false,
-                categoryId: 1,
-            }).then((res) => {
-            setPosts(
-                res.data.content.map(post => (
-                    {
-                        id: post.id,
-                        title: post.title,
-                        link: `community/board/${post.id}`,
-                        total: res.data.totalElements,
-                    }))
-            );
-        }).catch(() => setActivityError(true));
-        /* 코멘트 불러오기 */
-        getMyComment(1, 5, "createdAt", false, null).then((res) => {
-            setComments(res.data.content.map(comment => (
-                {
-                    id: comment.id,
-                    title: comment.content,
-                    link: `community/board/${comment.boardId}`,
-                    total: res.data.totalElements
-                }))
-            )
-        }).catch(() => setActivityError(true));
-    }, [user?.id]);
-    useEffect(() => {
-        /* 샵리뷰 불러오기*/
-
-        if (!user?.id) return
-
-        getUserReviews(user?.id, 1,5, "createdAt",false).then((res) => {
-            setReviews(res.data.content.map(review => (
-                {
-                    id: review.reviewId,
-                    title: review.content || "",
-                    link: `shop/product/${review.orderItemId}`,
-                    total: res.data.totalElements
-                }))
-            )
-        }).catch(() => setActivityError(true));
-    }, [user?.id]);
-
-
+        let active = true;
+        setActivityLoading(true); setActivityError(false);
+        const page = {page:1,size:5,sortBy:'createdAt',asc:false,categoryId:1};
+        Promise.allSettled([getMyBoard(page), getMyComment(1,5,'createdAt',false,null), getUserReviews(user.id,1,5,'createdAt',false)])
+            .then(results => {
+                if (!active) return;
+                let failed = false;
+                const read = (result, map) => {
+                    if (result.status !== 'fulfilled' || !Array.isArray(result.value?.data?.content)) {failed = true; return [];}
+                    return result.value.data.content.map(item => ({...map(item),total:result.value.data.totalElements}));
+                };
+                setPosts(read(results[0], post => ({id:post.id,title:post.title,link:'community/board/'+post.id})));
+                setComments(read(results[1], comment => ({id:comment.id,title:comment.content,link:'community/board/'+comment.boardId})));
+                setReviews(read(results[2], review => ({id:review.reviewId,title:review.content || '작성한 리뷰',link:'mypage/orders'})));
+                setActivityError(failed); setActivityLoading(false);
+            });
+        return () => {active = false;};
+    }, [user?.id,revision]);
 
     if (!user) return <Navigate to="/login" replace/>;
 
 
     return (
-        <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-4">
-            <h1 className="text-2xl font-bold mb-6 hover: cursor-pointer">마이페이지</h1>
-            <Link to="/mypage/orders" className="inline-block border rounded px-4 py-2 mb-6">주문 내역</Link>
-            {activityError && <p role="alert">일부 활동 정보를 불러오지 못했습니다.</p>}
+        <div className="pg-page">
+            <h1 className="text-2xl font-bold mb-6 hover: cursor-pointer">내 정보</h1>
+            <Link to="/mypage/orders" className="pg-button mb-6">주문 내역</Link>
+            {activityLoading && <p role="status">활동을 불러오고 있어요.</p>}{activityError && <p role="alert">일부 활동 정보를 불러오지 못했어요. <button onClick={() => setRevision(value => value + 1)}>다시 조회</button></p>}
 
             {/* USER 섹션 */}
             <UserSection/>
@@ -100,14 +70,14 @@ export default function MyPage() {
                         <PostSection posts={posts}/>
 
                         <MyContentCompo
-                            icon={<FaComments className="text-2xl text-indigo-500"/>}
+                            icon={<FaComments className="text-2xl text-[var(--pg-primary)]"/>}
                             contents={comments}
                             name={"내가 작성한 댓글"}
                             total={Number(comments[0]?.total ?? 0)}
                         />
 
                         <MyContentCompo
-                            icon={<FaStar className="text-2xl text-indigo-500"/>}
+                            icon={<FaStar className="text-2xl text-[var(--pg-primary)]"/>}
                             contents={reviews}
                             name={"내가 작성한 리뷰"}
                             total={Number(reviews[0]?.total ?? 0)}
@@ -144,3 +114,5 @@ export default function MyPage() {
         </div>
     );
 }
+
+export default function MyPage(){const id=useUserStore(state=>state.user?.id);return <MyPageContent key={id ?? "guest"}/>;}

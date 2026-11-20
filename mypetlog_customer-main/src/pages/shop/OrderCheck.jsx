@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useUserStore } from "../../hooks/store/useUserStore.js";
 import { createOrder } from "../../api/shopApi/shopOrderItemApi.js";
 import CartItem from "../../components/shop/CartItem.jsx";
@@ -9,15 +9,16 @@ import PaymentModal from "../../components/shop/PaymentModal.jsx";
 import ShippingForm from "../../components/shop/ShippingForm.jsx";
 import {getUserAddress} from "../../api/myPageApi/UserAddressApi.js";
 import {toast} from "react-toastify";
-import {useNavigate} from "react-router-dom";
+import {Link, useNavigate} from "react-router-dom";
 
-export default function OrderCheck() {
+function OrderCheckContent() {
     const user = useUserStore((state) => state.user);
     const {
         items,
         total,
         updateQuantity,
         deleteCartItem,
+        loading, error, busy, notice, retry,
     } = useCartItems(user?.id);
 
     const [form, setForm] = useState({
@@ -38,45 +39,42 @@ export default function OrderCheck() {
     const [point, setPoint] = useState({ balance: 0 });
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [orderResult, setOrderResult] = useState(null);
+    const [submitting, setSubmitting] = useState(false);
+    const submitLock = useRef(false);
     const [userAddress, setUserAddress] = useState([]);
-    const [fistAddress, setFistAddress] = useState(null);
+    const [supportStatus,setSupportStatus] = useState('loading');
+    const [supportAttempt,setSupportAttempt] = useState(0);
     const navigate = useNavigate();
 
     useEffect(() => {
         if (!user?.id) return;
+        let active=true;
+        setSupportStatus('loading');
+        Promise.all([getAvailableCoupons(user.id),getPointBalance(user.id),getUserAddress(user.id)])
+            .then(([coupons,points,addresses])=>{
+                if(!active)return;
+                if(!Array.isArray(coupons)||!Number.isFinite(points?.balance)||!Array.isArray(addresses))throw new Error('Invalid order support response');
+                setCoupon(coupons);setPoint(points);setUserAddress(addresses);setSupportStatus('ready');
+            }).catch(()=>{if(active)setSupportStatus('error');});
+        return ()=>{active=false;};
+    },[user?.id,supportAttempt]);
 
-        getAvailableCoupons(user.id).then(setCoupon).catch((err) => {
-            console.error("쿠폰 불러오기 실패:", err);
-            setCoupon([]);
-        });
-
-        getPointBalance(user.id).then(setPoint).catch((err) => {
-            console.error("포인트 불러오기 실패:", err);
-            setPoint({ balance: 0 });
-        });
-        getUserAddress(user.id).then(data => {
-            setUserAddress(data)
-            setFistAddress(data.filter(item => item.isDefault === true)[0])
-        }).catch((err) => {
-            console.error("주소 불러오기 실패",err)
-        })
-    }, [user?.id]);
-
-    console.log("디폴트 파싱",fistAddress)
-    console.log("주소 목록",userAddress)
     const handleFinalSubmit = async ({ usedPoints, couponId }) => {
+        if (submitLock.current || busy || loading || error || supportStatus !== 'ready' || !items.length) return;
+        submitLock.current = true; setSubmitting(true);
         try {
             const res = await createOrder(user?.id, {
                 ...form,
                 usedPoints,
                 couponId,
             });
-            console.log("Order Response:", res);
             setOrderResult(res);
             setIsModalOpen(false);
         } catch (error) {
             console.error("주문 생성 실패:", error);
-            toast.error("주문에 실패 하였습니다.");
+            toast.error("주문 생성 결과를 확인하지 못했어요. 주문 내역을 먼저 확인해 주세요.");
+        } finally {
+            submitLock.current = false; setSubmitting(false);
         }
     };
 
@@ -84,7 +82,7 @@ export default function OrderCheck() {
         if (orderResult?.orderId) {
             navigate("/toss/checkout?orderId=" + orderResult.orderId);
         }
-    }, [orderResult]);
+    }, [orderResult,navigate]);
 
 
 
@@ -97,8 +95,15 @@ export default function OrderCheck() {
         form.shippingAddress.zipCode.trim() !== "";
 
     return (
-        <div className="container mx-auto px-4 sm:px-6 lg:px-20 pt-4 mb-10">
+        <div className="pg-page pg-form-page">
             <h1 className="text-2xl font-bold mb-6">주문 결제</h1>
+            {!user && <p role="alert"><Link to="/login">로그인 후 주문할 수 있어요.</Link></p>}
+            {loading && <p role="status">주문 상품을 확인하고 있어요.</p>}
+            {error && <p role="alert">상품을 불러오지 못했어요. <button onClick={() => retry()}>다시 조회</button></p>}
+            {notice && <p role="alert">{notice}</p>}
+            {user && supportStatus==='loading' && <p role="status">배송지와 할인 정보를 확인하고 있어요.</p>}
+            {user && supportStatus==='error' && <p role="alert">배송지 또는 할인 정보를 불러오지 못했어요. <button onClick={()=>setSupportAttempt(value=>value+1)}>다시 조회</button></p>}
+            {user && !loading && !error && !items.length && <p>주문할 상품이 없어요. <Link to="/shop">펫샵 둘러보기</Link></p>}
 
             {/* 장바구니 */}
             <section className="mb-10">
@@ -110,11 +115,12 @@ export default function OrderCheck() {
                             item={item}
                             onDelete={deleteCartItem}
                             onUpdate={updateQuantity}
+                            disabled={busy || submitting || supportStatus !== 'ready'}
                         />
                     ))}
                 </div>
-                <div className="mt-4 text-right font-semibold text-indigo-600 text-lg">
-                    총 금액: {total.toLocaleString()}원
+                <div className="mt-4 text-right font-semibold text-[var(--pg-primary)] text-lg">
+                    상품 합계: {total.toLocaleString()}원
                 </div>
             </section>
 
@@ -124,12 +130,12 @@ export default function OrderCheck() {
             <div className="text-right">
                 <button
                     onClick={() => setIsModalOpen(true)}
-                    disabled={!isFormValid}
+                    disabled={!user || !isFormValid || !items.length || loading || error || busy || submitting || supportStatus !== 'ready'}
                     className={`px-6 py-3 font-bold rounded transition ${
-                        isFormValid ? "bg-indigo-500 text-white hover:bg-indigo-600" : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                        isFormValid ? "bg-[var(--pg-primary)] text-white hover:bg-[var(--pg-primary)]" : "bg-gray-300 text-gray-500 cursor-not-allowed"
                     }`}
                 >
-                    결제하기
+                    주문 할인 확인
                 </button>
 
             </div>
@@ -142,9 +148,11 @@ export default function OrderCheck() {
                     point={point}
                     couponList={coupon}
                     originalAmount={total}
-                    orderResult={orderResult}
+                    busy={submitting}
                 />
             )}
         </div>
     );
 }
+
+export default function OrderCheck(){const id=useUserStore(state=>state.user?.id);return <OrderCheckContent key={id ?? "guest"}/>;}
