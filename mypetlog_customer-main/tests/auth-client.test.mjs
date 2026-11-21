@@ -4,6 +4,7 @@ import {createServer} from 'vite';
 import axios, {AxiosError} from 'axios';
 import {photoSelectionError} from '../src/components/common/photoPolicy.js';
 import {canonicalOrderId, orderDetailPath, orderAmount, orderTimestamp, orderLoginReturnPath} from '../src/pages/member/orderPresentation.js';
+import {loginReturnPath} from '../src/pages/auth/loginReturnPath.js';
 
 test('order links accept only positive Java Long identifiers and preserve provider IDs without Number rounding', () => {
     assert.equal(canonicalOrderId('mypetlog1234567890_9223372036854775807'),'9223372036854775807');
@@ -40,6 +41,12 @@ test('photo selection accepts supported photos and rejects documents, disguised 
     assert.notEqual(photoSelectionError(Array(6).fill(photo)), '');
     assert.notEqual(photoSelectionError([photo, photo], 1), '');
     assert.equal(photoSelectionError([{...photo, size: 10 * 1024 * 1024}]), '');
+});
+
+test('product login return permits only canonical local product paths and preserves order returns', () => {
+    assert.equal(loginReturnPath('/shop/product/42'), '/shop/product/42');
+    assert.equal(loginReturnPath('/mypage/orders/42?page=2'), '/mypage/orders/42?page=2');
+    for (const path of ['//evil.invalid/shop/product/42','https://evil.invalid','/shop/product/0','/shop/product/01','/shop/product/9223372036854775808','/shop/product/42?redirect=evil','/shop/product/42/../1','/logout',null]) assert.equal(loginReturnPath(path), '/');
 });
 import {getMaxUsablePoints, normalizeUsedPoints, getCouponDiscount, isCouponEligible, getWholeWonPercentageDiscount, buildPaymentOptions} from '../src/pages/shop/paymentOptions.js';
 

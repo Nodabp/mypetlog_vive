@@ -5,7 +5,7 @@ import {getGoogle, getKakao} from "../../api/authApi/OAuthApi.jsx";
 import {loginMe, postLogin} from "../../api/authApi/LoginApi.jsx";
 import {clearAuthentication} from '../../config/apiConfig.jsx';
 import {Link, useLocation, useNavigate} from "react-router-dom";
-import {orderLoginReturnPath} from "../member/orderPresentation.js";
+import {loginReturnPath} from "./loginReturnPath.js";
 import {setAccessToken} from "../../hooks/store/tokenStore.jsx";
 import {toast} from "react-toastify";
 import {useUserStore} from "../../hooks/store/useUserStore.js";
@@ -13,7 +13,7 @@ import {useUserStore} from "../../hooks/store/useUserStore.js";
 
 export default function Login() {
     const location = useLocation();
-    const returnTo = orderLoginReturnPath(location.state?.from);
+    const returnTo = loginReturnPath(location.state?.from);
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [rememberMe, setRememberMe] = useState(false);

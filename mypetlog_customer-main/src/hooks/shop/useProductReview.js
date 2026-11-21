@@ -11,6 +11,10 @@ import { toast } from "react-toastify";
 export function useProductReview(productId, userId) {
     const [reviews, setReviews] = useState([]);
     const [status, setStatus] = useState('loading');
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(0);
+    const [submitting, setSubmitting] = useState(false);
+    const submitLock = useRef(false);
     const requestVersion = useRef(0);
     const pendingPhoto = useRef(null);
 
@@ -19,21 +23,23 @@ export function useProductReview(productId, userId) {
         setStatus('loading');
         try {
             const r = await getProductReviewSearch({
-                page: 1,
+                page,
                 size: 10,
                 sortBy: "createdAt",
                 asc: false,
                 productId: productId,
                 keyword: "",
             })
-            if (r?.success !== true || !Array.isArray(r.data?.content)) throw new Error('Invalid review response');
+            if (r?.success !== true || !Array.isArray(r.data?.content) || !Number.isSafeInteger(r.data.totalPages) || r.data.totalPages < 0) throw new Error('Invalid review response');
             if (version !== requestVersion.current) return;
+            if (page > Math.max(1, r.data.totalPages)) { setPage(Math.max(1, r.data.totalPages)); return; }
             setReviews(normalizeReviews(r.data));
+            setTotalPages(r.data.totalPages);
             setStatus('ready');
         } catch {
             if (version === requestVersion.current) setStatus('error');
         }
-    }, [productId]);
+    }, [productId, page]);
 
     useEffect(() => {
         /* 리뷰 로딩 */
@@ -52,6 +58,9 @@ export function useProductReview(productId, userId) {
         }
 
         if (!newReview.comment.trim()) return false;
+        if (submitLock.current) return false;
+        submitLock.current = true;
+        setSubmitting(true);
 
         try {
             const payload = {
@@ -87,8 +96,17 @@ export function useProductReview(productId, userId) {
             console.error("리뷰 등록 실패:", err);
             toast.error(err.response?.data?.message || err.message || '리뷰 등록 중 오류가 발생했습니다.');
             return false;
+        } finally {
+            submitLock.current = false;
+            setSubmitting(false);
         }
     };
 
-    return { reviews, status, retry: fetchReviews, submitReview };
+    const changePage = next => {
+        if (submitLock.current || !Number.isSafeInteger(next) || next < 1 || next > totalPages || next === page) return;
+        requestVersion.current++;
+        setStatus('loading');
+        setPage(next);
+    };
+    return { reviews, status, retry: fetchReviews, submitReview, page, totalPages, changePage, submitting };
 }

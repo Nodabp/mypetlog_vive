@@ -29,7 +29,7 @@ export default function Product() {
 function ProductContent({product}) {
     const userId = useUserStore(state => state.user?.id);
     const navigate = useNavigate();
-    const {reviews, status: reviewStatus, retry: retryReviews, submitReview} = useProductReview(product.id, userId);
+    const {reviews, status: reviewStatus, retry: retryReviews, submitReview, page, totalPages, changePage, submitting: reviewSubmitting} = useProductReview(product.id, userId);
     const [optionId, setOptionId] = useState('');
     const [quantity, setQuantity] = useState(1);
     const [imageIndex, setImageIndex] = useState(0);
@@ -84,13 +84,18 @@ function ProductContent({product}) {
                 <div className="ps-total"><span>상품 금액</span><strong>{options.length && !option ? '옵션 선택 필요' : validQuantity ? `${(price * quantity).toLocaleString('ko-KR')}원` : '수량 확인 필요'}</strong></div>
                 <p className="ps-hint">쿠폰·포인트와 최종 주문금액은 주문서에서 확인해 주세요.</p>
                 <div className="ps-purchase-actions"><button className="ps-button" disabled={!available || pending} onClick={() => add()}><ShoppingBag size={18} aria-hidden="true"/>{pending ? '담는 중이에요…' : buttonLabel}</button><button className="ps-button ps-secondary" disabled={!available || pending} onClick={() => add(true)}>담고 장바구니로</button></div>
-                {notice && <div className={`ps-notice${notice.error ? ' ps-error' : ''}`} role={notice.error ? 'alert' : 'status'}><p>{notice.text}</p>{(notice.added || notice.check) && <Link to="/shop/cart">장바구니 확인하기 →</Link>}{notice.login && <Link to="/login">로그인하기 →</Link>}</div>}
+                {notice && <div className={`ps-notice${notice.error ? ' ps-error' : ''}`} role={notice.error ? 'alert' : 'status'}><p>{notice.text}</p>{(notice.added || notice.check) && <Link to="/shop/cart">장바구니 확인하기 →</Link>}{notice.login && <Link to="/login" state={{from: `/shop/product/${product.id}`}}>로그인하기 →</Link>}</div>}
             </section>
         </div>
         <section className="ps-reviews" aria-labelledby="ps-reviews-title"><h2 id="ps-reviews-title">함께 써 본 이야기</h2>
             {reviewStatus === 'loading' ? <p className="ps-review-state" role="status">이야기를 불러오고 있어요.</p>
                 : reviewStatus === 'error' ? <div className="ps-review-state" role="alert"><p>이야기를 불러오지 못했어요.</p><button className="ps-button ps-secondary" onClick={retryReviews}>다시 시도</button></div>
                 : reviews.length === 0 ? <p className="ps-review-state">아직 등록된 이야기가 없어요.</p> : <ReviewList reviews={reviews}/>}
+            {totalPages > 1 && <nav aria-label="상품 리뷰 페이지" className="flex items-center justify-center gap-4 my-5">
+                <button type="button" className="ps-button ps-secondary" disabled={reviewSubmitting || reviewStatus === 'loading' || page <= 1} onClick={() => changePage(page - 1)}>이전 리뷰</button>
+                <span aria-live="polite">{page} / {totalPages}</span>
+                <button type="button" className="ps-button ps-secondary" disabled={reviewSubmitting || reviewStatus === 'loading' || page >= totalPages} onClick={() => changePage(page + 1)}>다음 리뷰</button>
+            </nav>}
             <ReviewForm onSubmit={submitReview}/></section>
     </>;
 }
