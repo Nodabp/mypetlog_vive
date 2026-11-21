@@ -21,7 +21,7 @@ function Comment({
             <div className="flex items-center gap-2"><FaCircleUser/>{authorNickname}</div>
             <div className="pt-2">
                 {isEditing
-                    ? <textarea value={editContent} onChange={(e) => onEditChange(e.target.value)}
+                    ? <textarea aria-label="수정할 댓글" value={editContent} onChange={(e) => onEditChange(e.target.value)}
                                 className="w-full border border-gray-300 p-2 rounded-md text-sm" rows="3"/>
                     : content
                 }

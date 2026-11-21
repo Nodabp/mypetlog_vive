@@ -230,7 +230,8 @@ test('cart and order requests carry credentials and preserve ownership parameter
     fixture();const seen=[];
     respond=async config=>{
         assert.equal(config.headers.Authorization,'Bearer old-access');
-        assert.equal(config.withCredentials,true);seen.push(config);return response(config);
+        assert.equal(config.withCredentials,true);seen.push(config);
+        return response(config,200,config.url.endsWith('/123/remove') ? {items:[],totalQuantity:0,totalAmount:{amount:0,currency:'KRW'}} : {success:true});
     };
     await cartApi.getCartItems(123);await cartApi.addToCart({userId:123,productId:456,quantity:2});
     await cartApi.modifyToCart({userId:123,productId:456,quantity:3});
@@ -430,4 +431,15 @@ test('clearing a coupon omits its ID and recomputes the usable points in the sub
     assert.deepEqual(cleared,{usedPoints:18000,couponId:undefined});
     assert.equal(Object.hasOwn(JSON.parse(JSON.stringify(cleared)),'couponId'),false);
     assert.equal(buildPaymentOptions({...coupon,minOrderAmount:19000},18000,20000,'1000'),null);
+});
+
+test('clear cart accepts the real unwrapped summary and rejects logical or malformed results', async()=>{
+    fixture();
+    const summary={items:[],totalQuantity:0,totalAmount:{amount:0,currency:'KRW'}};
+    respond=async config=>response(config,200,summary);
+    assert.deepEqual(await cartApi.removeAllFromCart(123),{success:true,data:summary});
+    for(const invalid of [{success:false,...summary},{success:true},{...summary,items:null},{...summary,totalQuantity:-1},{...summary,totalAmount:{amount:0,currency:'USD'}}]){
+        respond=async config=>response(config,200,invalid);
+        await assert.rejects(()=>cartApi.removeAllFromCart(123),/장바구니 비우기 결과/);
+    }
 });

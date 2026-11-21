@@ -38,7 +38,14 @@ export const removeAllFromCart = async (userId) => {
         },
         withCredentials: true,
     });
-    return res.data;
+    const summary = res.data;
+    if (summary?.success === false || !Array.isArray(summary?.items) ||
+        !Number.isSafeInteger(summary.totalQuantity) || summary.totalQuantity < 0 ||
+        summary.totalAmount?.currency !== 'KRW' ||
+        !Number.isSafeInteger(summary.totalAmount?.amount) || summary.totalAmount.amount < 0) {
+        throw new Error('장바구니 비우기 결과를 확인하지 못했습니다.');
+    }
+    return {success:true, data:summary};
 };
 
 export const modifyToCart = async (data) => {
