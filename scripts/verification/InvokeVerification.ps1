@@ -154,12 +154,12 @@ try {
             'com.mypetlog.mypetlogapi.shop.ShopApprovalReplayTest','com.mypetlog.mypetlogapi.shop.OrderPaymentAmountTest',
             'com.mypetlog.mypetlogapi.shop.ApprovalAttemptTest',
             'com.mypetlog.mypetlogapi.shop.service.PaymentGatewayHttpContractTest',
-            'com.mypetlog.mypetlogadmin.config.AdminSettingsConfigurationTest','com.mypetlog.mypetlogadmin.config.AdminProfileIsolationTest',
-            'com.mypetlog.mypetlogadmin.config.AdminTemplateContractTest',
-            'com.mypetlog.mypetlogadmin.config.AdminSecurityContractTest',
-            'com.mypetlog.mypetlogadmin.config.AdminAccountIdentityTest',
-            'com.mypetlog.mypetlogadmin.file.AdminPhotoUploadTest',
-            'com.mypetlog.mypetlogadmin.file.AdminFtpStorageIntegrationTest')
+            'com.mypetlog.mypetlogadmin.global.config.AdminSettingsConfigurationTest','com.mypetlog.mypetlogadmin.global.config.AdminProfileIsolationTest',
+            'com.mypetlog.mypetlogadmin.global.config.AdminTemplateContractTest',
+            'com.mypetlog.mypetlogadmin.global.config.AdminSecurityContractTest',
+            'com.mypetlog.mypetlogadmin.global.security.AdminAccountIdentityTest',
+            'com.mypetlog.mypetlogadmin.global.file.AdminPhotoUploadTest',
+            'com.mypetlog.mypetlogadmin.global.file.AdminFtpStorageIntegrationTest')
     }
     if ($Mode -in @('LocalDb', 'All')) {
         if (-not $MySqlBin) { throw 'LocalDb requires -MySqlBin pointing to the local MySQL bin directory.' }
@@ -221,8 +221,8 @@ try {
         $arguments = $gradle + @(':mypetlog-api:test')
         foreach ($suite in $localSuites) { $arguments += @('--tests', $suite) }
         $adminSuite = 'com.mypetlog.mypetlogadmin.MypetlogAdminApplicationTests'
-        $adminBoardSuite = 'com.mypetlog.mypetlogadmin.Board.LocalAdminBoardIntegrationTest'
-        $adminFtpSuite = 'com.mypetlog.mypetlogadmin.file.LocalAdminFtpStorageIntegrationTest'
+        $adminBoardSuite = 'com.mypetlog.mypetlogadmin.board.LocalAdminBoardIntegrationTest'
+        $adminFtpSuite = 'com.mypetlog.mypetlogadmin.global.file.LocalAdminFtpStorageIntegrationTest'
         $arguments += @(':mypetlog-admin:test','--tests',$adminSuite,'--tests',$adminBoardSuite,'--tests',$adminFtpSuite,':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'local-db-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
         Save-TestReports 'local-db-junit' ($localSuites + @($adminSuite, $adminBoardSuite, $adminFtpSuite))
