@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogapi.shop;
 
 import com.mypetlog.common.core.error.*;
-import com.mypetlog.common.core.other.FtpConfig;
+import com.mypetlog.common.core.file.FtpConfig;
 import com.mypetlog.common.core.util.FtpUtils;
 import com.mypetlog.entity.shop.*;
 import com.mypetlog.mypetlogapi.file.FtpFileUploader;
@@ -63,7 +63,7 @@ class ShopProductFileSafetyTest {
     @Test void pngProductUsesTheActualJpegThumbnailUrl(){
         var product=new ShopProduct();product.setPrice(new com.mypetlog.entity.embed.Money(java.math.BigDecimal.valueOf(1000),"KRW"));
         when(products.findById(1L)).thenReturn(Optional.of(product));
-        when(uploader.upload(any(),eq("SHOP_PRODUCT"),eq(1L))).thenReturn(com.mypetlog.common.core.other.UploadResult.builder()
+        when(uploader.upload(any(),eq("SHOP_PRODUCT"),eq(1L))).thenReturn(com.mypetlog.common.core.file.UploadResult.builder()
                 .fileName("shop_product/1/photo.png").publicUrl("http://127.0.0.1/uploads/shop_product/1/photo.png").build());
         var result=service.uploadProductImage(1L,new MockMultipartFile("file","photo.png","image/png",new byte[]{1}));
         assertEquals("http://127.0.0.1/uploads/shop_product/1/thumbs/photo.jpg",result.getThumbnailUrl());

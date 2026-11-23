@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogapi.file;
 
-import com.mypetlog.common.core.other.*;
+import com.mypetlog.common.core.file.*;
 import com.mypetlog.common.core.util.*;
 import com.mypetlog.mypetlogapi.file.support.LocalFtpServer;
 import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;

@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogadmin.file;
 
-import com.mypetlog.common.core.other.FtpConfig;
+import com.mypetlog.common.core.file.FtpConfig;
 import com.mypetlog.mypetlogadmin.file.support.LocalFtpServer;
 import com.mypetlog.mypetlogadmin.repository.systemRepository.FileUploadRepository;
 import org.junit.jupiter.api.*;
@@ -40,7 +40,7 @@ class LocalAdminFtpStorageIntegrationTest {
     @Autowired FileUploadRepository repository;
     @Autowired FtpConfig config;
     @Autowired PlatformTransactionManager manager;
-    @Autowired com.mypetlog.common.core.other.FtpRecoveryQueue recoveryQueue;
+    @Autowired com.mypetlog.common.core.file.FtpRecoveryQueue recoveryQueue;
     @Autowired com.mypetlog.mypetlogadmin.Board.service.BoardService boards;
     @Autowired jakarta.persistence.EntityManager em;
     @Autowired org.springframework.jdbc.core.JdbcTemplate db;

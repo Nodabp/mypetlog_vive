@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogapi.file;
 
-import com.mypetlog.common.core.other.FtpConfig;
+import com.mypetlog.common.core.file.FtpConfig;
 import com.mypetlog.mypetlogapi.file.support.LocalFtpServer;
 import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
 import org.junit.jupiter.api.*;
@@ -39,7 +39,7 @@ class LocalFtpStorageIntegrationTest {
     @Autowired FileUploadRepository repository;
     @Autowired FtpConfig config;
     @Autowired PlatformTransactionManager manager;
-    @Autowired com.mypetlog.common.core.other.FtpRecoveryQueue recoveryQueue;
+    @Autowired com.mypetlog.common.core.file.FtpRecoveryQueue recoveryQueue;
     @Autowired jakarta.persistence.EntityManager recoveryEntityManager;
     @Autowired com.mypetlog.mypetlogapi.member.service.UserProfileFileService userPhotos;
     @Autowired com.mypetlog.mypetlogapi.pet.service.PetProfileFileService petPhotos;

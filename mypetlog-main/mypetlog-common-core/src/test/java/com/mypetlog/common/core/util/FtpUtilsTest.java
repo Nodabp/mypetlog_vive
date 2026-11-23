@@ -1,6 +1,6 @@
 package com.mypetlog.common.core.util;
 
-import com.mypetlog.common.core.other.FtpConfig;
+import com.mypetlog.common.core.file.FtpConfig;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;

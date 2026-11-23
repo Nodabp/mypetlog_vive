@@ -1,4 +1,4 @@
-package com.mypetlog.common.core.other;
+package com.mypetlog.common.core.file;
 
 import org.springframework.web.multipart.MultipartFile;
 

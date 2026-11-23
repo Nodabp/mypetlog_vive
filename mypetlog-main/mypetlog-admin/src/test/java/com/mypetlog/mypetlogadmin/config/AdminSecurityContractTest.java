@@ -107,7 +107,7 @@ class AdminSecurityContractTest {
     @Test void renderedBoardDeleteFormIncludesCsrfToken() throws Exception {
         var board = BoardDTO.builder().id(2L).title("Synthetic board")
                 .authorNickname("Synthetic author").createdAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0)).build();
-        when(boards.findBoardAll(any(com.mypetlog.common.core.commonDTO.SearchRequest.class)))
+        when(boards.findBoardAll(any(com.mypetlog.common.core.dto.SearchRequest.class)))
                 .thenReturn(new PageResponse<>(List.of(board), 0, 10, 1, "Synthetic page"));
         var result = mvc.perform(get("/admin/board/list").with(user("administrator").roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn();

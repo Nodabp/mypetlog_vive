@@ -1,6 +1,5 @@
-package com.mypetlog.common.core.other;
+package com.mypetlog.common.core.config;
 
-import com.mypetlog.common.core.config.FrontProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;

@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogapi.file;
 
-import com.mypetlog.common.core.other.FtpConfig;
-import com.mypetlog.common.core.other.UploadResult;
+import com.mypetlog.common.core.file.FtpConfig;
+import com.mypetlog.common.core.file.UploadResult;
 import com.mypetlog.common.core.util.FtpUtils;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.Test;

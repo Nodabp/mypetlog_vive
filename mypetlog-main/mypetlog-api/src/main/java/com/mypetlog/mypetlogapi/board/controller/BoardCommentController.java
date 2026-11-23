@@ -2,7 +2,7 @@ package com.mypetlog.mypetlogapi.board.controller;
 
 import com.mypetlog.common.core.api.ApiResponse;
 import com.mypetlog.common.core.api.PageResponse;
-import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.dto.SearchRequest;
 import com.mypetlog.mypetlogapi.board.dto.BoardCommentDTO;
 import com.mypetlog.mypetlogapi.board.service.BoardCommentService;
 import io.swagger.v3.oas.annotations.Operation;

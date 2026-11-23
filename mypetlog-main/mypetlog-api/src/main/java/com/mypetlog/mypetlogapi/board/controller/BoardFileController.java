@@ -27,7 +27,7 @@ public class BoardFileController {
     }
 
     @PutMapping(value="/{boardId}/files", consumes=org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    public List<com.mypetlog.common.core.other.UploadResult> replaceBoardFiles(@PathVariable Long boardId,
+    public List<com.mypetlog.common.core.file.UploadResult> replaceBoardFiles(@PathVariable Long boardId,
             @RequestParam List<org.springframework.web.multipart.MultipartFile> files,
             org.springframework.security.core.Authentication auth) {
         ownership.board(auth, boardId);

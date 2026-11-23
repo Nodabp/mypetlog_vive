@@ -1,6 +1,6 @@
 package com.mypetlog.common.core.util;
 
-import com.mypetlog.common.core.other.FtpConfig;
+import com.mypetlog.common.core.file.FtpConfig;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.net.ftp.*;
 import java.io.*;

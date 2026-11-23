@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogapi.search;
 
-import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.dto.SearchRequest;
 import com.mypetlog.common.core.util.PaginationUtils;
 import com.mypetlog.entity.board.QBoard;
 import com.mypetlog.entity.shop.QShopOrder;

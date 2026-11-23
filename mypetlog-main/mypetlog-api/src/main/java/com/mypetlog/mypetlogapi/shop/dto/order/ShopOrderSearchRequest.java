@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogapi.shop.dto.order;
 
-import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.dto.SearchRequest;
 import lombok.*;
 import org.springframework.format.annotation.DateTimeFormat;
 

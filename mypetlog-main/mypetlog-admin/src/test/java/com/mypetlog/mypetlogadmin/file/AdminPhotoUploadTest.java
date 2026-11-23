@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogadmin.file;
 
 import com.mypetlog.common.core.error.*;
-import com.mypetlog.common.core.other.*;
+import com.mypetlog.common.core.file.*;
 import com.mypetlog.common.core.util.FtpUtils;
 import com.mypetlog.mypetlogadmin.repository.systemRepository.FileUploadRepository;
 import org.junit.jupiter.api.Test;

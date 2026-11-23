@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogadmin.Board.service;
 
 import com.mypetlog.common.core.api.PageResponse;
-import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.dto.SearchRequest;
 import com.mypetlog.common.core.util.PaginationUtils;
 import com.mypetlog.entity.board.Board;
 import com.mypetlog.entity.board.BoardCategory;

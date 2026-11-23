@@ -1,4 +1,4 @@
-package com.mypetlog.common.core.other;
+package com.mypetlog.common.core.file;
 
 import com.mypetlog.common.core.util.FtpUtils;
 import com.mypetlog.common.core.util.StoragePathGenerator;

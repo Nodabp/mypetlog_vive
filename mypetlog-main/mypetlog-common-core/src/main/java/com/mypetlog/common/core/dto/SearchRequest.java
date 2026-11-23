@@ -1,4 +1,4 @@
-package com.mypetlog.common.core.commonDTO;
+package com.mypetlog.common.core.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;

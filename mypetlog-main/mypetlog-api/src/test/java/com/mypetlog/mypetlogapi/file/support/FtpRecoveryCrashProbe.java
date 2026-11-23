@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogapi.file.support;
 
-import com.mypetlog.common.core.other.FtpConfig;
+import com.mypetlog.common.core.file.FtpConfig;
 import com.mypetlog.common.core.util.FtpUtils;
 import java.io.ByteArrayInputStream;
 import java.sql.DriverManager;

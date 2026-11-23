@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogapi.market.service;
 
 import com.mypetlog.common.core.api.PageResponse;
-import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.dto.SearchRequest;
 import com.mypetlog.common.core.error.CustomException;
 import com.mypetlog.common.core.error.ErrorCode;
 import com.mypetlog.entity.market.MarketComment;

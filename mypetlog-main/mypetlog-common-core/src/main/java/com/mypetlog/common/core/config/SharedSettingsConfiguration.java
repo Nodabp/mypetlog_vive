@@ -1,8 +1,7 @@
 package com.mypetlog.common.core.config;
 
-import com.mypetlog.common.core.other.CustomServletConfig;
-import com.mypetlog.common.core.other.FtpConfig;
-import com.mypetlog.common.core.other.ThumbnailConfig;
+import com.mypetlog.common.core.file.FtpConfig;
+import com.mypetlog.common.core.file.ThumbnailConfig;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 

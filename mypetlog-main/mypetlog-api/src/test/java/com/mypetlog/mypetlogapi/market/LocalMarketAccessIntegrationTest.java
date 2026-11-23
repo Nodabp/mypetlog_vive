@@ -242,7 +242,7 @@ class LocalMarketAccessIntegrationTest {
     }
 
     @Test void uploadIsLimitedToSellerAndValidFiles()throws Exception {
-        when(uploader.uploadFiles(anyList(),eq("MARKET_PRODUCT"),eq(product))).thenReturn(List.of(com.mypetlog.common.core.other.UploadResult.builder().publicUrl("/synthetic.png").build()));
+        when(uploader.uploadFiles(anyList(),eq("MARKET_PRODUCT"),eq(product))).thenReturn(List.of(com.mypetlog.common.core.file.UploadResult.builder().publicUrl("/synthetic.png").build()));
         var image=new org.springframework.mock.web.MockMultipartFile("files","synthetic.png","image/png",new byte[]{1});
         assertEquals(403,mvc.perform(multipart("/api/market/files/"+product).file(image).with(user(buyerEmail).roles("USER"))).andReturn().getResponse().getStatus());verifyNoInteractions(files);
         assertEquals(200,mvc.perform(multipart("/api/market/files/"+product).file(image).with(user(sellerEmail).roles("USER"))).andReturn().getResponse().getStatus());verify(files).uploadFiles(eq(product),anyList());verify(uploader).uploadFiles(anyList(),eq("MARKET_PRODUCT"),eq(product));
@@ -253,7 +253,7 @@ class LocalMarketAccessIntegrationTest {
     }
 
     @Test void imageUploadCannotOverwriteNewerTradeState() {
-        when(uploader.uploadFiles(anyList(),eq("MARKET_PRODUCT"),eq(product))).thenReturn(List.of(com.mypetlog.common.core.other.UploadResult.builder().publicUrl("/synthetic.png").build()));
+        when(uploader.uploadFiles(anyList(),eq("MARKET_PRODUCT"),eq(product))).thenReturn(List.of(com.mypetlog.common.core.file.UploadResult.builder().publicUrl("/synthetic.png").build()));
         tx.executeWithoutResult(s->{
             var stale=em.find(MarketProduct.class,product);assertEquals(MarketProduct.Status.ACTIVE,stale.getStatus());
             var independent=new TransactionTemplate(manager);independent.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);

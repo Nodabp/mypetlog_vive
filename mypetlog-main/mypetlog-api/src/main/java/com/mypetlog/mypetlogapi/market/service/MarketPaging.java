@@ -1,5 +1,5 @@
 package com.mypetlog.mypetlogapi.market.service;
-import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.dto.SearchRequest;
 import com.mypetlog.common.core.error.*;
 import org.springframework.data.domain.*;
 import java.util.Set;

@@ -3,7 +3,7 @@ package com.mypetlog.mypetlogapi.board;
 import com.mypetlog.entity.board.*;
 import com.mypetlog.entity.user.Users;
 import com.mypetlog.entity.system.FileUpload;
-import com.mypetlog.common.core.other.UploadResult;
+import com.mypetlog.common.core.file.UploadResult;
 import com.mypetlog.mypetlogapi.board.service.BoardFileService;
 import com.mypetlog.mypetlogapi.file.FtpFileUploader;
 import jakarta.persistence.EntityManager;

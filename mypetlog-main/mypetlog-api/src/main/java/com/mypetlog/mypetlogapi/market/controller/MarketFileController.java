@@ -35,7 +35,7 @@ public class MarketFileController {
         return ResponseEntity.ok(ApiResponse.success(null));
     }
     @PostMapping(value="/{productId}",consumes=org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<List<com.mypetlog.common.core.other.UploadResult>>> uploadFiles(
+    public ResponseEntity<ApiResponse<List<com.mypetlog.common.core.file.UploadResult>>> uploadFiles(
             @PathVariable Long productId, @RequestParam List<org.springframework.web.multipart.MultipartFile> files,
             org.springframework.security.core.Authentication authentication) {
         access.requireSeller(authentication,productId);

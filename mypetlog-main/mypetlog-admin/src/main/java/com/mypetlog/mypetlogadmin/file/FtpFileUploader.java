@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogadmin.file;
 
 import com.mypetlog.common.core.error.*;
-import com.mypetlog.common.core.other.*;
+import com.mypetlog.common.core.file.*;
 import com.mypetlog.common.core.util.*;
 import com.mypetlog.entity.system.FileUpload;
 import com.mypetlog.mypetlogadmin.repository.systemRepository.FileUploadRepository;

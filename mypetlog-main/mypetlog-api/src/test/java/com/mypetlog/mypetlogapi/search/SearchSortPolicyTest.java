@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogapi.search;
 
-import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.dto.SearchRequest;
 import com.querydsl.core.types.Order;
 import com.querydsl.jpa.impl.JPAQuery;
 import org.junit.jupiter.api.Test;

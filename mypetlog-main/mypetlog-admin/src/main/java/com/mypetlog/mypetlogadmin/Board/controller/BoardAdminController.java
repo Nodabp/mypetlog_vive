@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogadmin.Board.controller;
 
 import com.mypetlog.common.core.api.PageResponse;
-import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.dto.SearchRequest;
 import com.mypetlog.mypetlogadmin.Board.dto.BoardDTO;
 import com.mypetlog.mypetlogadmin.Board.service.BoardService;
 import lombok.RequiredArgsConstructor;

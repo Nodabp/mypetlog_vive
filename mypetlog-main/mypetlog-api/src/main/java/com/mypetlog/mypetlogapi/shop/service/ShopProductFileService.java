@@ -2,8 +2,8 @@ package com.mypetlog.mypetlogapi.shop.service;
 
 import com.mypetlog.common.core.error.CustomException;
 import com.mypetlog.common.core.error.ErrorCode;
-import com.mypetlog.common.core.other.FtpConfig;
-import com.mypetlog.common.core.other.UploadResult;
+import com.mypetlog.common.core.file.FtpConfig;
+import com.mypetlog.common.core.file.UploadResult;
 import com.mypetlog.common.core.util.StoragePathGenerator;
 import com.mypetlog.mypetlogapi.file.FtpFileUploader;
 import com.mypetlog.mypetlogapi.repository.shopRepository.ShopProductAPIRepository;

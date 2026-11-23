@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogapi.market.service;
 
 import com.mypetlog.common.core.error.*;
-import com.mypetlog.common.core.other.UploadResult;
+import com.mypetlog.common.core.file.UploadResult;
 import com.mypetlog.entity.system.FileUpload;
 import com.mypetlog.mypetlogapi.file.FtpFileUploader;
 import com.mypetlog.mypetlogapi.repository.marketRepository.MarketProductAPIRepository;

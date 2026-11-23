@@ -1,7 +1,7 @@
 package com.mypetlog.common.core.config;
 
-import com.mypetlog.common.core.other.FtpConfig;
-import com.mypetlog.common.core.other.ThumbnailConfig;
+import com.mypetlog.common.core.file.FtpConfig;
+import com.mypetlog.common.core.file.ThumbnailConfig;
 import com.mypetlog.common.core.security.JwtProperties;
 import com.mypetlog.common.core.security.JwtTokenProvider;
 import io.jsonwebtoken.Jwts;

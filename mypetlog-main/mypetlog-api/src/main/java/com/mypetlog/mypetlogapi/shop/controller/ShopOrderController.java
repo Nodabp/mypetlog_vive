@@ -2,7 +2,7 @@ package com.mypetlog.mypetlogapi.shop.controller;
 
 import com.mypetlog.common.core.api.ApiResponse;
 import com.mypetlog.common.core.api.PageResponse;
-import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.dto.SearchRequest;
 import com.mypetlog.mypetlogapi.shop.dto.order.ShopOrderDTO;
 import com.mypetlog.mypetlogapi.shop.dto.order.ShopOrderItemDTO;
 import com.mypetlog.mypetlogapi.shop.dto.order.ShopOrderSearchRequest;

@@ -12,8 +12,8 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
-import com.mypetlog.common.core.other.CustomServletConfig;
-import com.mypetlog.common.core.other.FtpConfig;
+import com.mypetlog.common.core.config.CustomServletConfig;
+import com.mypetlog.common.core.file.FtpConfig;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
@@ -31,7 +31,7 @@ class ApiSettingsConfigurationTest {
     // Settings-only harness intentionally has no database or transaction manager.
     @ComponentScan(value="com.mypetlog.common.core", excludeFilters=@ComponentScan.Filter(
             type=org.springframework.context.annotation.FilterType.ASSIGNABLE_TYPE,
-            classes={com.mypetlog.common.core.other.FtpRecoveryQueue.class,com.mypetlog.common.core.other.FtpRecoveryScheduling.class}))
+            classes={com.mypetlog.common.core.file.FtpRecoveryQueue.class,com.mypetlog.common.core.file.FtpRecoveryScheduling.class}))
     static class ApiScanHarness {}
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()

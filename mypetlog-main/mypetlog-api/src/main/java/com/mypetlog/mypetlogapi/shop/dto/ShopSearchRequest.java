@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogapi.shop.dto;
 
-import com.mypetlog.common.core.commonDTO.SearchRequest;
+import com.mypetlog.common.core.dto.SearchRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 

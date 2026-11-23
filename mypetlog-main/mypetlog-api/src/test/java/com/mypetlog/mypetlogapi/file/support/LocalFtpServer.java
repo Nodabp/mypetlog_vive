@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogapi.file.support;
 
-import com.mypetlog.common.core.other.FtpConfig;
+import com.mypetlog.common.core.file.FtpConfig;
 import org.apache.ftpserver.*;
 import org.apache.ftpserver.ftplet.*;
 import org.apache.ftpserver.ftplet.DefaultFtpReply;

@@ -1,6 +1,6 @@
 package com.mypetlog.mypetlogadmin.Board.service;
 
-import com.mypetlog.common.core.other.FileUploader;
+import com.mypetlog.common.core.file.FileUploader;
 import com.mypetlog.entity.system.FileUpload;
 import com.mypetlog.mypetlogadmin.repository.systemRepository.FileUploadRepository;
 import lombok.RequiredArgsConstructor;

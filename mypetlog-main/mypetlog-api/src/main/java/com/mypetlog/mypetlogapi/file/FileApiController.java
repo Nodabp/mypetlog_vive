@@ -1,7 +1,7 @@
 package com.mypetlog.mypetlogapi.file;
 import com.mypetlog.common.core.api.ApiResponse;
 import com.mypetlog.common.core.error.*;
-import com.mypetlog.common.core.other.*;
+import com.mypetlog.common.core.file.*;
 import com.mypetlog.mypetlogapi.board.security.CommunityOwnership;
 import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
 import lombok.RequiredArgsConstructor;

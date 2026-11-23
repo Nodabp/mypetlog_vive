@@ -1,4 +1,4 @@
-package com.mypetlog.common.core.anotation;
+package com.mypetlog.common.core.annotation;
 
 import java.lang.annotation.*;
 
