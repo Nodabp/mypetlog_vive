@@ -25,11 +25,27 @@ public final class EngineModels {
                                    BigDecimal deductibleAmount, Integer waitingPeriodDays,
                                    String sourceUrl, LocalDate sourceCheckedAt, Set<String> coverageCodes) {}
 
-    public record CoverageNeed(String code, CoverageImportance importance, String reason) {}
+    /** Where a coverage need came from; HEALTH_HISTORY needs are derived from the pet's own records (opt-in). */
+    public enum NeedSource { BREED, AGE, BASE, HEALTH_HISTORY }
+
+    public record CoverageNeed(String code, CoverageImportance importance, String reason, NeedSource source) {}
+
+    /** One health record reduced to what keyword matching needs. Never leaves the server. */
+    public record HealthRecordInput(LocalDate visitDate, String text) {}
+
+    /** A coverage item derived from health records: only the code and the latest matching visit survive matching. */
+    public record HistoryTag(String coverageCode, LocalDate latestVisit) {}
 
     public record ScoredProduct(ProductCandidate product, int score, List<String> matchedCoverageCodes, boolean staleSource) {}
 
     public enum AgeBand { UNKNOWN, PUPPY, ADULT, SENIOR }
 
-    public record EngineResult(String ruleVersion, AgeBand ageBand, List<CoverageNeed> needs, List<ScoredProduct> products) {}
+    /** @param historyTags    health-history tags that were applied (empty when the feature is off or nothing matched)
+     *  @param historyCaution true when a tag is recent enough for the generic pre-existing-condition caution */
+    public record EngineResult(String ruleVersion, AgeBand ageBand, List<CoverageNeed> needs, List<ScoredProduct> products,
+                               List<HistoryTag> historyTags, boolean historyCaution) {
+        public EngineResult(String ruleVersion, AgeBand ageBand, List<CoverageNeed> needs, List<ScoredProduct> products) {
+            this(ruleVersion, ageBand, needs, products, List.of(), false);
+        }
+    }
 }

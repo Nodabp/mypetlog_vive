@@ -28,6 +28,14 @@ public class FallbackRecommendationExplainer implements RecommendationExplainer 
                     .limit(2)
                     .forEach(n -> sb.append(' ').append(n.name()).append(": ").append(n.reason().strip()));
         }
+        if (!request.healthHistory().isEmpty()) {
+            sb.append(" 등록된 진료 기록에서 ")
+                    .append(request.healthHistory().stream().map(h -> h.coverageName()).distinct().collect(Collectors.joining(", ")))
+                    .append(" 관련 진료가 확인되어 해당 보장 항목을 반영했습니다.");
+            if (request.healthHistory().stream().anyMatch(h -> h.recent())) {
+                sb.append(" 기왕증으로 보장에서 제외될 수 있으니 약관을 확인해 주세요.");
+            }
+        }
         if (!request.products().isEmpty()) {
             sb.append(" 후보 상품은 ")
                     .append(request.products().stream().map(ExplanationRequest.ProductCandidate::name)

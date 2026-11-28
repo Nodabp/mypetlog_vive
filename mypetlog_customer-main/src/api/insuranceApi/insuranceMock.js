@@ -23,7 +23,7 @@ const products = [
         sourceUrl: "https://example.com/mock/product-11", sourceCheckedAt: "2026-03-02", staleSource: true},
 ];
 
-export async function mockInsuranceRecommendation(petId) {
+export async function mockInsuranceRecommendation(petId, useHealthHistory = false) {
     await delay(400);
     const id = Number(petId);
     if (id === 3) throw httpError(404);
@@ -33,7 +33,14 @@ export async function mockInsuranceRecommendation(petId) {
     return {
         petId: id, ruleVersion: "v1", generatedAt: "2026-11-28T10:00:00",
         disclaimer: "본 정보는 공시 자료 기반 참고용이며 보험 가입 권유가 아닙니다.",
-        coverageNeeds: needs, products: list,
+        coverageNeeds: useHealthHistory
+            ? needs.map(n => n.code === "SKIN" ? {...n, importance: "HIGH", reason: `${n.reason} · 최근 24개월 진료 기록 반영`, source: "HEALTH_HISTORY"} : {...n, source: "BREED"})
+            : needs.map(n => ({...n, source: "BREED"})),
+        products: list,
         explanation: {source: "FALLBACK", text: "소형견은 슬개골 질환 위험이 알려져 있어 슬개골 보장 여부를 우선 확인해 보세요. 피부 질환과 치과 치료는 보장 범위와 자기부담금을 비교해 보시길 권합니다."},
+        healthHistory: useHealthHistory
+            ? {requested: true, caution: true, cautionText: "최근 진료 기록이 있는 항목은 기왕증(가입 전에 있던 질환)으로 보아 보장에서 제외될 수 있습니다. 상품별 제외 조건은 보험사 공식 약관에서 확인해 주세요.",
+                tags: [{code: "SKIN", label: "피부 질환", latestVisitMonth: "2026-10"}]}
+            : {requested: false, caution: false, cautionText: null, tags: []},
     };
 }

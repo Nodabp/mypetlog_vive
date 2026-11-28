@@ -7,7 +7,9 @@ import com.mypetlog.entity.pet.Pet;
 import com.mypetlog.mypetlogapi.insurance.dto.InsuranceRecommendationDTO;
 import com.mypetlog.mypetlogapi.insurance.dto.InsuranceRecommendationDTO.*;
 import com.mypetlog.mypetlogapi.insurance.engine.EngineModels.*;
+import com.mypetlog.mypetlogapi.insurance.engine.HealthHistoryMatcher;
 import com.mypetlog.mypetlogapi.insurance.engine.RecommendationEngine;
+import com.mypetlog.mypetlogapi.repository.petRepository.PetHealthRecordAPIRepository;
 import com.mypetlog.mypetlogapi.insurance.engine.RuleSet;
 import com.mypetlog.mypetlogapi.repository.insuranceRepository.*;
 import com.mypetlog.mypetlogapi.repository.petRepository.PetAPIRepository;
@@ -21,6 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -47,17 +50,32 @@ public class InsuranceRecommendationService {
     private final PlatformTransactionManager transactionManager;
     private final InsuranceClock clock;
     private final ObjectMapper json;
+    private final PetHealthRecordAPIRepository healthRecords;
     private final RecommendationEngine engine = new RecommendationEngine();
+    private final HealthHistoryMatcher matcher = new HealthHistoryMatcher();
 
     /** Everything read from the database; the LLM call happens after the read-only transaction has ended. */
     private record Computed(EngineResult result, PetProfile profile, List<BreedRisk> risks, Map<String, String> names,
                             ExplanationRequest request, LocalDate today) {}
 
-    /** The caller must already have verified that the pet belongs to the signed-in user. */
+    /** Generic caution: coverage terms carry no exclusion data, so this says only that exclusion is possible. */
+    static final String HISTORY_CAUTION = "최근 진료 기록이 있는 항목은 기왕증(가입 전에 있던 질환)으로 보아 보장에서 제외될 수 있습니다. "
+            + "상품별 제외 조건은 보험사 공식 약관에서 확인해 주세요.";
+
+    /** Without health history; same as {@code recommend(petId, false)}. */
     public InsuranceRecommendationDTO recommend(Long petId) {
+        return recommend(petId, false);
+    }
+
+    /**
+     * The caller must already have verified that the pet belongs to the signed-in user.
+     *
+     * @param useHealthHistory opt-in: derive coverage tags from the pet's health records (matched on this server only)
+     */
+    public InsuranceRecommendationDTO recommend(Long petId, boolean useHealthHistory) {
         TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
         readOnly.setReadOnly(true);
-        Computed c = readOnly.execute(status -> compute(petId));
+        Computed c = readOnly.execute(status -> compute(petId, useHealthHistory));
 
         String fixedText = fallbackExplanation(c.result(), c.names());
         Explanation explanation = explanations.explain(petId, c.result().ruleVersion(), c.request(), () -> fixedText);
@@ -65,12 +83,21 @@ public class InsuranceRecommendationService {
 
         return new InsuranceRecommendationDTO(petId, c.result().ruleVersion(), clock.nowToSeconds(), DISCLAIMER,
                 c.result().needs().stream().map(n -> new CoverageNeedDTO(n.code(), c.names().getOrDefault(n.code(), n.code()),
-                        n.importance().name(), n.reason())).toList(),
+                        n.importance().name(), n.reason(), n.source().name())).toList(),
                 c.result().products().stream().map(this::toDto).toList(),
-                new ExplanationDTO(explanation.text(), explanation.source().name()));
+                new ExplanationDTO(explanation.text(), explanation.source().name()),
+                historyDto(c.result(), c.names(), useHealthHistory));
     }
 
-    private Computed compute(Long petId) {
+    private HealthHistoryDTO historyDto(EngineResult result, Map<String, String> names, boolean requested) {
+        if (result.historyTags().isEmpty()) return HealthHistoryDTO.none(requested);
+        return new HealthHistoryDTO(requested, result.historyCaution(), result.historyCaution() ? HISTORY_CAUTION : null,
+                result.historyTags().stream().map(t -> new HistoryTagDTO(t.coverageCode(),
+                        names.getOrDefault(t.coverageCode(), t.coverageCode()),
+                        YearMonth.from(t.latestVisit()).toString())).toList());
+    }
+
+    private Computed compute(Long petId, boolean useHealthHistory) {
         Pet pet = pets.findById(petId).orElseThrow(() -> new CustomException(ErrorCode.PET_NOT_FOUND));
         LocalDate today = clock.today();
 
@@ -81,11 +108,25 @@ public class InsuranceRecommendationService {
                 .map(t -> new BreedRisk(t.getCoverageItem().getCode(), t.getRiskTag(), t.getImportance())).toList();
         List<ProductCandidate> candidates = candidates();
 
-        EngineResult result = engine.recommend(profile, risks, candidates, ruleSet, today);
+        // Keyword matching runs here; only (coverage code, latest visit) leaves this block, never the record text.
+        List<HistoryTag> history = useHealthHistory ? deriveHistory(petId, ruleSet, today) : List.of();
+
+        EngineResult result = engine.recommend(profile, risks, candidates, ruleSet, today, history);
         Map<String, String> names = coverageNames(result);
         String breedName = pet.getBreed() == null ? null : pet.getBreed().getName();
+        int window = history.isEmpty() ? 0 : HealthHistoryMatcher.lookbackMonths(ruleSet);
+        LocalDate recentCutoff = history.isEmpty() ? null : today.minusMonths(ruleSet.integer("HISTORY.RECENT_MONTHS"));
         return new Computed(result, profile, risks, names,
-                ExplanationRequests.from(profile.species(), breedName, result, names), today);
+                ExplanationRequests.from(profile.species(), breedName, result, names, window, recentCutoff), today);
+    }
+
+    private List<HistoryTag> deriveHistory(Long petId, RuleSet ruleSet, LocalDate today) {
+        LocalDate since = today.minusMonths(HealthHistoryMatcher.lookbackMonths(ruleSet));
+        List<HealthRecordInput> inputs = healthRecords.findActiveByPetIdSince(petId, since).stream()
+                .map(r -> new HealthRecordInput(r.getVisitDate(),
+                        (r.getDiagnosis() == null ? "" : r.getDiagnosis()) + " " + (r.getTreatment() == null ? "" : r.getTreatment())))
+                .toList();
+        return matcher.derive(inputs, ruleSet, today);
     }
 
     private RuleSet activeRules() {
@@ -152,6 +193,15 @@ public class InsuranceRecommendationService {
         }
         StringBuilder text = new StringBuilder("반려동물의 종·품종·나이를 기준으로 우선 살펴볼 보장 항목은 ")
                 .append(String.join(", ", top)).append("입니다. ");
+        if (!result.historyTags().isEmpty()) {
+            text.append("등록된 진료 기록에서 ")
+                    .append(result.historyTags().stream().map(t -> names.getOrDefault(t.coverageCode(), t.coverageCode()))
+                            .collect(Collectors.joining(", ")))
+                    .append(" 관련 진료가 확인되어 해당 항목을 반영했습니다. ");
+            if (result.historyCaution()) {
+                text.append("최근 진료가 있는 항목은 기왕증으로 보장에서 제외될 수 있으니 약관을 확인하세요. ");
+            }
+        }
         if (result.products().isEmpty()) {
             text.append("현재 조건에 맞는 공시 상품 정보가 등록되어 있지 않습니다. 보험사 공식 자료에서 위 보장 항목을 직접 확인해 보세요.");
         } else {
@@ -174,6 +224,9 @@ public class InsuranceRecommendationService {
             snapshot.put("ageBand", result.ageBand().name());
             snapshot.put("riskTags", risks.stream().map(BreedRisk::riskTag).distinct().sorted().toList());
             snapshot.put("needs", result.needs().stream().map(n -> n.code() + ":" + n.importance()).toList());
+            if (!result.historyTags().isEmpty()) {
+                snapshot.put("historyTags", result.historyTags().stream().map(t -> t.coverageCode()).toList());
+            }
             recorder.record(petId, result.ruleVersion(), result.products(), json.writeValueAsString(snapshot),
                     explanation.text(), explanation.source(), explanation.modelVersion(), today);
         } catch (RuntimeException e) {

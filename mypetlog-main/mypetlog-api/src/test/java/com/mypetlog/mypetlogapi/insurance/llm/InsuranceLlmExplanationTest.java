@@ -5,6 +5,7 @@ import com.mypetlog.common.core.error.CustomException;
 import com.mypetlog.entity.insurance.*;
 import com.mypetlog.entity.pet.Pet;
 import com.mypetlog.entity.pet.PetBreed;
+import com.mypetlog.entity.pet.PetHealthRecord;
 import com.mypetlog.entity.pet.PetType;
 import com.mypetlog.mypetlogapi.config.InsuranceCacheConfig;
 import com.mypetlog.mypetlogapi.insurance.dto.InsuranceRecommendationDTO;
@@ -14,6 +15,7 @@ import com.mypetlog.mypetlogapi.insurance.service.RecommendationExplanationServi
 import com.mypetlog.mypetlogapi.insurance.service.RecommendationRecorder;
 import com.mypetlog.mypetlogapi.repository.insuranceRepository.*;
 import com.mypetlog.mypetlogapi.repository.petRepository.PetAPIRepository;
+import com.mypetlog.mypetlogapi.repository.petRepository.PetHealthRecordAPIRepository;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +53,7 @@ class InsuranceLlmExplanationTest {
 
     static FakeOpenAiServer server;
     private RecommendationRecorder recorder;
+    private PetHealthRecordAPIRepository records;
 
     @BeforeAll
     static void start() throws IOException {
@@ -80,7 +83,9 @@ class InsuranceLlmExplanationTest {
         when(coverage.findByCodeInAndDeletedAtIsNull(any())).thenReturn(List.of(
                 CoverageItem.builder().code("ACCIDENT").name("상해 보장").build(),
                 CoverageItem.builder().code("SURGERY").name("수술 보장").build(),
-                CoverageItem.builder().code("HOSPITALIZATION").name("입원 보장").build()));
+                CoverageItem.builder().code("HOSPITALIZATION").name("입원 보장").build(),
+                CoverageItem.builder().code("PATELLA").name("슬개골 탈구").build()));
+        records = mock(PetHealthRecordAPIRepository.class);
         var pets = mock(PetAPIRepository.class);
         PetBreed breed = PetBreed.builder().type(PetType.builder().code("DOG").name("개").build()).name("말티즈").build();
         // The pet's own name is deliberately distinctive: it must never reach the LLM request.
@@ -112,6 +117,7 @@ class InsuranceLlmExplanationTest {
                 .withBean(RecommendationRuleAPIRepository.class, () -> rules)
                 .withBean(CoverageItemAPIRepository.class, () -> coverage)
                 .withBean(PetAPIRepository.class, () -> pets)
+                .withBean(PetHealthRecordAPIRepository.class, () -> records)
                 .withBean(BreedRiskTagAPIRepository.class, () -> mock(BreedRiskTagAPIRepository.class))
                 .withBean(InsuranceProductTermsAPIRepository.class, () -> mock(InsuranceProductTermsAPIRepository.class))
                 .withBean(InsuranceProductCoverageAPIRepository.class, () -> mock(InsuranceProductCoverageAPIRepository.class))
@@ -126,7 +132,7 @@ class InsuranceLlmExplanationTest {
         return RecommendationRule.builder().ruleVersion(version).ruleKey(key).ruleValue(value).active(true).build();
     }
 
-    /** Same values as migration V3 (rule set v1). */
+    /** Same values as migrations V3 and V6 (rule set v2; the mocked version label stays v1). */
     private static List<RecommendationRule> ruleValues() {
         java.util.Map<String, String> v = new java.util.LinkedHashMap<>();
         v.put("NEED.BASE.CODES", "ACCIDENT,SURGERY,HOSPITALIZATION");
@@ -149,6 +155,11 @@ class InsuranceLlmExplanationTest {
         v.put("SCORE.WAITING_CAP_DAYS", "90");
         v.put("SOURCE.STALE_DAYS", "180");
         v.put("RESULT.MAX_PRODUCTS", "5");
+        v.put("HISTORY.LOOKBACK_MONTHS", "24");
+        v.put("HISTORY.RECENT_MONTHS", "12");
+        v.put("HISTORY.IMPORTANCE", "HIGH");
+        v.put("HISTORY.CODES", "PATELLA");
+        v.put("HISTORY.KEYWORDS.PATELLA", "슬개골,탈구");
         return v.entrySet().stream().map(e -> rule("v1", e.getKey(), e.getValue())).toList();
     }
 
@@ -175,6 +186,52 @@ class InsuranceLlmExplanationTest {
             // Only derived facts are sent: breed, age band, coverage names; never the pet's own name.
             String body = server.requests.getFirst().body();
             assertThat(body).contains("말티즈").contains("상해 보장").contains("test-model").doesNotContain("비밀이름뽀삐");
+        });
+    }
+
+    @Test
+    void healthHistoryIsSentOnlyAsDerivedTagsAndNeverAsRecordText() {
+        withService(runner(), service -> {
+            when(records.findActiveByPetIdSince(eq(1L), any())).thenReturn(List.of(PetHealthRecord.builder()
+                    .visitDate(LocalDate.now().minusMonths(2))
+                    .diagnosis("슬개골 탈구 2기 SECRETDIAGNOSIS").treatment("SECRETTREATMENT 정복술")
+                    .prescription("SECRETPRESCRIPTION").clinicName("SECRETCLINIC").build()));
+
+            InsuranceRecommendationDTO withHistory = service.recommend(1L, true);
+
+            String body = server.requests.getLast().body();
+            assertThat(body).contains("최근 24개월 슬개골 탈구 관련 진료 있음").contains("기왕증으로 보장에서 제외될 수 있음")
+                    .doesNotContain("SECRETDIAGNOSIS").doesNotContain("SECRETTREATMENT").doesNotContain("SECRETPRESCRIPTION")
+                    .doesNotContain("SECRETCLINIC").doesNotContain("정복술").doesNotContain("2기");
+            assertThat(withHistory.healthHistory().tags()).extracting(InsuranceRecommendationDTO.HistoryTagDTO::code)
+                    .containsExactly("PATELLA");
+            assertThat(withHistory.healthHistory().caution()).isTrue();
+            assertThat(withHistory.coverageNeeds()).filteredOn(n -> n.code().equals("PATELLA"))
+                    .singleElement().satisfies(n -> assertThat(n.source()).isEqualTo("HEALTH_HISTORY"));
+            assertThat(withHistory.toString()).doesNotContain("SECRET").doesNotContain("정복술");
+
+            // Flag off: the records are not read again, the request carries no history and gets its own cache entry.
+            int hits = server.hits.get();
+            InsuranceRecommendationDTO off = service.recommend(1L, false);
+            assertThat(server.hits.get()).isEqualTo(hits + 1);
+            assertThat(server.requests.getLast().body()).doesNotContain("관련 진료 있음");
+            assertThat(off.healthHistory().tags()).isEmpty();
+            verify(records, times(1)).findActiveByPetIdSince(any(), any());
+
+            // Same flag and same derived tags: served from the cache.
+            service.recommend(1L, true);
+            assertThat(server.hits.get()).isEqualTo(hits + 1);
+        });
+    }
+
+    @Test
+    void fixedTextMentionsAppliedHistoryWhenTheModelIsOff() {
+        withService(runner("com.mypetlog.ai.enabled=false", "spring.ai.model.chat=none"), service -> {
+            when(records.findActiveByPetIdSince(eq(1L), any())).thenReturn(List.of(PetHealthRecord.builder()
+                    .visitDate(LocalDate.now().minusMonths(2)).diagnosis("슬개골 탈구").build()));
+            InsuranceRecommendationDTO dto = service.recommend(1L, true);
+            assertThat(dto.explanation().source()).isEqualTo("FALLBACK");
+            assertThat(dto.explanation().text()).contains("진료 기록").contains("슬개골 탈구").contains("기왕증");
         });
     }
 

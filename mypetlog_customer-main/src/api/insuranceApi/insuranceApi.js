@@ -6,12 +6,14 @@ import {getAccessToken} from "../../hooks/store/tokenStore.jsx";
 const USE_MOCK = import.meta.env.VITE_INSURANCE_MOCK === "true";
 
 // GET /api/user/pets/{petId}/insurance-recommendations → ApiResponse.data
-export async function getInsuranceRecommendation(petId) {
+// useHealthHistory=true: 서버가 본인 반려동물의 진료 기록에서 도출한 태그를 반영한다(기본 false, 원문은 응답에 없다).
+export async function getInsuranceRecommendation(petId, useHealthHistory = false) {
     if (USE_MOCK) {
         const {mockInsuranceRecommendation} = await import("./insuranceMock.js");
-        return mockInsuranceRecommendation(petId);
+        return mockInsuranceRecommendation(petId, useHealthHistory);
     }
     const res = await axios.get(`${API_SERVER_HOST}/api/user/pets/${encodeURIComponent(petId)}/insurance-recommendations`, {
+        params: {useHealthHistory},
         headers: {"Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}`},
         withCredentials: true,
     });

@@ -256,3 +256,39 @@ where not exists (
       and x.tag = rs.tag
       and x.model_version = rs.model_version
 );
+
+-- 7. Health-history demo (insurance guide stage 1): two Maltese of the same age owned by the same user, with different
+-- health records, so turning on "진료 기록 반영" visibly changes the result (두부: 슬개골+치과, 구름: 피부).
+-- Visit dates are relative to the load date so they stay inside the 24-month window and the 12-month "recent" window.
+insert into pets (owner_id, breed_id, name, gender, birth_date, microchip_number, notes, photo_url, created_at, updated_at)
+select u.id, pb.id, p.name, p.gender, p.birth_date, p.microchip_number, p.notes, null, now(6), now(6)
+from (
+    select 'haeun.jung@example.com' as email, '두부' as name, 'MALE' as gender, date '2023-09-01' as birth_date,
+           'DEV-CHIP-0009' as microchip_number, '로컬 시드: 진료 기록 반영 비교용(슬개골·치과 진료 이력)' as notes
+    union all select 'haeun.jung@example.com', '구름', 'FEMALE', date '2023-09-01',
+           'DEV-CHIP-0010', '로컬 시드: 진료 기록 반영 비교용(피부 진료 이력)'
+) p
+join users u on u.email = p.email and u.deleted_at is null
+join (select code, min(id) as id from pet_types where deleted_at is null group by code) pt on pt.code = 'DOG'
+join (select type_id, name, min(id) as id from pet_breeds where deleted_at is null group by type_id, name) pb
+  on pb.type_id = pt.id and pb.name = '말티즈'
+where not exists (
+    select 1 from pets x where x.owner_id = u.id and x.microchip_number = p.microchip_number
+);
+
+insert into pet_health_records (pet_id, author_id, visit_date, clinic_name, diagnosis, treatment, prescription, created_at, updated_at)
+select p.id, u.id, date_sub(curdate(), interval h.days_ago day), h.clinic_name, h.diagnosis, h.treatment, h.prescription, now(6), now(6)
+from (
+    select 'DEV-CHIP-0009' as chip, 60 as days_ago, '연수가상동물병원' as clinic_name,
+           '슬개골 탈구 1~2기 의심, 경과 관찰' as diagnosis, '관절 보호 및 체중 관리 안내' as treatment, '관절 보조제 참고 안내' as prescription
+    union all select 'DEV-CHIP-0009', 200, '연수가상동물병원',
+           '치석 및 치은염', '스케일링 상담', '없음'
+    union all select 'DEV-CHIP-0010', 45, '연수가상동물병원',
+           '아토피성 피부염 의심', '약용 샴푸 및 보습 관리', '외용 세정액'
+) h
+join pets p on p.microchip_number = h.chip and p.deleted_at is null
+join users u on u.email = 'haeun.jung@example.com' and u.deleted_at is null
+where not exists (
+    select 1 from pet_health_records x
+    where x.pet_id = p.id and x.clinic_name = h.clinic_name and x.diagnosis = h.diagnosis
+);

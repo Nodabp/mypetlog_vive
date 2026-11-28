@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Full-stack check on the dedicated, disposable local DB (schema built by the Flyway migrations, apps in validate mode):
- * real JWT login, ownership, rule engine with the v1 rule set from migration V3, and the stored history.
+ * real JWT login, ownership, rule engine with the v2 rule set from migrations V3 and V6, and the stored history.
  * All fixtures are synthetic, uniquely named and removed afterwards.
  */
 @EnabledIfEnvironmentVariable(named = "MYPETLOG_RUN_AUTH_TESTS", matches = "true")
@@ -171,7 +171,7 @@ class LocalInsuranceRecommendationIntegrationTest {
         assertTrue(body.path("success").asBoolean());
         JsonNode data = body.path("data");
         assertEquals(ownPet.getId().longValue(), data.path("petId").asLong());
-        assertEquals("v1", data.path("ruleVersion").asText());
+        assertEquals("v2", data.path("ruleVersion").asText());
         assertTrue(data.path("generatedAt").asText().matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"), data.path("generatedAt").asText());
         assertEquals("본 정보는 공시 자료 기반 참고용이며 보험 가입 권유가 아닙니다.", data.path("disclaimer").asText());
         assertEquals("FALLBACK", data.path("explanation").path("source").asText());
@@ -262,7 +262,7 @@ class LocalInsuranceRecommendationIntegrationTest {
                 concat(ownPet.getId(), productIds));
         assertEquals(mine, rows.size(), "one history row per shown product, not one per request");
         for (Map<String, Object> row : rows) {
-            assertEquals("v1", row.get("rule_version"));
+            assertEquals("v2", row.get("rule_version"));
             assertEquals("FALLBACK", row.get("explanation_source"));
             assertEquals("SHOWN", row.get("status"));
             assertNotNull(row.get("score"));
