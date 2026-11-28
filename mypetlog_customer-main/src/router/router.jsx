@@ -33,6 +33,7 @@ import DeliveryInfo from "../pages/member/DeliveryInfo.jsx";
 import AddDelivery from "../pages/member/AddDelivery.jsx";
 import Error from "../pages/error/Error.jsx";
 import TermsOfService from "../pages/contact/TermsOfService.jsx";
+import InsuranceGuide from "../pages/insurance/InsuranceGuide.jsx";
 import PrivacyPolicy from "../pages/contact/PrivacyPolicy.jsx";
 
 
@@ -75,6 +76,7 @@ const router = createBrowserRouter([
             { path: "/mypage/orders/:orderId", element: <OrderDetail /> },
             { path: "/mypage/addpet", element: <AddPet /> },
             { path: "/mypage/modifypetinfo/:petId", element: <ModifyPetInfo /> },
+            { path: "/pets/:petId/insurance", element: <InsuranceGuide /> },
             { path: "/mypage/modifymyinfo/:userId", element: <ModifyMyInfo /> },
             { path: "/mypage/deliveryinfo/:userId", element: <DeliveryInfo /> },
             { path: "/mypage/adddelivery", element: <AddDelivery /> },
