@@ -207,8 +207,8 @@ spring.ai.openai.chat.options.temperature=0.2
 | 1 | Spring AI 2.0과 현재 의존성(Jackson 3, springdoc 3.2.0 등) 충돌 | 0단계 확인: 2.0.3에서 Jackson 3.1.7·Framework 7.0.10으로 api/admin과 일치, 충돌 없음. 2.1.0 GA 사용 여부는 미결 |
 | 2 | Spring AI `base-url` 실제 동작 | 0단계 확인: `/v1` 포함 필요 (§6.1) |
 | 3 | 리버 AI 스트리밍·`json_schema`·호출 한도·이용약관 | 미확인 |
-| 4 | 스키마 반영 절차 (수동 DDL vs Flyway 등) | 선행 문서 결정 1, 미결 |
-| 5 | 상품 구조화 방식: 컬럼 추가 vs 상세 테이블 | 1단계 시작 전 결정 |
+| 4 | 스키마 반영 절차 (수동 DDL vs Flyway 등) | **결정: Flyway** ([설정](CONFIGURATION.md), [1단계 기록](INSURANCE_STAGE1_BACKEND_2026-11-28.md)) |
+| 5 | 상품 구조화 방식: 컬럼 추가 vs 상세 테이블 | **결정: 상세 테이블** `insurance_product_terms` |
 | 6 | 신규 모듈 `mypetlog-common-ai` 도입 여부 | 제안 |
 | 7 | 품종 위험 태그의 근거 출처 선정 | 1단계에서 정리 |
 | 8 | 책임·안내 문구 최종안 | 화면 작업 전 |

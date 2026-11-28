@@ -123,3 +123,15 @@ prod는 공급자와 무관하게 표준 환경 설정으로 주입하며 로컬
 2026-11-28 결정: NAS는 새 개발·운영 구조의 필수 구성에서 제외한다. FTPS/SFTP 전환은 목표가 아니다.
 로컬 파일 저장과 공급자를 선택할 수 있는 S3 호환 객체 저장을 위한 경계·이전·검증 기준은
 [개발 및 운영 저장소 설계](STORAGE_ARCHITECTURE.md)를 따른다. 현재 FTP 구현이 이미 교체되었다는 뜻은 아니다.
+
+## 스키마 마이그레이션 (Flyway)
+
+- 마이그레이션 스크립트: `mypetlog-main/mypetlog-common-entity/src/main/resources/db/migration` (`V<번호>__<설명>.sql`). 엔티티 옆에 둬서 스키마 변경과 엔티티 변경이 한 커밋에 들어간다.
+- **실행 주체는 API 하나**다. API만 `spring-boot-starter-flyway`·`flyway-mysql`을 의존하고, 어드민은 Flyway가 없어 `ddl-auto=validate`로 확인만 한다. 같은 DB를 두 앱이 쓰므로 동시 마이그레이션 경쟁을 처음부터 없앤다. 어드민은 API가 먼저 마이그레이션한 DB에서 기동한다.
+- 기본값은 **꺼짐**(`spring.flyway.enabled=false`)이라 테스트·CI·운영이 암묵적으로 DDL을 실행하지 않는다. 켜는 곳:
+  - 로컬: `PrepareLocal.ps1`이 로컬 설정에 `spring.flyway.enabled=true`와 전용 DB 관리자(root) 계정을 기록한다(Git 제외 파일). 로컬 프로필은 `db/local-seed`의 개발용 시드도 함께 읽는다.
+  - 검증 DB: `PrepareVerificationDb.ps1`이 `MigrateSchema.java`로 같은 마이그레이션을 새 DB에 적용한다. 앱·테스트는 `validate`라서 마이그레이션이 엔티티와 어긋나면 기동·테스트가 실패한다.
+  - 운영: 자동으로 켜지 않는다. 배포 시 `SPRING_FLYWAY_ENABLED=true`와 DDL 권한이 있는 `SPRING_FLYWAY_USER`/`SPRING_FLYWAY_PASSWORD`(앱 계정과 분리)를 환경변수로 준다.
+- V1은 엔티티에서 생성한 기준선(66개 테이블)이다. 새 DB는 V1부터 만들어지고, 이미 스키마가 있는 DB는 `baseline-on-migrate=true`·`baseline-version=1`로 V1을 적용된 것으로 기록한 뒤 V2부터 실행한다. **기존 DB가 V1과 같다는 전제**이므로 첫 적용 전에 운영 스키마와 V1을 대조해야 한다(이번 작업에서 운영 DB는 건드리지 않았다).
+- 이미 적용된 마이그레이션 파일은 수정하지 않는다(체크섬 검증). 변경은 새 번호의 파일로 추가한다. `R__*.sql`(반복 마이그레이션)은 로컬 시드 전용이다.
+- 새 Gradle 의존성이 추가됐으므로 오프라인 캐시만 있는 환경에서는 한 번 온라인 빌드가 필요하다.
