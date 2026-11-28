@@ -66,3 +66,54 @@ export async function createInsuranceReview(petId, payload) {
     if (res.data?.success === false) throw new Error(res.data.message || "보험 후기 등록 실패");
     return res.data?.data;
 }
+
+// ---- 내 보험(이미 가진 보험) 등록: /api/user/pets/{petId}/insurance-policies ----
+const policiesUrl = (petId) => `${API_SERVER_HOST}/api/user/pets/${encodeURIComponent(petId)}/insurance-policies`;
+const authConfig = () => ({
+    headers: {"Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}`},
+    withCredentials: true,
+});
+
+// GET → {policies, coverageOptions, productOptions}
+export async function getInsurancePolicies(petId) {
+    if (USE_MOCK) {
+        const {mockInsurancePolicies} = await import("./insuranceMock.js");
+        return mockInsurancePolicies(petId);
+    }
+    const res = await axios.get(policiesUrl(petId), authConfig());
+    if (res.data?.success === false) throw new Error(res.data.message || "등록한 보험 조회 실패");
+    const data = res.data?.data;
+    if (!data || !Array.isArray(data.policies)) throw new Error("등록한 보험 응답 형식 오류");
+    return data;
+}
+
+// payload: {productId} 또는 {insurerName, productName}, + {startDate: "YYYY-MM-DD", coverageCodes: [..]}
+export async function createInsurancePolicy(petId, payload) {
+    if (USE_MOCK) {
+        const {mockSavePolicy} = await import("./insuranceMock.js");
+        return mockSavePolicy(petId, null, payload);
+    }
+    const res = await axios.post(policiesUrl(petId), payload, authConfig());
+    if (res.data?.success === false) throw new Error(res.data.message || "보험 등록 실패");
+    return res.data?.data;
+}
+
+export async function updateInsurancePolicy(petId, policyId, payload) {
+    if (USE_MOCK) {
+        const {mockSavePolicy} = await import("./insuranceMock.js");
+        return mockSavePolicy(petId, policyId, payload);
+    }
+    const res = await axios.put(`${policiesUrl(petId)}/${encodeURIComponent(policyId)}`, payload, authConfig());
+    if (res.data?.success === false) throw new Error(res.data.message || "보험 수정 실패");
+    return res.data?.data;
+}
+
+export async function endInsurancePolicy(petId, policyId) {
+    if (USE_MOCK) {
+        const {mockEndPolicy} = await import("./insuranceMock.js");
+        return mockEndPolicy(petId, policyId);
+    }
+    const res = await axios.post(`${policiesUrl(petId)}/${encodeURIComponent(policyId)}/end`, null, authConfig());
+    if (res.data?.success === false) throw new Error(res.data.message || "보험 종료 실패");
+    return res.data?.data;
+}
