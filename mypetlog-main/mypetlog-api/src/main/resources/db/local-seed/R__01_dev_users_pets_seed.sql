@@ -4,19 +4,28 @@
 -- Passwords are stored exclusively as BCrypt hashes (plaintext is documented only in docs/LOCAL_DEVELOPMENT.md).
 -- Idempotent: every statement skips rows that already exist by natural key.
 
--- 1. Virtual users (6 rows: 1 admin + 5 regular members)
+-- 1. Virtual users (6 rows: 1 admin + 5 regular members; illustrated avatars via ${seed_public_base})
 insert into users (email, nickname, password_hash, birth_date, gender, enabled, locked, profile_image_url, created_at, updated_at)
 select u.email, u.nickname, '$2a$10$Dht8sgEBptCM6e5CoHthKet4gq3319ZnMva5U68eVaI//tmu.TIzi',
-       u.birth_date, u.gender, 1, 0, null, now(6), now(6)
+       u.birth_date, u.gender, 1, 0, u.profile_image_url, now(6), now(6)
 from (
-    select 'admin@example.com' as email, '로컬관리자' as nickname, date '1990-01-15' as birth_date, 'OTHER' as gender
-    union all select 'minji.kim@example.com', '민지집사', date '1994-05-12', 'FEMALE'
-    union all select 'junho.park@example.com', '준호보호자', date '1991-09-23', 'MALE'
-    union all select 'seoyeon.lee@example.com', '서연이네', date '1988-11-03', 'FEMALE'
-    union all select 'doyoon.choi@example.com', '도윤펫', date '1995-03-27', 'MALE'
-    union all select 'haeun.jung@example.com', '하은하우스', date '1996-07-19', 'FEMALE'
+    select 'admin@example.com' as email, '로컬관리자' as nickname, date '1990-01-15' as birth_date, 'OTHER' as gender, null as profile_image_url
+    union all select 'minji.kim@example.com', '민지집사', date '1994-05-12', 'FEMALE', '${seed_public_base}/seed/avatars/avatar-minji.jpg'
+    union all select 'junho.park@example.com', '준호보호자', date '1991-09-23', 'MALE', '${seed_public_base}/seed/avatars/avatar-junho.jpg'
+    union all select 'seoyeon.lee@example.com', '서연이네', date '1988-11-03', 'FEMALE', '${seed_public_base}/seed/avatars/avatar-seoyeon.jpg'
+    union all select 'doyoon.choi@example.com', '도윤펫', date '1995-03-27', 'MALE', null
+    union all select 'haeun.jung@example.com', '하은하우스', date '1996-07-19', 'FEMALE', null
 ) u
 where not exists (select 1 from users x where x.email = u.email);
+
+update users u
+join (
+    select 'minji.kim@example.com' as email, '${seed_public_base}/seed/avatars/avatar-minji.jpg' as url
+    union all select 'junho.park@example.com', '${seed_public_base}/seed/avatars/avatar-junho.jpg'
+    union all select 'seoyeon.lee@example.com', '${seed_public_base}/seed/avatars/avatar-seoyeon.jpg'
+) img on img.email = u.email
+set u.profile_image_url = img.url
+where u.profile_image_url is null;
 
 -- 2. User roles (7 rows: admin has ADMIN + USER, 5 members have USER)
 insert into user_roles (user_id, role_id, created_at, updated_at)
@@ -88,40 +97,48 @@ where not exists (
 
 -- 5. Pets (8 rows covering all insurance rule engine branches: puppy/adult/senior x dog/cat + unknown breed)
 insert into pets (owner_id, breed_id, name, gender, birth_date, microchip_number, notes, photo_url, created_at, updated_at)
-select u.id, pb.id, p.name, p.gender, p.birth_date, p.microchip_number, p.notes, null, now(6), now(6)
+select u.id, pb.id, p.name, p.gender, p.birth_date, p.microchip_number, p.notes, p.photo_url, now(6), now(6)
 from (
     -- 유년 개 (6개월, 말티즈 -> PUPPY + PATELLA/HEART/DENTAL)
     select 'minji.kim@example.com' as email, 'DOG' as type_code, '말티즈' as breed_name,
            '초코' as name, 'MALE' as gender, date '2026-05-15' as birth_date,
-           'DEV-CHIP-0001' as microchip_number, '로컬 시드: 유년 소형견 테스트용' as notes
+           'DEV-CHIP-0001' as microchip_number, '로컬 시드: 유년 소형견 테스트용' as notes,
+           '${seed_public_base}/seed/pets/pet-choco.jpg' as photo_url
     -- 노령 고양이 (12세, 코리안 숏헤어 -> SENIOR + DENTAL/URINARY/KIDNEY)
     union all select 'minji.kim@example.com', 'CAT', '코리안 숏헤어(국내 단모 혼종묘)',
            '나비', 'FEMALE', date '2014-06-10',
-           'DEV-CHIP-0002', '로컬 시드: 노령 고양이 테스트용'
+           'DEV-CHIP-0002', '로컬 시드: 노령 고양이 테스트용',
+           '${seed_public_base}/seed/pets/pet-nabi.jpg'
     -- 품종 미지정 (3세, breed_id = NULL -> UNKNOWN species, BOTH 상품만 매칭)
     union all select 'minji.kim@example.com', null, null,
            '별이', 'FEMALE', date '2023-08-20',
-           'DEV-CHIP-0003', '로컬 시드: 품종 미지정 테스트용'
+           'DEV-CHIP-0003', '로컬 시드: 품종 미지정 테스트용',
+           null
     -- 성년 개 (3세, 닥스훈트 -> ADULT + SPINE HIGH / DENTAL MEDIUM)
     union all select 'junho.park@example.com', 'DOG', '닥스훈트',
            '코코', 'MALE', date '2023-09-01',
-           'DEV-CHIP-0004', '로컬 시드: 성년 개(척추·디스크 태그) 테스트용'
+           'DEV-CHIP-0004', '로컬 시드: 성년 개(척추·디스크 태그) 테스트용',
+           '${seed_public_base}/seed/pets/pet-coco.jpg'
     -- 유년 고양이 (8개월, 페르시안 -> PUPPY/Kitten + KIDNEY/EYE/BRACHY/DENTAL/URINARY)
     union all select 'junho.park@example.com', 'CAT', '페르시안',
            '모찌', 'FEMALE', date '2026-03-20',
-           'DEV-CHIP-0005', '로컬 시드: 유년 고양이 테스트용'
+           'DEV-CHIP-0005', '로컬 시드: 유년 고양이 테스트용',
+           '${seed_public_base}/seed/pets/pet-mochi.jpg'
     -- 노령 개 (9세, 골든 리트리버 -> SENIOR + HIP/SKIN/HEART)
     union all select 'seoyeon.lee@example.com', 'DOG', '골든 리트리버',
            '보리', 'MALE', date '2017-04-12',
-           'DEV-CHIP-0006', '로컬 시드: 노령 대형견 테스트용'
+           'DEV-CHIP-0006', '로컬 시드: 노령 대형견 테스트용',
+           '${seed_public_base}/seed/pets/pet-bori.jpg'
     -- 성년 고양이 (4세, 브리티시 숏헤어 -> ADULT + HEART/KIDNEY/URINARY)
     union all select 'seoyeon.lee@example.com', 'CAT', '브리티시 숏헤어',
            '루나', 'FEMALE', date '2022-07-05',
-           'DEV-CHIP-0007', '로컬 시드: 성년 고양이 테스트용'
+           'DEV-CHIP-0007', '로컬 시드: 성년 고양이 테스트용',
+           null
     -- 성년 개 (4세, 프렌치 불독 -> ADULT + BRACHY/SKIN/SPINE/EYE HIGH)
     union all select 'doyoon.choi@example.com', 'DOG', '프렌치 불독',
            '몽이', 'MALE', date '2022-10-18',
-           'DEV-CHIP-0008', '로컬 시드: 성년 단두종 개 테스트용'
+           'DEV-CHIP-0008', '로컬 시드: 성년 단두종 개 테스트용',
+           '${seed_public_base}/seed/pets/pet-mongi.jpg'
 ) p
 join users u on u.email = p.email and u.deleted_at is null
 left join (select code, min(id) as id from pet_types where deleted_at is null group by code) pt
@@ -133,6 +150,18 @@ where (p.breed_name is null or pb.id is not null)
       select 1 from pets x
       where x.owner_id = u.id and x.microchip_number = p.microchip_number
   );
+
+update pets p
+join (
+    select 'DEV-CHIP-0001' as chip, '${seed_public_base}/seed/pets/pet-choco.jpg' as url
+    union all select 'DEV-CHIP-0002', '${seed_public_base}/seed/pets/pet-nabi.jpg'
+    union all select 'DEV-CHIP-0004', '${seed_public_base}/seed/pets/pet-coco.jpg'
+    union all select 'DEV-CHIP-0005', '${seed_public_base}/seed/pets/pet-mochi.jpg'
+    union all select 'DEV-CHIP-0006', '${seed_public_base}/seed/pets/pet-bori.jpg'
+    union all select 'DEV-CHIP-0008', '${seed_public_base}/seed/pets/pet-mongi.jpg'
+) img on img.chip = p.microchip_number
+set p.photo_url = img.url
+where p.photo_url is null;
 
 -- 6. Pet health records (6 rows; fictional clinic names and sample records)
 insert into pet_health_records (pet_id, author_id, visit_date, clinic_name, diagnosis, treatment, prescription, created_at, updated_at)

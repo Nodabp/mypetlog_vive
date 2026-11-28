@@ -44,22 +44,34 @@ from (
 ) v
 where not exists (select 1 from vendor x where x.email = v.email);
 
--- 2. Vendor files (4 rows; example.invalid URLs only)
+-- 2. Vendor files (4 rows; 3 local seed JPGs via ${seed_public_base} + 1 PDF placeholder)
+update vendor_files vf
+join vendor v on v.id = vf.vendor_id
+join (
+    select 'mapo-vet@example.com' as email, 'https://example.invalid/assets/vendors/mapo-vet-01.jpg' as old_url,
+           '진료실 안내 이미지(예시)' as label, 'image/jpeg' as content_type, '${seed_public_base}/seed/vendors/vendor-mapo-vet.jpg' as new_url
+    union all select 'bundang-vet@example.com', 'https://example.invalid/assets/vendors/bundang-vet-guide.pdf',
+           '대기 라운지 안내 이미지(예시)', 'image/jpeg', '${seed_public_base}/seed/vendors/vendor-bundang-vet.jpg'
+    union all select 'mapo-salon@example.com', 'https://example.invalid/assets/vendors/mapo-salon-01.jpg',
+           '미용실 내부 전경(예시)', 'image/jpeg', '${seed_public_base}/seed/vendors/vendor-mapo-salon.jpg'
+) m on m.email = v.email and vf.file_url = m.old_url
+set vf.label = m.label, vf.content_type = m.content_type, vf.file_url = m.new_url;
+
 insert into vendor_files (vendor_id, label, content_type, file_url, created_at, updated_at)
 select v.id, f.label, f.content_type, f.file_url, now(6), now(6)
 from (
     select 'mapo-vet@example.com' as email, '진료실 안내 이미지(예시)' as label,
-           'image/jpeg' as content_type, 'https://example.invalid/assets/vendors/mapo-vet-01.jpg' as file_url
-    union all select 'bundang-vet@example.com', '검진 장비 소개서(예시)',
-           'application/pdf', 'https://example.invalid/assets/vendors/bundang-vet-guide.pdf'
+           'image/jpeg' as content_type, '${seed_public_base}/seed/vendors/vendor-mapo-vet.jpg' as file_url
+    union all select 'bundang-vet@example.com', '대기 라운지 안내 이미지(예시)',
+           'image/jpeg', '${seed_public_base}/seed/vendors/vendor-bundang-vet.jpg'
     union all select 'mapo-salon@example.com', '미용실 내부 전경(예시)',
-           'image/jpeg', 'https://example.invalid/assets/vendors/mapo-salon-01.jpg'
+           'image/jpeg', '${seed_public_base}/seed/vendors/vendor-mapo-salon.jpg'
     union all select 'happy-shop@example.com', '입점 소개 브로슈어(예시)',
            'application/pdf', 'https://example.invalid/assets/vendors/happy-shop-intro.pdf'
 ) f
 join vendor v on v.email = f.email and v.deleted_at is null
 where not exists (
-    select 1 from vendor_files x where x.vendor_id = v.id and x.file_url = f.file_url
+    select 1 from vendor_files x where x.vendor_id = v.id and x.label = f.label
 );
 
 -- 3. Vendor reviews (5 rows)

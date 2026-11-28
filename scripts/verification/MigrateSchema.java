@@ -1,4 +1,5 @@
 import org.flywaydb.core.Flyway;
+import java.util.Map;
 
 /**
  * Applies the Flyway migrations to a NEW disposable database (verification / local development).
@@ -13,7 +14,9 @@ class MigrateSchema {
             throw new IllegalStateException("Migration requires a loopback MySQL URL and credentials in MYPETLOG_MIGRATE_*");
         }
         String locations = System.getenv().getOrDefault("MYPETLOG_MIGRATE_LOCATIONS", "classpath:db/migration");
-        var config = Flyway.configure().dataSource(url, user, password).locations(locations.split(","));
+        String publicBase = System.getenv().getOrDefault("MYPETLOG_STORAGE_PUBLIC_BASE", "http://localhost:8090/uploads");
+        var config = Flyway.configure().dataSource(url, user, password).locations(locations.split(","))
+                .placeholders(Map.of("seed_public_base", publicBase));
         // MYPETLOG_MIGRATE_BASELINE=true mimics an existing pre-Flyway database (same settings as the API default).
         if ("true".equals(System.getenv("MYPETLOG_MIGRATE_BASELINE"))) config.baselineOnMigrate(true).baselineVersion("1");
         var result = config.load().migrate();

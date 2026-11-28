@@ -113,32 +113,47 @@ where not exists (
     select 1 from board_likes x where x.board_id = b.id and x.user_id = u.id
 );
 
--- 5. Market products (5 rows; statuses ACTIVE, RESERVED, SOLD, HIDDEN)
+-- 5. Market products (5 rows; statuses ACTIVE, RESERVED, SOLD, HIDDEN; local seed thumbnails via ${seed_public_base})
 insert into market_product (
     seller_id, title, description, amount, currency, condition_grade, status, thumbnail_url, created_at, updated_at
 )
-select u.id, m.title, m.description, m.amount, 'KRW', m.condition_grade, m.status, null, now(6), now(6)
+select u.id, m.title, m.description, m.amount, 'KRW', m.condition_grade, m.status, m.thumbnail_url, now(6), now(6)
 from (
     select 'minji.kim@example.com' as email, '[시드] 강아지 슬링백 이동가방 S사이즈' as title,
            '2회 실내 시착만 한 깨끗한 상태의 소형견용 슬링백입니다. 직거래·택배 모두 가능합니다.' as description,
-           18000 as amount, 'A' as condition_grade, 'ACTIVE' as status
+           18000 as amount, 'A' as condition_grade, 'ACTIVE' as status,
+           '${seed_public_base}/seed/market/market-slingbag.jpg' as thumbnail_url
     union all select 'junho.park@example.com', '[시드] 반려견 계단 3단 논슬립 스텝',
            '커버 세탁 완료한 3단 강아지 계단입니다. 소형견·단족견에게 적합한 높이입니다.',
-           25000, 'A', 'RESERVED'
+           25000, 'A', 'RESERVED',
+           '${seed_public_base}/seed/market/market-pet-step.jpg'
     union all select 'seoyeon.lee@example.com', '[시드] 고양이 자동 급수기 필터 4매 포함',
            '본체 세척 완료 및 미개봉 교체 필터 4매 함께 드립니다.',
-           22000, 'B', 'SOLD'
+           22000, 'B', 'SOLD',
+           '${seed_public_base}/seed/market/market-water-fountain.jpg'
     union all select 'doyoon.choi@example.com', '[시드] 대형견 하네스 L사이즈 미사용',
            '사이즈 미스로 택 그대로 보관 중인 미사용 하네스입니다.',
-           15000, 'S', 'ACTIVE'
+           15000, 'S', 'ACTIVE',
+           '${seed_public_base}/seed/market/market-harness.jpg'
     union all select 'haeun.jung@example.com', '[시드] 반려동물 브러시 세트 (임시 숨김)',
            '구성품 확인 후 다시 공개할 예정인 테스트 상품입니다.',
-           12000, 'A', 'HIDDEN'
+           12000, 'A', 'HIDDEN',
+           null
 ) m
 join users u on u.email = m.email and u.deleted_at is null
 where not exists (
     select 1 from market_product x where x.seller_id = u.id and x.title = m.title
 );
+
+update market_product mp
+join (
+    select '[시드] 강아지 슬링백 이동가방 S사이즈' as title, '${seed_public_base}/seed/market/market-slingbag.jpg' as url
+    union all select '[시드] 반려견 계단 3단 논슬립 스텝', '${seed_public_base}/seed/market/market-pet-step.jpg'
+    union all select '[시드] 고양이 자동 급수기 필터 4매 포함', '${seed_public_base}/seed/market/market-water-fountain.jpg'
+    union all select '[시드] 대형견 하네스 L사이즈 미사용', '${seed_public_base}/seed/market/market-harness.jpg'
+) img on img.title = mp.title
+set mp.thumbnail_url = img.url
+where mp.thumbnail_url is null;
 
 -- 6. Market comments (5 rows)
 insert into market_comments (product_id, author_id, content, created_at, updated_at)

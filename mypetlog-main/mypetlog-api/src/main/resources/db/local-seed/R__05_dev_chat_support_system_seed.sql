@@ -54,7 +54,7 @@ from (
            '마이페이지 주문 내역에서 현재 배송 상태를 확인하실 수 있습니다.', null,
            'dev-msg-005', null
     union all select 'DEV-CHAT-COMMUNITY-01', 'doyoon.choi@example.com', 'IMAGE',
-           '산책로 입구 안내 사진 공유합니다.', 'https://example.invalid/chat/walk-park-01.jpg',
+           '산책로 입구 안내 사진 공유합니다.', '${seed_public_base}/seed/boards/board-walk-park.jpg',
            'dev-msg-006', null
 ) m
 join chat_rooms cr on cr.room_code = m.room_code and cr.deleted_at is null
@@ -62,6 +62,11 @@ left join users u on u.email = m.email and u.deleted_at is null
 where not exists (
     select 1 from chat_messages x where x.room_id = cr.id and x.external_message_id = m.ext_id
 );
+
+update chat_messages
+set attachment_url = '${seed_public_base}/seed/boards/board-walk-park.jpg'
+where external_message_id = 'dev-msg-006'
+  and (attachment_url is null or attachment_url like 'https://example.invalid/%');
 
 -- 4. Help tickets (4 rows; statuses OPEN, IN_PROGRESS, RESOLVED, CLOSED)
 insert into help_tickets (requester_id, subject, content, status, created_at, updated_at)
@@ -232,38 +237,104 @@ from (
 left join users u on u.email = l.email and u.deleted_at is null
 where not exists (select 1 from logs x where x.trace_id = l.trace_id);
 
--- 12. File uploads (4 rows; storage_provider = 'LOCAL:development' so MigrateLocalStorage.ps1 ignores them)
+-- 12. File uploads (22 rows; storage_provider = 'LOCAL:development', real file sizes & SHA-256 checksums, public URLs via ${seed_public_base})
+delete from file_uploads
+where storage_provider = 'LOCAL:development'
+  and storage_path in (
+      'seed/board/sample-board-01.jpg',
+      'seed/shop/sample-product-01.jpg',
+      'seed/market/sample-market-01.jpg',
+      'seed/pet/sample-pet-01.jpg'
+  );
+
 insert into file_uploads (
     storage_provider, storage_path, public_url, original_filename, content_type, size_bytes, checksum,
     target_type, target_id, created_at, updated_at
 )
-select 'LOCAL:development', f.storage_path, f.public_url, f.original_filename, f.content_type, f.size_bytes, f.checksum,
+select 'LOCAL:development', f.storage_path, concat('${seed_public_base}/', f.storage_path),
+       f.original_filename, 'image/jpeg', f.size_bytes, f.checksum,
        f.target_type, f.target_id, now(6), now(6)
 from (
-    select 'seed/board/sample-board-01.jpg' as storage_path,
-           'https://example.invalid/uploads/seed/board/sample-board-01.jpg' as public_url,
-           'sample-board-01.jpg' as original_filename, 'image/jpeg' as content_type, 24576 as size_bytes,
-           '0000000000000000000000000000000000000000000000000000000000000001' as checksum,
+    -- Boards (3 rows)
+    select 'seed/boards/board-grooming.jpg' as storage_path, 'board-grooming.jpg' as original_filename,
+           65576 as size_bytes, '0466ca7fa1dd84e7e50ce41749b386404700ff6b10a83713655617d073082f06' as checksum,
            'BOARD' as target_type, (select min(id) from boards where title = '[시드] 초코 첫 배냇미용 다녀온 후기') as target_id
-    union all select 'seed/shop/sample-product-01.jpg',
-           'https://example.invalid/uploads/seed/shop/sample-product-01.jpg',
-           'sample-product-01.jpg', 'image/jpeg', 31200,
-           '0000000000000000000000000000000000000000000000000000000000000002',
-           'SHOP_PRODUCT', (select min(id) from shop_products where name = '예시 연어 동결건조 사료 1.5kg')
-    union all select 'seed/market/sample-market-01.jpg',
-           'https://example.invalid/uploads/seed/market/sample-market-01.jpg',
-           'sample-market-01.jpg', 'image/jpeg', 19840,
-           '0000000000000000000000000000000000000000000000000000000000000003',
+    union all select 'seed/boards/board-senior-cat.jpg', 'board-senior-cat.jpg',
+           75036, '4c26bbeae1080731523c2adebc35c7ba7eed7beab1eb757bc59337913b556e54',
+           'BOARD', (select min(id) from boards where title = '[시드] 12살 노령묘 음수량 늘리는 팁 있을까요?')
+    union all select 'seed/boards/board-walk-park.jpg', 'board-walk-park.jpg',
+           26215, '6d95d8ff30d94daaa40dd5ec7679d147f0c6514f87de1e39a99adf0a0d9728c9',
+           'BOARD', (select min(id) from boards where title = '[시드] 노령 골든 리트리버 가을 산책 루틴')
+
+    -- Market products (4 rows)
+    union all select 'seed/market/market-slingbag.jpg', 'market-slingbag.jpg',
+           67130, '14154bdef78505001d833d30351625a4a7ddb235de87b001ab0e9879e49deccf',
            'MARKET_PRODUCT', (select min(id) from market_product where title = '[시드] 강아지 슬링백 이동가방 S사이즈')
-    union all select 'seed/pet/sample-pet-01.jpg',
-           'https://example.invalid/uploads/seed/pet/sample-pet-01.jpg',
-           'sample-pet-01.jpg', 'image/jpeg', 27400,
-           '0000000000000000000000000000000000000000000000000000000000000004',
+    union all select 'seed/market/market-pet-step.jpg', 'market-pet-step.jpg',
+           78210, 'a31af52127b7790723cd54529230e5ca00d0a2c45f42144ece2c98c4b010f45c',
+           'MARKET_PRODUCT', (select min(id) from market_product where title = '[시드] 반려견 계단 3단 논슬립 스텝')
+    union all select 'seed/market/market-water-fountain.jpg', 'market-water-fountain.jpg',
+           61017, '5df8d94ffcfac06c6a39e82c88e5e0f5cc997e49e4aecdb41443227a62fb6d82',
+           'MARKET_PRODUCT', (select min(id) from market_product where title = '[시드] 고양이 자동 급수기 필터 4매 포함')
+    union all select 'seed/market/market-harness.jpg', 'market-harness.jpg',
+           25251, 'b565cd07c1a6b666d29d13487c0660a7a920b05f0d38a6d2cb4acb7bd1878fc2',
+           'MARKET_PRODUCT', (select min(id) from market_product where title = '[시드] 대형견 하네스 L사이즈 미사용')
+
+    -- Shop products (6 rows)
+    union all select 'seed/shop/shop-salmon-feed.jpg', 'shop-salmon-feed.jpg',
+           37314, '9822d2081662678b5b05d38ec28b4373e8e7602b353bd2bfb7c2386d4b68eb37',
+           'SHOP_PRODUCT', (select min(id) from shop_products where name = '예시 연어 동결건조 사료 1.5kg')
+    union all select 'seed/shop/shop-cat-hairball.jpg', 'shop-cat-hairball.jpg',
+           31490, '8578d8bd1dbabf0eb1bf932a8de6671733e070f9b602e716fd5ccdc7fdea8690',
+           'SHOP_PRODUCT', (select min(id) from shop_products where name = '예시 고양이 헤어볼 케어 사료 1.2kg')
+    union all select 'seed/shop/shop-chicken-jerky.jpg', 'shop-chicken-jerky.jpg',
+           26405, '510921ae0e26972670a8d1805208095ab7d43c203f792ef265324dcc9ae4756f',
+           'SHOP_PRODUCT', (select min(id) from shop_products where name = '예시 닭가슴살 저키 간식 300g')
+    union all select 'seed/shop/shop-dental-chew.jpg', 'shop-dental-chew.jpg',
+           25509, '73bc7a2cd8c787fbe8d94fd590f285b376885859627a50cb9876f0ddb4b73548',
+           'SHOP_PRODUCT', (select min(id) from shop_products where name = '예시 치석 관리 덴탈껌 20개입')
+    union all select 'seed/shop/shop-joint-mat.jpg', 'shop-joint-mat.jpg',
+           24538, '43b83129649457328423b5883cfef8b7ceffdb9987454ae1c434e066d10325b6',
+           'SHOP_PRODUCT', (select min(id) from shop_products where name = '예시 미끄럼방지 관절매트 4장')
+    union all select 'seed/shop/shop-cat-scratcher.jpg', 'shop-cat-scratcher.jpg',
+           25186, 'd53c623497520af7bdd93158a8c8e522c9ae211e7f0b710b03ce6b9ec478851b',
+           'SHOP_PRODUCT', (select min(id) from shop_products where name = '예시 고양이 원목 스크래처 하우스')
+
+    -- Pets (6 rows)
+    union all select 'seed/pets/pet-choco.jpg', 'pet-choco.jpg',
+           80408, '861f48132416c2dfbc6467ca7eda91e1beec700187e6502ba9677e2dab88d196',
            'PET', (select min(id) from pets where microchip_number = 'DEV-CHIP-0001')
+    union all select 'seed/pets/pet-nabi.jpg', 'pet-nabi.jpg',
+           102407, '73445e5c656bc16a43856d4d0517768fe4ea49ff9b19c53447270be4da2b338c',
+           'PET', (select min(id) from pets where microchip_number = 'DEV-CHIP-0002')
+    union all select 'seed/pets/pet-coco.jpg', 'pet-coco.jpg',
+           88049, 'c149506b922e82da4d21db1cd70cef609e6528186a4f1a1cbb88b6938e046d7f',
+           'PET', (select min(id) from pets where microchip_number = 'DEV-CHIP-0004')
+    union all select 'seed/pets/pet-mochi.jpg', 'pet-mochi.jpg',
+           25063, '5294810acfa739440bcfd4dcbc710619f76b3ccba18a9bf1ebd01eff54316ce4',
+           'PET', (select min(id) from pets where microchip_number = 'DEV-CHIP-0005')
+    union all select 'seed/pets/pet-bori.jpg', 'pet-bori.jpg',
+           26050, '5195c1ca4803aa4afacbcf2ea8ce2470fc839d79cd627a99bfdda699802b349d',
+           'PET', (select min(id) from pets where microchip_number = 'DEV-CHIP-0006')
+    union all select 'seed/pets/pet-mongi.jpg', 'pet-mongi.jpg',
+           25976, 'af027e35dadb5ed891a85c9ec38e5e97af93a2c2485345ef2c6e3b1d8d3433c3',
+           'PET', (select min(id) from pets where microchip_number = 'DEV-CHIP-0008')
+
+    -- User profile illustrated avatars (3 rows)
+    union all select 'seed/avatars/avatar-minji.jpg', 'avatar-minji.jpg',
+           28701, '1cc1c2808fc388abe8710ae6272f4a1f76855f7be3e365a923b6e4bed918ffdb',
+           'USER_PROFILE', (select min(id) from users where email = 'minji.kim@example.com')
+    union all select 'seed/avatars/avatar-junho.jpg', 'avatar-junho.jpg',
+           22687, 'b99e347145adcfd7bc9b150e1eec91351b7ae621b1b1944fd92d39582839f429',
+           'USER_PROFILE', (select min(id) from users where email = 'junho.park@example.com')
+    union all select 'seed/avatars/avatar-seoyeon.jpg', 'avatar-seoyeon.jpg',
+           22449, '69f3bf66e68207238498eba9a5ebc603eafc92d27cc7fc6a30572f7c0e05271e',
+           'USER_PROFILE', (select min(id) from users where email = 'seoyeon.lee@example.com')
 ) f
-where not exists (
-    select 1 from file_uploads x where x.storage_provider = 'LOCAL:development' and x.storage_path = f.storage_path
-);
+where f.target_id is not null
+  and not exists (
+      select 1 from file_uploads x where x.storage_provider = 'LOCAL:development' and x.storage_path = f.storage_path
+  );
 
 -- 13. Statistics (4 rows)
 insert into statistics (metric, granularity, period_start, dimension_key, dimension_value, value, created_at, updated_at)
@@ -280,18 +351,30 @@ where not exists (
       and (x.dimension_key <=> s.dimension_key) and (x.dimension_value <=> s.dimension_value)
 );
 
--- 14. OAuth accounts (3 rows; fictional provider IDs only)
+-- 14. OAuth accounts (3 rows; fictional provider IDs; reuses illustrated avatar URLs via ${seed_public_base})
 insert into oauth_accounts (user_id, provider, provider_user_id, email_from_provider, avatar_url, refresh_token_hint, created_at, updated_at)
-select u.id, o.provider, o.provider_user_id, u.email, null, 'dev-seed-disabled', now(6), now(6)
+select u.id, o.provider, o.provider_user_id, u.email, o.avatar_url, 'dev-seed-disabled', now(6), now(6)
 from (
-    select 'junho.park@example.com' as email, 'google' as provider, 'dev-google-sub-0001' as provider_user_id
-    union all select 'seoyeon.lee@example.com', 'kakao', 'dev-kakao-id-0002'
-    union all select 'doyoon.choi@example.com', 'google', 'dev-google-sub-0003'
+    select 'junho.park@example.com' as email, 'google' as provider, 'dev-google-sub-0001' as provider_user_id,
+           '${seed_public_base}/seed/avatars/avatar-junho.jpg' as avatar_url
+    union all select 'seoyeon.lee@example.com', 'kakao', 'dev-kakao-id-0002',
+           '${seed_public_base}/seed/avatars/avatar-seoyeon.jpg'
+    union all select 'doyoon.choi@example.com', 'google', 'dev-google-sub-0003',
+           '${seed_public_base}/seed/avatars/avatar-minji.jpg'
 ) o
 join users u on u.email = o.email and u.deleted_at is null
 where not exists (
     select 1 from oauth_accounts x where x.provider = o.provider and x.provider_user_id = o.provider_user_id
 );
+
+update oauth_accounts oa
+join (
+    select 'dev-google-sub-0001' as pid, '${seed_public_base}/seed/avatars/avatar-junho.jpg' as url
+    union all select 'dev-kakao-id-0002', '${seed_public_base}/seed/avatars/avatar-seoyeon.jpg'
+    union all select 'dev-google-sub-0003', '${seed_public_base}/seed/avatars/avatar-minji.jpg'
+) img on img.pid = oa.provider_user_id
+set oa.avatar_url = img.url
+where oa.avatar_url is null;
 
 -- 15. Auth tokens (3 rows; revoked & expired placeholders; AuthService overwrites on real login)
 insert into auth_tokens (

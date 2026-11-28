@@ -31,7 +31,7 @@ from (
 join shop_categories p on p.name = c.parent_name and p.parent_id is null and p.deleted_at is null
 where not exists (select 1 from shop_categories x where x.name = c.name and x.parent_id = p.id);
 
--- 2. Shop products (6 rows; linked to child categories and R__02 vendors)
+-- 2. Shop products (6 rows; linked to child categories and R__02 vendors; thumbs via ${seed_public_base})
 insert into shop_products (
     category_id, vendor_id, name, description, amount, currency, stock, active, thumbnail_url, created_at, updated_at
 )
@@ -40,42 +40,56 @@ from (
     select '강아지 사료' as cat, 'happy-shop@example.com' as vendor_email,
            '예시 연어 동결건조 사료 1.5kg' as name,
            '피부·피모 관리를 고려한 연어 베이스 테스트용 가상 사료입니다.' as description,
-           28000 as amount, 45 as stock, 'https://example.invalid/shop/p1-thumb.jpg' as thumbnail_url
+           28000 as amount, 45 as stock, '${seed_public_base}/seed/shop/thumbs/shop-salmon-feed.jpg' as thumbnail_url
     union all select '고양이 사료', 'happy-shop@example.com',
            '예시 고양이 헤어볼 케어 사료 1.2kg',
            '실내묘 소화·헤어볼 관리를 위한 테스트용 가상 사료입니다.',
-           24000, 38, 'https://example.invalid/shop/p2-thumb.jpg'
+           24000, 38, '${seed_public_base}/seed/shop/thumbs/shop-cat-hairball.jpg'
     union all select '강아지 간식', 'happy-shop@example.com',
            '예시 닭가슴살 저키 간식 300g',
            '단일 원료 저온건조 테스트용 가상 간식입니다.',
-           12000, 80, 'https://example.invalid/shop/p3-thumb.jpg'
+           12000, 80, '${seed_public_base}/seed/shop/thumbs/shop-chicken-jerky.jpg'
     union all select '강아지 간식', 'pogeun-living@example.com',
            '예시 치석 관리 덴탈껌 20개입',
            '소형견 치아 세정 보조 테스트용 가상 덴탈껌입니다.',
-           15000, 60, 'https://example.invalid/shop/p4-thumb.jpg'
+           15000, 60, '${seed_public_base}/seed/shop/thumbs/shop-dental-chew.jpg'
     union all select '리빙·매트·장난감', 'pogeun-living@example.com',
            '예시 미끄럼방지 관절매트 4장',
            '실내 슬개골·척추 부담을 줄여주는 논슬립 테스트용 가상 매트입니다.',
-           48000, 25, 'https://example.invalid/shop/p5-thumb.jpg'
+           48000, 25, '${seed_public_base}/seed/shop/thumbs/shop-joint-mat.jpg'
     union all select '리빙·매트·장난감', 'pogeun-living@example.com',
            '예시 고양이 원목 스크래처 하우스',
            '교체형 골판지 패드가 포함된 테스트용 가상 스크래처 하우스입니다.',
-           36000, 20, 'https://example.invalid/shop/p6-thumb.jpg'
+           36000, 20, '${seed_public_base}/seed/shop/thumbs/shop-cat-scratcher.jpg'
 ) p
 join shop_categories sc on sc.name = p.cat and sc.parent_id is not null and sc.deleted_at is null
 join vendor v on v.email = p.vendor_email and v.deleted_at is null
 where not exists (select 1 from shop_products x where x.name = p.name and x.vendor_id = v.id);
 
--- 3. Shop product images (6 rows)
+update shop_products sp
+join (
+    select '예시 연어 동결건조 사료 1.5kg' as name, '${seed_public_base}/seed/shop/thumbs/shop-salmon-feed.jpg' as url
+    union all select '예시 고양이 헤어볼 케어 사료 1.2kg', '${seed_public_base}/seed/shop/thumbs/shop-cat-hairball.jpg'
+    union all select '예시 닭가슴살 저키 간식 300g', '${seed_public_base}/seed/shop/thumbs/shop-chicken-jerky.jpg'
+    union all select '예시 치석 관리 덴탈껌 20개입', '${seed_public_base}/seed/shop/thumbs/shop-dental-chew.jpg'
+    union all select '예시 미끄럼방지 관절매트 4장', '${seed_public_base}/seed/shop/thumbs/shop-joint-mat.jpg'
+    union all select '예시 고양이 원목 스크래처 하우스', '${seed_public_base}/seed/shop/thumbs/shop-cat-scratcher.jpg'
+) img on img.name = sp.name
+set sp.thumbnail_url = img.url
+where sp.thumbnail_url is null or sp.thumbnail_url like 'https://example.invalid/%';
+
+-- 3. Shop product images (6 rows; full public URLs via ${seed_public_base})
+delete from shop_product_images where image_url like 'https://example.invalid/shop/%';
+
 insert into shop_product_images (product_id, image_url, is_main, created_at, updated_at)
 select sp.id, img.image_url, img.is_main, now(6), now(6)
 from (
-    select '예시 연어 동결건조 사료 1.5kg' as product_name, 'https://example.invalid/shop/p1-main.jpg' as image_url, 1 as is_main
-    union all select '예시 연어 동결건조 사료 1.5kg', 'https://example.invalid/shop/p1-detail.jpg', 0
-    union all select '예시 고양이 헤어볼 케어 사료 1.2kg', 'https://example.invalid/shop/p2-main.jpg', 1
-    union all select '예시 닭가슴살 저키 간식 300g', 'https://example.invalid/shop/p3-main.jpg', 1
-    union all select '예시 미끄럼방지 관절매트 4장', 'https://example.invalid/shop/p5-main.jpg', 1
-    union all select '예시 고양이 원목 스크래처 하우스', 'https://example.invalid/shop/p6-main.jpg', 1
+    select '예시 연어 동결건조 사료 1.5kg' as product_name, '${seed_public_base}/seed/shop/shop-salmon-feed.jpg' as image_url, 1 as is_main
+    union all select '예시 고양이 헤어볼 케어 사료 1.2kg', '${seed_public_base}/seed/shop/shop-cat-hairball.jpg', 1
+    union all select '예시 닭가슴살 저키 간식 300g', '${seed_public_base}/seed/shop/shop-chicken-jerky.jpg', 1
+    union all select '예시 치석 관리 덴탈껌 20개입', '${seed_public_base}/seed/shop/shop-dental-chew.jpg', 1
+    union all select '예시 미끄럼방지 관절매트 4장', '${seed_public_base}/seed/shop/shop-joint-mat.jpg', 1
+    union all select '예시 고양이 원목 스크래처 하우스', '${seed_public_base}/seed/shop/shop-cat-scratcher.jpg', 1
 ) img
 join shop_products sp on sp.name = img.product_name and sp.deleted_at is null
 where not exists (
@@ -375,21 +389,35 @@ where not exists (
     where x.user_id = u.id and x.type = h.type and x.description = h.description and (x.order_id <=> o.id)
 );
 
--- 17. Shop reviews (3 rows; 1 per DELIVERED order_item)
+-- 17. Shop reviews (3 rows; 1 per DELIVERED order_item; reuses shop product images)
 insert into shop_reviews (order_item_id, rating, content, image_url, created_at, updated_at)
-select oi.id, r.rating, r.content, null, now(6), now(6)
+select oi.id, r.rating, r.content, r.image_url, now(6), now(6)
 from (
     select '[DEV-ORD-01] 문 앞에 놓아주세요' as memo, '예시 연어 동결건조 사료 1.5kg' as product_name,
-           5 as rating, '기호성이 좋고 알갱이 크기가 소형견에게 적당합니다.' as content
+           5 as rating, '기호성이 좋고 알갱이 크기가 소형견에게 적당합니다.' as content,
+           '${seed_public_base}/seed/shop/shop-salmon-feed.jpg' as image_url
     union all select '[DEV-ORD-01] 문 앞에 놓아주세요', '예시 닭가슴살 저키 간식 300g',
-           4, '냄새가 자극적이지 않고 잘게 찢어 급여하기 편합니다.'
+           4, '냄새가 자극적이지 않고 잘게 찢어 급여하기 편합니다.',
+           '${seed_public_base}/seed/shop/shop-chicken-jerky.jpg'
     union all select '[DEV-ORD-02] 배송 전 연락 부탁드립니다', '예시 미끄럼방지 관절매트 4장',
-           5, '거실에 깔아 두니 닥스훈트가 미끄러지지 않고 안정적으로 걷습니다.'
+           5, '거실에 깔아 두니 닥스훈트가 미끄러지지 않고 안정적으로 걷습니다.',
+           '${seed_public_base}/seed/shop/shop-joint-mat.jpg'
 ) r
 join shop_orders o on o.delivery_memo = r.memo and o.deleted_at is null
 join shop_products sp on sp.name = r.product_name and sp.deleted_at is null
 join shop_order_items oi on oi.order_id = o.id and oi.product_id = sp.id and oi.deleted_at is null
 where not exists (select 1 from shop_reviews x where x.order_item_id = oi.id);
+
+update shop_reviews sr
+join shop_order_items oi on oi.id = sr.order_item_id
+join shop_products sp on sp.id = oi.product_id
+join (
+    select '예시 연어 동결건조 사료 1.5kg' as name, '${seed_public_base}/seed/shop/shop-salmon-feed.jpg' as url
+    union all select '예시 닭가슴살 저키 간식 300g', '${seed_public_base}/seed/shop/shop-chicken-jerky.jpg'
+    union all select '예시 미끄럼방지 관절매트 4장', '${seed_public_base}/seed/shop/shop-joint-mat.jpg'
+) img on img.name = sp.name
+set sr.image_url = img.url
+where sr.image_url is null;
 
 -- 18. Shop stock history (5 rows)
 insert into shop_stock_history (product_id, changed_by, change_qty, reason, created_at, updated_at)
