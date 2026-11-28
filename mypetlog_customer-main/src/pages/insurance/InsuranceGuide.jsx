@@ -1,3 +1,4 @@
+import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Link, useLocation, useParams} from "react-router-dom";
 import {useUserStore} from "../../hooks/store/useUserStore.js";
@@ -19,6 +20,8 @@ const ERRORS = {
     429: {title: "요청이 많아 잠시 대기 중입니다", body: "안정적인 서비스 제공을 위해 단시간 요청 횟수가 제한되어 있습니다. 잠시 후 다시 확인해 주세요."},
     default: {title: "보장 가이드 정보를 불러오지 못했습니다", body: "일시적인 통신 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."},
 };
+const HISTORY_NOTE = "켜면 등록된 진료 기록에서 서버가 보장 항목만 분류해 반영합니다. 병명·치료 내용 원문은 화면 응답과 외부 AI 전송에 포함되지 않습니다.";
+const SOURCE_LABEL = {HEALTH_HISTORY: "진료 기록 반영"};
 const CHECK = "약관 확인 필요";
 const buttonClass = "pg-button pg-button-secondary";
 
@@ -80,28 +83,39 @@ export default function InsuranceGuide() {
     const {petId: rawId} = useParams();
     const petId = /^[1-9][0-9]{0,17}$/.test(rawId || "") ? rawId : null;
     const userId = useUserStore(state => state.user?.id);
+    const [useHealthHistory, setUseHealthHistory] = useState(false);
     const query = useQuery({
-        queryKey: ["insurance-recommendation", userId, petId],
-        queryFn: () => getInsuranceRecommendation(petId),
+        queryKey: ["insurance-recommendation", userId, petId, useHealthHistory],
+        queryFn: () => getInsuranceRecommendation(petId, useHealthHistory),
         enabled: !!userId && !!petId, retry: false, gcTime: 0,
     });
     const data = query.data;
     const explain = EXPLANATION[data?.explanation?.source] || EXPLANATION.FALLBACK;
+    const history = data?.healthHistory;
     const needNames = Object.fromEntries((data?.coverageNeeds || []).map(n => [n.code, n.name]));
 
     return <div className="pg-page pg-form-page space-y-6 ins-page">
         <Link to="/mypage">← 내 정보</Link>
         <h1>펫보험 보장 가이드</h1>
         <NoticeBox/>
+        {!!userId && !!petId && <div className="ins-history-toggle">
+            <label><input type="checkbox" checked={useHealthHistory} onChange={e => setUseHealthHistory(e.target.checked)}/> <strong>진료 기록 반영</strong></label>
+            <p className="ins-card-note">{HISTORY_NOTE}</p>
+        </div>}
         {!userId ? <Link to="/login" state={{from: location.pathname + location.search}}>로그인 후 확인하세요.</Link>
             : !petId ? <p role="alert">올바르지 않은 반려동물 번호입니다.</p>
             : query.isPending ? <p role="status">보장 가이드 정보를 불러오는 중입니다.</p>
             : query.isError ? <ReadError error={query.error} retry={query.refetch}/>
             : <>
-                <section aria-labelledby="ins-needs"><h2 id="ins-needs">참고할 보장 항목</h2>
+                <section aria-labelledby="ins-needs"><h2 id="ins-needs">참고할 보장 항목 <span className="ins-source-tag">규칙 기반</span></h2>
+                    {useHealthHistory && (history?.tags?.length ? <div className="ins-history">
+                        <ul className="ins-chips" aria-label="반영된 진료 기록">{history.tags.map(t =>
+                            <li key={t.code} className="ins-chip">{t.label} 관련 진료 · 최근 {t.latestVisitMonth}</li>)}</ul>
+                        {history.caution && history.cautionText && <p className="ins-stale-note" role="note">{history.cautionText}</p>}
+                    </div> : <p className="ins-card-note">반영할 최근 진료 기록이 없어 기본 결과를 보여 드립니다.</p>)}
                     {data.coverageNeeds.length ? <ul className="ins-needs">{data.coverageNeeds.map(need =>
                         <li key={need.code}><span className={`ins-badge ins-${String(need.importance).toLowerCase()}`}>{IMPORTANCE[need.importance] || need.importance}</span>
-                            <div><h3>{need.name}</h3><p>{need.reason}</p></div></li>)}</ul>
+                            <div><h3>{need.name}{SOURCE_LABEL[need.source] && <span className="ins-chip ins-chip-inline">{SOURCE_LABEL[need.source]}</span>}</h3><p>{need.reason}</p></div></li>)}</ul>
                         : <p>현재 규칙에서 확인된 참고 보장 항목이 없습니다.</p>}
                     <p className="ins-card-note">일반적인 품종·연령 통계 기반 참고 정보이며, 개별 반려동물의 건강 상태를 진단하지 않습니다.</p>
                 </section>
@@ -113,7 +127,7 @@ export default function InsuranceGuide() {
                 </section>
 
                 <section aria-labelledby="ins-explain"><h2 id="ins-explain">참고 설명</h2>
-                    <p className="ins-source-tag">{explain.label}</p>
+                    <p><span className="ins-source-tag">{explain.label}</span>{data.explanation?.source === "LLM" && <span className="ins-source-tag ins-ai-tag">AI 분석</span>}</p>
                     <p className="ins-card-note">{explain.note}</p>
                     <p className="pg-prose">{data.explanation?.text}</p>
                 </section>
