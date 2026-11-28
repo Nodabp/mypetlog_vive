@@ -210,6 +210,7 @@ try {
             'com.mypetlog.mypetlogapi.file.LocalFtpRecoveryIntegrationTest',
             'com.mypetlog.mypetlogapi.login.LocalSecurityBoundaryIntegrationTest',
             'com.mypetlog.mypetlogapi.market.LocalMarketAccessIntegrationTest',
+            'com.mypetlog.mypetlogapi.chat.LocalMarketChatIntegrationTest',
             'com.mypetlog.mypetlogapi.login.LocalSignupIntegrationTest','com.mypetlog.mypetlogapi.login.LocalUserInfoIntegrationTest',
             'com.mypetlog.mypetlogapi.login.LocalPetIntegrationTest','com.mypetlog.mypetlogapi.search.LocalSearchSortIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopOwnershipIntegrationTest',

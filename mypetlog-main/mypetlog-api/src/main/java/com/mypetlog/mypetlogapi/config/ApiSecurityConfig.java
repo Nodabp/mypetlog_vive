@@ -75,7 +75,7 @@ public class ApiSecurityConfig {
                                 .requestMatchers("/api/product-files/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/shop/reviews/product/search").permitAll()
                                 .requestMatchers("/api/shop/orders/**", "/api/shop/cart/**", "/api/order/items/**", "/api/payment/**").authenticated()
-                                .requestMatchers("/api/market/transactions/**", "/api/market/favorites/**", "/api/market/products/my-products").authenticated()
+                                .requestMatchers("/api/market/transactions/**", "/api/market/favorites/**", "/api/market/products/my-products", "/api/chat/**").authenticated()
                                 .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
 
 //                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
