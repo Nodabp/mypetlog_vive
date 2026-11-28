@@ -4,12 +4,15 @@ import com.mypetlog.mypetlogapi.board.dto.BoardDTO;
 import com.mypetlog.mypetlogapi.board.service.BoardService;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.List;
 
 @Log4j2
+// Legacy test: needs a live MySQL with pre-seeded data. Run only when a DB is provided.
+@EnabledIfEnvironmentVariable(named = "MYPETLOG_RUN_AUTH_TESTS", matches = "true")
 @SpringBootTest
 class BoardServiceTest {
     @Autowired
