@@ -27,11 +27,16 @@ dependencies {
     // Spring AI: ChatClient + OpenAI-compatible chat model (Boot auto-configuration included).
     api 'org.springframework.ai:spring-ai-starter-model-openai'
 
+    // Timeout + circuit breaker (core modules, configured from com.mypetlog.ai.*).
+    implementation "io.github.resilience4j:resilience4j-circuitbreaker:${resilience4jVersion}"
+    implementation "io.github.resilience4j:resilience4j-timelimiter:${resilience4jVersion}"
+
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'tools.jackson.core:jackson-databind'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
