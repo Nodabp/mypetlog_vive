@@ -1,7 +1,7 @@
 -- Local development seed for insurance domain dummy data (loaded ONLY in the "local" profile via classpath:db/local-seed).
 -- Executes after R__01_dev_users_pets_seed.sql (alphabetical Flyway repeatable order).
--- Production reference data lives in migrations: breeds and 65 verified breed_risk_tags in V4,
--- roles, pet_types, SPINE coverage item and the same breed data (idempotent re-run) in V5.
+-- Production reference data lives in migrations: breeds, SPINE coverage item and verified breed_risk_tags in V4,
+-- roles and the full pet_types list in V5.
 -- All insurer names, product names, URLs, reviews, and matches here are fictional and comply with
 -- docs/INSURANCE_COPY_GUIDE_2026-11-28.md (no banned solicitation/superlative/guarantee expressions).
 -- Idempotent: every statement skips rows that already exist by natural key.

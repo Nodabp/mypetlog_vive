@@ -105,7 +105,7 @@ from (
            'DEV-CHIP-0001' as microchip_number, '로컬 시드: 유년 소형견 테스트용' as notes,
            '${seed_public_base}/seed/pets/pet-choco.jpg' as photo_url
     -- 노령 고양이 (12세, 코리안 숏헤어 -> SENIOR + DENTAL/URINARY/KIDNEY)
-    union all select 'minji.kim@example.com', 'CAT', '코리안 숏헤어(국내 단모 혼종묘)',
+    union all select 'minji.kim@example.com', 'CAT', '코리안 숏헤어',
            '나비', 'FEMALE', date '2014-06-10',
            'DEV-CHIP-0002', '로컬 시드: 노령 고양이 테스트용',
            '${seed_public_base}/seed/pets/pet-nabi.jpg'
