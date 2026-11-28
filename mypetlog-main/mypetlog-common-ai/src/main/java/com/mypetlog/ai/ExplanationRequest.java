@@ -12,13 +12,16 @@ import java.util.List;
  * @param healthHistory        사용자가 반영을 켠 경우 진료 기록에서 서버가 도출한 태그(없으면 빈 목록).
  *                             진단·치료 원문은 담을 수 없고 보장 항목 이름과 기간만 담는다.
  * @param sameBreedReviewStats 후보 상품별 같은 품종 후기 집계 숫자(선택, 없으면 빈 목록)
+ * @param coverageGap          보호자가 등록한 보험 기준 보장 현황(선택, 활성 보험이 없으면 빈 목록).
+ *                             보장 항목 이름과 상태 플래그만 담으며 보험사·상품 이름(보호자가 직접 입력한 문자열)을 넣을 자리가 없다.
  */
 public record ExplanationRequest(
         PetProfile pet,
         List<CoverageNeed> coverageNeeds,
         List<ProductCandidate> products,
         List<HealthHistoryTag> healthHistory,
-        List<ProductReviewStats> sameBreedReviewStats) {
+        List<ProductReviewStats> sameBreedReviewStats,
+        List<CoverageGapItem> coverageGap) {
 
     public ExplanationRequest {
         if (pet == null) {
@@ -28,11 +31,47 @@ public record ExplanationRequest(
         products = products == null ? List.of() : List.copyOf(products);
         healthHistory = healthHistory == null ? List.of() : List.copyOf(healthHistory);
         sameBreedReviewStats = sameBreedReviewStats == null ? List.of() : List.copyOf(sameBreedReviewStats);
+        coverageGap = coverageGap == null ? List.of() : List.copyOf(coverageGap);
     }
 
-    /** 진료 기록 반영·후기 집계를 쓰지 않는 요청. */
+    /** 보장 현황을 쓰지 않는 요청. */
+    public ExplanationRequest(PetProfile pet, List<CoverageNeed> coverageNeeds, List<ProductCandidate> products,
+                              List<HealthHistoryTag> healthHistory, List<ProductReviewStats> sameBreedReviewStats) {
+        this(pet, coverageNeeds, products, healthHistory, sameBreedReviewStats, List.of());
+    }
+
+    /** 진료 기록 반영·후기 집계·보장 현황을 쓰지 않는 요청. */
     public ExplanationRequest(PetProfile pet, List<CoverageNeed> coverageNeeds, List<ProductCandidate> products) {
-        this(pet, coverageNeeds, products, List.of(), List.of());
+        this(pet, coverageNeeds, products, List.of(), List.of(), List.of());
+    }
+
+    /** 등록한 보험 기준 보장 상태. 규칙 엔진이 계산한 값이며 날짜·보험 이름은 담지 않는다. */
+    public enum GapStatus {
+        COVERED("보장 항목에 포함"), WAITING("대기기간 중"), UNCOVERED("등록한 보험에 포함되지 않음");
+
+        private final String label;
+
+        GapStatus(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
+    /**
+     * 필요 보장 항목 한 건의 등록 보험 기준 상태.
+     *
+     * @param coverageName    보장 항목 이름(카탈로그 값)
+     * @param waitingUnknown  COVERED인데 대기기간을 알 수 없는 경우(직접 입력한 보험 등)
+     */
+    public record CoverageGapItem(String coverageName, GapStatus status, boolean waitingUnknown) {
+        public CoverageGapItem {
+            if (coverageName == null || coverageName.isBlank() || status == null) {
+                throw new IllegalArgumentException("coverageName and status are required");
+            }
+        }
     }
 
     /**

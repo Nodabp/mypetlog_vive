@@ -30,6 +30,8 @@ export async function mockInsuranceRecommendation(petId, useHealthHistory = fals
     if (id === 4) throw httpError(403);
     if (id === 6) throw httpError(500);
     const list = id === 2 ? [] : id === 5 ? products : products.slice(0, 1);
+    const needList = useHealthHistory
+        ? needs.map(n => n.code === "SKIN" ? {...n, importance: "HIGH"} : n) : needs;
     return {
         petId: id, ruleVersion: "v1", generatedAt: "2026-11-28T10:00:00",
         disclaimer: "본 정보는 공시 자료 기반 참고용이며 보험 가입 권유가 아닙니다.",
@@ -42,6 +44,7 @@ export async function mockInsuranceRecommendation(petId, useHealthHistory = fals
             ? {requested: true, caution: true, cautionText: "최근 진료 기록이 있는 항목은 기왕증(가입 전에 있던 질환)으로 보아 보장에서 제외될 수 있습니다. 상품별 제외 조건은 보험사 공식 약관에서 확인해 주세요.",
                 tags: [{code: "SKIN", label: "피부 질환", latestVisitMonth: "2026-10"}]}
             : {requested: false, caution: false, cautionText: null, tags: []},
+        coverageGap: mockCoverageGap(needList),
     };
 }
 
@@ -129,4 +132,87 @@ export async function mockCreateInsuranceReview(petId, payload) {
     };
     mockReviewsStore.unshift(item);
     return item;
+}
+
+// ---- 내 보험 mock: 메모리 저장소. 대기기간은 공시 상품만 알 수 있고 직접 입력한 보험은 알 수 없다. ----
+const mockProductOptions = [
+    {productId: 10, name: "든든케어 반려견 플랜 (가상)", providerName: "가상손해보험", coverageCodes: ["PATELLA", "SKIN"], waitingPeriodDays: 30},
+    {productId: 11, name: "마음놓고 펫보장 (가상)", providerName: "예시화재", coverageCodes: ["PATELLA", "SURGERY"], waitingPeriodDays: null},
+];
+const mockPolicyStore = [];
+let mockPolicySeq = 1;
+
+const isoDay = (d) => d.toISOString().slice(0, 10);
+const addDays = (day, n) => isoDay(new Date(new Date(`${day}T00:00:00Z`).getTime() + n * 86400000));
+
+function mockPolicyView(p) {
+    const option = p.productId ? mockProductOptions.find(o => o.productId === p.productId) : null;
+    const active = p.status === "ACTIVE";
+    const waitingEndsOn = active && option?.waitingPeriodDays != null ? addDays(p.startDate, option.waitingPeriodDays) : null;
+    return {
+        id: p.id, productId: p.productId, registeredProduct: !!option,
+        insurerName: option ? option.providerName : p.insurerName, productName: option ? option.name : p.productName,
+        status: p.status, startDate: p.startDate, endedOn: p.endedOn || null,
+        coverages: p.codes.map(code => mockCoverages.find(c => c.code === code)).filter(Boolean).map(c => ({code: c.code, name: c.name})),
+        waitingEndsOn, waitingUnknown: active && waitingEndsOn == null, inWaitingPeriod: !!waitingEndsOn && waitingEndsOn > isoDay(new Date()),
+    };
+}
+
+export async function mockInsurancePolicies() {
+    await delay(200);
+    return {
+        policies: mockPolicyStore.map(mockPolicyView),
+        coverageOptions: mockCoverages.map(c => ({code: c.code, name: c.name})),
+        productOptions: mockProductOptions,
+    };
+}
+
+export async function mockSavePolicy(petId, policyId, payload) {
+    await delay(250);
+    if (!payload.startDate || (!payload.productId && !payload.productName)) throw httpError(400);
+    const option = payload.productId ? mockProductOptions.find(o => o.productId === Number(payload.productId)) : null;
+    if (payload.productId && !option) throw httpError(400);
+    const codes = payload.coverageCodes ?? option?.coverageCodes ?? [];
+    if (policyId == null) {
+        const created = {id: mockPolicySeq++, productId: option?.productId ?? null, insurerName: payload.insurerName ?? null,
+            productName: payload.productName ?? null, startDate: payload.startDate, status: "ACTIVE", codes};
+        mockPolicyStore.push(created);
+        return mockPolicyView(created);
+    }
+    const found = mockPolicyStore.find(p => p.id === Number(policyId));
+    if (!found) throw httpError(404);
+    if (found.status !== "ACTIVE") throw httpError(409);
+    Object.assign(found, {productId: option?.productId ?? null, insurerName: payload.insurerName ?? null,
+        productName: payload.productName ?? null, startDate: payload.startDate, codes});
+    return mockPolicyView(found);
+}
+
+export async function mockEndPolicy(petId, policyId) {
+    await delay(200);
+    const found = mockPolicyStore.find(p => p.id === Number(policyId));
+    if (!found) throw httpError(404);
+    if (found.status !== "ACTIVE") throw httpError(409);
+    found.status = "ENDED";
+    found.endedOn = isoDay(new Date());
+    return mockPolicyView(found);
+}
+
+// 추천 응답의 coverageGap: 필요 보장 항목 중 유지 중인 보험이 포함하지 않는 항목(규칙 기반).
+export function mockCoverageGap(needList) {
+    const active = mockPolicyStore.filter(p => p.status === "ACTIVE").map(mockPolicyView);
+    if (!active.length) return {hasActivePolicy: false, items: [], uncoveredCount: 0, waitingCount: 0, waitingUnknown: false, note: null};
+    const today = isoDay(new Date());
+    const items = needList.map(n => {
+        const covering = active.filter(p => p.coverages.some(c => c.code === n.code));
+        let status = "UNCOVERED", waitingEndsOn = null, waitingUnknown = false;
+        if (covering.length) {
+            if (covering.some(p => p.waitingEndsOn != null && p.waitingEndsOn <= today)) status = "COVERED";
+            else if (covering.some(p => p.waitingEndsOn == null)) {status = "COVERED"; waitingUnknown = true;}
+            else {status = "WAITING"; waitingEndsOn = covering.map(p => p.waitingEndsOn).sort()[0];}
+        }
+        return {code: n.code, name: n.name, importance: n.importance, status, waitingEndsOn, waitingUnknown};
+    });
+    return {hasActivePolicy: true, items, uncoveredCount: items.filter(i => i.status === "UNCOVERED").length,
+        waitingCount: items.filter(i => i.status === "WAITING").length, waitingUnknown: items.some(i => i.waitingUnknown),
+        note: "등록한 보험의 보장 항목 기준이며, 약관의 면책·한도·감액 조건은 반영하지 않았습니다."};
 }

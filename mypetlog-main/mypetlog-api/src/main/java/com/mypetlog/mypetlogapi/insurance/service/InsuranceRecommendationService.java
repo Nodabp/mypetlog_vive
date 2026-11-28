@@ -7,6 +7,7 @@ import com.mypetlog.entity.pet.Pet;
 import com.mypetlog.mypetlogapi.insurance.dto.InsuranceRecommendationDTO;
 import com.mypetlog.mypetlogapi.insurance.dto.InsuranceRecommendationDTO.*;
 import com.mypetlog.mypetlogapi.insurance.engine.EngineModels.*;
+import com.mypetlog.mypetlogapi.insurance.engine.CoverageGapCalculator;
 import com.mypetlog.mypetlogapi.insurance.engine.HealthHistoryMatcher;
 import com.mypetlog.mypetlogapi.insurance.engine.RecommendationEngine;
 import com.mypetlog.mypetlogapi.repository.petRepository.PetHealthRecordAPIRepository;
@@ -14,6 +15,7 @@ import com.mypetlog.mypetlogapi.insurance.engine.RuleSet;
 import com.mypetlog.mypetlogapi.repository.insuranceRepository.*;
 import com.mypetlog.mypetlogapi.repository.petRepository.PetAPIRepository;
 import com.mypetlog.ai.ExplanationRequest;
+import com.mypetlog.ai.FallbackRecommendationExplainer;
 import com.mypetlog.mypetlogapi.insurance.service.RecommendationExplanationService.Explanation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -52,12 +54,14 @@ public class InsuranceRecommendationService {
     private final InsuranceClock clock;
     private final ObjectMapper json;
     private final PetHealthRecordAPIRepository healthRecords;
+    private final PetInsurancePolicyService policyService;
     private final RecommendationEngine engine = new RecommendationEngine();
     private final HealthHistoryMatcher matcher = new HealthHistoryMatcher();
 
     /** Everything read from the database; the LLM call happens after the read-only transaction has ended. */
     private record Computed(EngineResult result, PetProfile profile, List<BreedRisk> risks, Map<String, String> names,
-                            ExplanationRequest request, LocalDate today) {}
+                            ExplanationRequest request, LocalDate today,
+                            List<CoverageGapCalculator.GapItem> gap, boolean hasActivePolicy) {}
 
     /** Generic caution: coverage terms carry no exclusion data, so this says only that exclusion is possible. */
     static final String HISTORY_CAUTION = "최근 진료 기록이 있는 항목은 기왕증(가입 전에 있던 질환)으로 보아 보장에서 제외될 수 있습니다. "
@@ -78,7 +82,7 @@ public class InsuranceRecommendationService {
         readOnly.setReadOnly(true);
         Computed c = readOnly.execute(status -> compute(petId, useHealthHistory));
 
-        String fixedText = fallbackExplanation(c.result(), c.names());
+        String fixedText = fallbackExplanation(c.result(), c.names()) + FallbackRecommendationExplainer.gapText(c.request());
         Explanation explanation = explanations.explain(petId, c.result().ruleVersion(), c.request(), () -> fixedText);
         storeHistory(petId, c.result(), c.profile(), c.risks(), explanation, c.today());
 
@@ -87,7 +91,8 @@ public class InsuranceRecommendationService {
                         n.importance().name(), n.reason(), n.source().name())).toList(),
                 c.result().products().stream().map(this::toDto).toList(),
                 new ExplanationDTO(explanation.text(), explanation.source().name()),
-                historyDto(c.result(), c.names(), useHealthHistory));
+                historyDto(c.result(), c.names(), useHealthHistory),
+                gapDto(c));
     }
 
     private HealthHistoryDTO historyDto(EngineResult result, Map<String, String> names, boolean requested) {
@@ -118,8 +123,32 @@ public class InsuranceRecommendationService {
         int window = history.isEmpty() ? 0 : HealthHistoryMatcher.lookbackMonths(ruleSet);
         LocalDate recentCutoff = history.isEmpty() ? null : today.minusMonths(ruleSet.integer("HISTORY.RECENT_MONTHS"));
         List<ExplanationRequest.ProductReviewStats> reviewStats = sameBreedReviewStats(pet, result);
+        // Gap: the same needs the engine returned (so useHealthHistory is honoured) minus items of ACTIVE policies.
+        List<CoverageGapCalculator.PolicyView> activePolicies = policyService.activePolicyViews(petId);
+        boolean hasActivePolicy = !activePolicies.isEmpty();
+        List<CoverageGapCalculator.GapItem> gap = CoverageGapCalculator.calculate(
+                result.needs().stream().map(CoverageNeed::code).toList(), activePolicies, today);
+        // Only coverage names and status flags go to the LLM, and only when a policy exists, so users without
+        // policies keep the exact request (and cache entry) they had before. Typed insurer/product names never leave here.
+        List<ExplanationRequest.CoverageGapItem> gapForLlm = !hasActivePolicy ? List.of() : gap.stream()
+                .map(g -> new ExplanationRequest.CoverageGapItem(names.getOrDefault(g.code(), g.code()),
+                        ExplanationRequest.GapStatus.valueOf(g.status().name()), g.waitingUnknown())).toList();
         return new Computed(result, profile, risks, names,
-                ExplanationRequests.from(profile.species(), breedName, result, names, window, recentCutoff, reviewStats), today);
+                ExplanationRequests.from(profile.species(), breedName, result, names, window, recentCutoff, reviewStats, gapForLlm),
+                today, gap, hasActivePolicy);
+    }
+
+    private CoverageGapDTO gapDto(Computed c) {
+        if (!c.hasActivePolicy()) return CoverageGapDTO.none();
+        Map<String, CoverageNeed> needs = c.result().needs().stream()
+                .collect(Collectors.toMap(CoverageNeed::code, n -> n, (a, b) -> a, LinkedHashMap::new));
+        List<GapItemDTO> items = c.gap().stream().map(g -> new GapItemDTO(g.code(),
+                c.names().getOrDefault(g.code(), g.code()), needs.get(g.code()).importance().name(), g.status().name(),
+                g.waitingEndsOn(), g.waitingUnknown())).toList();
+        return new CoverageGapDTO(true, items,
+                (int) c.gap().stream().filter(g -> g.status() == CoverageGapCalculator.Status.UNCOVERED).count(),
+                (int) c.gap().stream().filter(g -> g.status() == CoverageGapCalculator.Status.WAITING).count(),
+                c.gap().stream().anyMatch(CoverageGapCalculator.GapItem::waitingUnknown), CoverageGapDTO.NOTE);
     }
 
     private List<HistoryTag> deriveHistory(Long petId, RuleSet ruleSet, LocalDate today) {

@@ -11,6 +11,7 @@ import com.mypetlog.mypetlogapi.config.InsuranceCacheConfig;
 import com.mypetlog.mypetlogapi.insurance.dto.InsuranceRecommendationDTO;
 import com.mypetlog.mypetlogapi.insurance.service.InsuranceClock;
 import com.mypetlog.mypetlogapi.insurance.service.InsuranceRecommendationService;
+import com.mypetlog.mypetlogapi.insurance.service.PetInsurancePolicyService;
 import com.mypetlog.mypetlogapi.insurance.service.RecommendationExplanationService;
 import com.mypetlog.mypetlogapi.insurance.service.RecommendationRecorder;
 import com.mypetlog.mypetlogapi.repository.insuranceRepository.*;
@@ -54,6 +55,8 @@ class InsuranceLlmExplanationTest {
     static FakeOpenAiServer server;
     private RecommendationRecorder recorder;
     private PetHealthRecordAPIRepository records;
+    private PetInsurancePolicyAPIRepository policyRepo;
+    private PetInsurancePolicyCoverageAPIRepository policyCoverageRepo;
 
     @BeforeAll
     static void start() throws IOException {
@@ -86,6 +89,8 @@ class InsuranceLlmExplanationTest {
                 CoverageItem.builder().code("HOSPITALIZATION").name("입원 보장").build(),
                 CoverageItem.builder().code("PATELLA").name("슬개골 탈구").build()));
         records = mock(PetHealthRecordAPIRepository.class);
+        policyRepo = mock(PetInsurancePolicyAPIRepository.class);
+        policyCoverageRepo = mock(PetInsurancePolicyCoverageAPIRepository.class);
         var pets = mock(PetAPIRepository.class);
         PetBreed breed = PetBreed.builder().type(PetType.builder().code("DOG").name("개").build()).name("말티즈").build();
         breed.setId(11L);
@@ -114,7 +119,9 @@ class InsuranceLlmExplanationTest {
                         ToolCallingAutoConfiguration.class, ChatClientAutoConfiguration.class,
                         OpenAiChatAutoConfiguration.class, RestClientAutoConfiguration.class, CacheAutoConfiguration.class))
                 .withUserConfiguration(InsuranceCacheConfig.class, RecommendationExplanationService.class,
-                        InsuranceRecommendationService.class)
+                        InsuranceRecommendationService.class, PetInsurancePolicyService.class)
+                .withBean(PetInsurancePolicyAPIRepository.class, () -> policyRepo)
+                .withBean(PetInsurancePolicyCoverageAPIRepository.class, () -> policyCoverageRepo)
                 .withBean(RecommendationRuleAPIRepository.class, () -> rules)
                 .withBean(CoverageItemAPIRepository.class, () -> coverage)
                 .withBean(PetAPIRepository.class, () -> pets)
@@ -234,6 +241,82 @@ class InsuranceLlmExplanationTest {
             InsuranceRecommendationDTO dto = service.recommend(1L, true);
             assertThat(dto.explanation().source()).isEqualTo("FALLBACK");
             assertThat(dto.explanation().text()).contains("진료 기록").contains("슬개골 탈구").contains("기왕증");
+        });
+    }
+
+    /** A free-form policy with distinctive typed names that must never reach the LLM; it covers SURGERY only. */
+    private void givenFreeFormPolicyCoveringSurgery() {
+        PetInsurancePolicy policy = PetInsurancePolicy.builder().insurerName("SECRETINSURER").productName("SECRETPRODUCT")
+                .startDate(LocalDate.now().minusYears(1)).status(PolicyStatus.ACTIVE).build();
+        policy.setId(70L);
+        when(policyRepo.findByPetIdAndStatus(1L, PolicyStatus.ACTIVE)).thenReturn(List.of(policy));
+        when(policyCoverageRepo.findActiveByPolicyIds(any())).thenReturn(List.of(PetInsurancePolicyCoverage.builder()
+                .policy(policy).coverageItem(CoverageItem.builder().code("SURGERY").name("수술 보장").build()).build()));
+    }
+
+    @Test
+    void gapIsSentAsCoverageNamesAndFlagsOnlyNeverTheTypedPolicyNames() {
+        withService(runner(), service -> {
+            givenFreeFormPolicyCoveringSurgery();
+
+            InsuranceRecommendationDTO dto = service.recommend(1L);
+
+            String body = server.requests.getLast().body();
+            assertThat(body).contains("[등록한 보험 기준 보장 현황]").contains("수술 보장 | 보장 항목에 포함 | 대기기간 확인 불가")
+                    .contains("상해 보장 | 등록한 보험에 포함되지 않음")
+                    .doesNotContain("SECRETINSURER").doesNotContain("SECRETPRODUCT");
+            assertThat(dto.coverageGap().hasActivePolicy()).isTrue();
+            assertThat(dto.coverageGap().uncoveredCount()).isEqualTo(2);
+            assertThat(dto.coverageGap().waitingUnknown()).isTrue();
+            assertThat(dto.coverageGap().items()).extracting(InsuranceRecommendationDTO.GapItemDTO::code,
+                            InsuranceRecommendationDTO.GapItemDTO::status)
+                    .containsExactly(org.assertj.core.groups.Tuple.tuple("ACCIDENT", "UNCOVERED"),
+                            org.assertj.core.groups.Tuple.tuple("HOSPITALIZATION", "UNCOVERED"),
+                            org.assertj.core.groups.Tuple.tuple("SURGERY", "COVERED"));
+            assertThat(dto.toString()).doesNotContain("SECRETINSURER").doesNotContain("SECRETPRODUCT");
+        });
+    }
+
+    @Test
+    void withoutAnActivePolicyTheRequestAndCacheEntryAreTheOnesFromBeforeAndTheGapIsEmpty() {
+        withService(runner(), service -> {
+            InsuranceRecommendationDTO dto = service.recommend(1L);
+            assertThat(dto.coverageGap().hasActivePolicy()).isFalse();
+            assertThat(dto.coverageGap().items()).isEmpty();
+            assertThat(server.requests.getFirst().body()).doesNotContain("보장 현황]\\n");
+        });
+    }
+
+    @Test
+    void changingThePoliciesChangesTheCacheKeySoTheModelIsAskedAgain() {
+        withService(runner(), service -> {
+            service.recommend(1L);
+            service.recommend(1L);
+            assertThat(server.hits.get()).as("same input is cached").isEqualTo(1);
+
+            givenFreeFormPolicyCoveringSurgery();
+            service.recommend(1L);
+            assertThat(server.hits.get()).as("a new policy is new input").isEqualTo(2);
+            service.recommend(1L);
+            assertThat(server.hits.get()).isEqualTo(2);
+
+            // The owner ends the policy: back to the input without a gap, which is still cached from the first call.
+            when(policyRepo.findByPetIdAndStatus(1L, PolicyStatus.ACTIVE)).thenReturn(List.of());
+            InsuranceRecommendationDTO ended = service.recommend(1L);
+            assertThat(ended.coverageGap().hasActivePolicy()).isFalse();
+            assertThat(ended.coverageGap().items()).isEmpty();
+            assertThat(server.hits.get()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void fixedTextMentionsTheGapWhenTheModelIsOff() {
+        withService(runner("com.mypetlog.ai.enabled=false", "spring.ai.model.chat=none"), service -> {
+            givenFreeFormPolicyCoveringSurgery();
+            InsuranceRecommendationDTO dto = service.recommend(1L);
+            assertThat(dto.explanation().source()).isEqualTo("FALLBACK");
+            assertThat(dto.explanation().text()).contains("포함되어 있지 않은 항목은 상해 보장, 입원 보장입니다")
+                    .contains("대기기간을 확인할 수 없는 항목은 수술 보장").doesNotContain("SECRET");
         });
     }
 

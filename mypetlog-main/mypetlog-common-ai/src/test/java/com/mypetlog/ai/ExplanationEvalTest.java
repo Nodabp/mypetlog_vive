@@ -47,6 +47,32 @@ class ExplanationEvalTest {
     }
 
     @Test
+    void coverageGapIsPassedOnlyAsCoverageNamesAndStatus() {
+        EvalSupport.Case c = EvalSupport.loadCases().stream()
+                .filter(x -> x.id().equals("coverage-gap-uncovered-and-waiting")).findFirst().orElseThrow();
+        String message = ExplanationPrompts.userMessage(c.request());
+        assertThat(message).contains("[등록한 보험 기준 보장 현황]").contains("- 슬개골 탈구 | 등록한 보험에 포함되지 않음")
+                .contains("- 치과 치료 | 대기기간 중").contains("- 수술비 | 보장 항목에 포함");
+        assertThat(ExplanationPrompts.userMessage(EvalSupport.sample())).doesNotContain("보장 현황");
+        String fallback = FallbackRecommendationExplainer.fallbackText(c.request());
+        assertThat(fallback).contains("포함되어 있지 않은 항목은 슬개골 탈구입니다").contains("대기기간 중인 항목은 치과 치료입니다");
+
+        EvalSupport.Case unknown = EvalSupport.loadCases().stream()
+                .filter(x -> x.id().equals("coverage-gap-free-form-waiting-unknown")).findFirst().orElseThrow();
+        assertThat(ExplanationPrompts.userMessage(unknown.request())).contains("안과 보장 | 보장 항목에 포함 | 대기기간 확인 불가");
+        assertThat(FallbackRecommendationExplainer.fallbackText(unknown.request())).contains("대기기간을 확인할 수 없는 항목은 안과 보장, 수술비이며");
+    }
+
+    @Test
+    void gapChangesTheCacheFingerprint() {
+        var base = EvalSupport.sample();
+        var withGap = new ExplanationRequest(base.pet(), base.coverageNeeds(), base.products(), base.healthHistory(),
+                base.sameBreedReviewStats(), java.util.List.of(new ExplanationRequest.CoverageGapItem("슬개골 보장",
+                ExplanationRequest.GapStatus.UNCOVERED, false)));
+        assertThat(withGap.fingerprint()).isNotEqualTo(base.fingerprint());
+    }
+
+    @Test
     void promptCarriesDataAndNoPersonalFields() {
         String message = ExplanationPrompts.userMessage(EvalSupport.sample());
         assertThat(message).contains("말티즈").contains("PATELLA").contains("해든 펫 케어 A").contains("점수: 82");

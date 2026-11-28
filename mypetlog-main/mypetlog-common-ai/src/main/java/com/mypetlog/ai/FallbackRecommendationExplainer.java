@@ -12,6 +12,36 @@ public class FallbackRecommendationExplainer implements RecommendationExplainer 
         return new ExplanationResult(fallbackText(request), ExplanationResult.Source.FALLBACK);
     }
 
+    /** 등록한 보험 기준 보장 현황 문장(없으면 빈 문자열). 가입 권유 없이 포함 여부와 확인 안내만 쓴다. */
+    public static String gapText(ExplanationRequest request) {
+        if (request.coverageGap().isEmpty()) {
+            return "";
+        }
+        var uncovered = names(request, ExplanationRequest.GapStatus.UNCOVERED);
+        var waiting = names(request, ExplanationRequest.GapStatus.WAITING);
+        var unknown = request.coverageGap().stream()
+                .filter(g -> g.status() == ExplanationRequest.GapStatus.COVERED && g.waitingUnknown())
+                .map(ExplanationRequest.CoverageGapItem::coverageName).toList();
+        StringBuilder sb = new StringBuilder();
+        if (uncovered.isEmpty()) {
+            sb.append(" 등록하신 보험 기준으로 필요한 보장 항목이 모두 포함되어 있습니다.");
+        } else {
+            sb.append(" 등록하신 보험 기준으로 보장 항목에 포함되어 있지 않은 항목은 ").append(String.join(", ", uncovered)).append("입니다.");
+        }
+        if (!waiting.isEmpty()) {
+            sb.append(" 대기기간 중인 항목은 ").append(String.join(", ", waiting)).append("입니다.");
+        }
+        if (!unknown.isEmpty()) {
+            sb.append(" 대기기간을 확인할 수 없는 항목은 ").append(String.join(", ", unknown)).append("이며 약관을 확인해 주세요.");
+        }
+        return sb.toString();
+    }
+
+    private static java.util.List<String> names(ExplanationRequest request, ExplanationRequest.GapStatus status) {
+        return request.coverageGap().stream().filter(g -> g.status() == status)
+                .map(ExplanationRequest.CoverageGapItem::coverageName).toList();
+    }
+
     static String fallbackText(ExplanationRequest request) {
         var pet = request.pet();
         String breed = pet.breedName() == null || pet.breedName().isBlank() ? "" : pet.breedName() + " ";
@@ -36,6 +66,7 @@ public class FallbackRecommendationExplainer implements RecommendationExplainer 
                 sb.append(" 기왕증으로 보장에서 제외될 수 있으니 약관을 확인해 주세요.");
             }
         }
+        sb.append(gapText(request));
         if (!request.products().isEmpty()) {
             sb.append(" 후보 상품은 ")
                     .append(request.products().stream().map(ExplanationRequest.ProductCandidate::name)

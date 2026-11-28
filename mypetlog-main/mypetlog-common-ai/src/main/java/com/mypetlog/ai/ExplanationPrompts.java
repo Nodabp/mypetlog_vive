@@ -58,6 +58,16 @@ final class ExplanationPrompts {
                 sb.append("- 안내: 기왕증으로 보장에서 제외될 수 있음(상품별 조건은 약관 확인 필요)\n");
             }
         }
+        if (!request.coverageGap().isEmpty()) {
+            sb.append("\n[등록한 보험 기준 보장 현황]\n");
+            for (var g : request.coverageGap()) {
+                sb.append("- ").append(clean(g.coverageName())).append(" | ").append(g.status().label());
+                if (g.waitingUnknown()) {
+                    sb.append(" | 대기기간 확인 불가");
+                }
+                sb.append('\n');
+            }
+        }
         sb.append("\n[후보 상품]\n");
         if (request.products().isEmpty()) {
             sb.append("(없음)\n");

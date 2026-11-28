@@ -8,6 +8,7 @@ import {
     getInsuranceRecommendation,
     getProductReviews,
 } from "../../api/insuranceApi/insuranceApi.js";
+import {MyInsuranceSection} from "./MyInsuranceSection.jsx";
 import "./insurance.css";
 
 // 문구 기준: docs/INSURANCE_COPY_GUIDE_2026-11-28.md (§1 안내, §2 요소별 문구)
@@ -300,6 +301,8 @@ export default function InsuranceGuide() {
                     <p className="ins-card-note">일반적인 품종·연령 통계 기반 참고 정보이며, 개별 반려동물의 건강 상태를 진단하지 않습니다.</p>
                 </section>
 
+                <MyInsuranceSection petId={petId} userId={userId} gap={data.coverageGap}/>
+
                 <section aria-labelledby="ins-products"><h2 id="ins-products">조건에 맞는 공시 상품 (참고)</h2>
                     {data.products.length ? <div className="ins-products">{data.products.map(p =>
                         <ProductCard key={p.productId} product={p} needNames={needNames} petId={petId}
@@ -310,7 +313,7 @@ export default function InsuranceGuide() {
                 </section>
 
                 <section aria-labelledby="ins-explain"><h2 id="ins-explain">참고 설명</h2>
-                    <p><span className="ins-source-tag">{explain.label}</span>{data.explanation?.source === "LLM" && <span className="ins-source-tag ins-ai-tag">AI 분석</span>}</p>
+                    <p><span className="ins-source-tag">{explain.label}</span>{data.explanation?.source === "LLM" && <span className="ins-source-tag ins-ai-tag">AI 설명</span>}</p>
                     <p className="ins-card-note">{explain.note}</p>
                     <p className="pg-prose">{data.explanation?.text}</p>
                 </section>
