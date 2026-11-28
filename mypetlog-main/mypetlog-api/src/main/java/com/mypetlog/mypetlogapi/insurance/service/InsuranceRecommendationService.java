@@ -45,6 +45,7 @@ public class InsuranceRecommendationService {
     private final CoverageItemAPIRepository coverageItems;
     private final InsuranceProductTermsAPIRepository terms;
     private final InsuranceProductCoverageAPIRepository productCoverages;
+    private final InsuranceReviewAPIRepository reviews;
     private final RecommendationRecorder recorder;
     private final RecommendationExplanationService explanations;
     private final PlatformTransactionManager transactionManager;
@@ -116,8 +117,9 @@ public class InsuranceRecommendationService {
         String breedName = pet.getBreed() == null ? null : pet.getBreed().getName();
         int window = history.isEmpty() ? 0 : HealthHistoryMatcher.lookbackMonths(ruleSet);
         LocalDate recentCutoff = history.isEmpty() ? null : today.minusMonths(ruleSet.integer("HISTORY.RECENT_MONTHS"));
+        List<ExplanationRequest.ProductReviewStats> reviewStats = sameBreedReviewStats(pet, result);
         return new Computed(result, profile, risks, names,
-                ExplanationRequests.from(profile.species(), breedName, result, names, window, recentCutoff), today);
+                ExplanationRequests.from(profile.species(), breedName, result, names, window, recentCutoff, reviewStats), today);
     }
 
     private List<HistoryTag> deriveHistory(Long petId, RuleSet ruleSet, LocalDate today) {
@@ -127,6 +129,35 @@ public class InsuranceRecommendationService {
                         (r.getDiagnosis() == null ? "" : r.getDiagnosis()) + " " + (r.getTreatment() == null ? "" : r.getTreatment())))
                 .toList();
         return matcher.derive(inputs, ruleSet, today);
+    }
+
+    /** Numeric-only same-breed aggregates passed optionally to explanation; never affects recommendation scores. */
+    private List<ExplanationRequest.ProductReviewStats> sameBreedReviewStats(Pet pet, EngineResult result) {
+        if (pet.getBreed() == null || pet.getBreed().getId() == null || result.products().isEmpty()) {
+            return List.of();
+        }
+        List<Long> productIds = result.products().stream().map(s -> s.product().productId()).toList();
+        List<InsuranceReviewAPIRepository.ProductBreedAggregate> rows =
+                reviews.aggregateByProductsAndBreed(productIds, pet.getBreed().getId());
+        if (rows == null || rows.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, InsuranceReviewAPIRepository.ProductBreedAggregate> byProduct = rows.stream()
+                .collect(Collectors.toMap(InsuranceReviewAPIRepository.ProductBreedAggregate::getProductId, r -> r, (a, b) -> a));
+        List<ExplanationRequest.ProductReviewStats> out = new ArrayList<>();
+        for (ScoredProduct s : result.products()) {
+            var agg = byProduct.get(s.product().productId());
+            if (agg != null && agg.getReviewCount() > 0) {
+                out.add(new ExplanationRequest.ProductReviewStats(
+                        s.product().name(),
+                        agg.getReviewCount(),
+                        InsuranceReviewService.roundOneDecimal(agg.getAverageRating()),
+                        agg.getPaidCount(),
+                        agg.getPartialCount(),
+                        agg.getDeniedCount()));
+            }
+        }
+        return out;
     }
 
     private RuleSet activeRules() {

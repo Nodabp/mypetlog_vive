@@ -44,3 +44,89 @@ export async function mockInsuranceRecommendation(petId, useHealthHistory = fals
             : {requested: false, caution: false, cautionText: null, tags: []},
     };
 }
+
+const mockCoverages = [
+    {id: 1, code: "PATELLA", name: "슬개골 탈구"},
+    {id: 2, code: "SKIN", name: "피부 질환"},
+    {id: 3, code: "DENTAL", name: "치과 치료"},
+    {id: 4, code: "SURGERY", name: "수술비"},
+];
+
+const mockReviewsStore = [
+    {
+        reviewId: 101, productId: 10, authorNickname: "민지집사", breedId: 1, breedName: "말티즈",
+        ageBand: "PUPPY", rating: 4, claimStatus: "PAID", claimCoverageItemId: 1,
+        claimCoverageCode: "PATELLA", claimCoverageName: "슬개골 탈구",
+        content: "공시 요약서와 실제 청구 서류 기준을 미리 확인해 두어 슬개골 진료 후 서류 제출에 참고가 되었습니다.",
+        createdAt: "2026-11-20T10:00:00",
+    },
+    {
+        reviewId: 102, productId: 10, authorNickname: "하은하우스", breedId: 1, breedName: "말티즈",
+        ageBand: "ADULT", rating: 5, claimStatus: "PARTIAL", claimCoverageItemId: 4,
+        claimCoverageCode: "SURGERY", claimCoverageName: "수술비",
+        content: "자기부담금과 공제 항목이 약관 기준대로 적용되어 일부 지급으로 정산되었습니다.",
+        createdAt: "2026-11-22T14:30:00",
+    },
+];
+
+export async function mockPetProfile(petId) {
+    await delay(100);
+    return {id: Number(petId), breedId: 1, breedName: "말티즈"};
+}
+
+export async function mockProductReviews(productId, {breedId, page = 0, size = 5} = {}) {
+    await delay(200);
+    const pid = Number(productId);
+    const filtered = mockReviewsStore.filter(r => r.productId === pid && (breedId == null || r.breedId === Number(breedId)));
+    const totalCount = filtered.length;
+    const averageRating = totalCount ? Math.round((filtered.reduce((s, r) => s + r.rating, 0) / totalCount) * 10) / 10 : null;
+    const claimStatusCounts = {NONE: 0, PAID: 0, PARTIAL: 0, DENIED: 0};
+    const paidMap = new Map();
+    for (const r of filtered) {
+        claimStatusCounts[r.claimStatus] = (claimStatusCounts[r.claimStatus] || 0) + 1;
+        if ((r.claimStatus === "PAID" || r.claimStatus === "PARTIAL") && r.claimCoverageItemId) {
+            const cur = paidMap.get(r.claimCoverageItemId) || {
+                coverageItemId: r.claimCoverageItemId, coverageCode: r.claimCoverageCode, coverageName: r.claimCoverageName, count: 0,
+            };
+            cur.count += 1;
+            paidMap.set(r.claimCoverageItemId, cur);
+        }
+    }
+    const start = page * size;
+    const slice = filtered.slice(start, start + size);
+    const totalPages = Math.ceil(totalCount / size);
+    return {
+        productId: pid,
+        breedId: breedId ?? null,
+        summary: {totalCount, averageRating, claimStatusCounts, coveragePaidCounts: [...paidMap.values()]},
+        reviews: slice,
+        availableCoverageItems: mockCoverages,
+        page,
+        size,
+        totalElements: totalCount,
+        totalPages,
+        hasNext: page + 1 < totalPages,
+    };
+}
+
+export async function mockCreateInsuranceReview(petId, payload) {
+    await delay(250);
+    const cov = mockCoverages.find(c => c.id === Number(payload.claimCoverageItemId)) || null;
+    const item = {
+        reviewId: Date.now(),
+        productId: Number(payload.productId),
+        authorNickname: "내 계정",
+        breedId: 1,
+        breedName: "말티즈",
+        ageBand: "ADULT",
+        rating: Number(payload.rating),
+        claimStatus: payload.claimStatus || "NONE",
+        claimCoverageItemId: cov?.id ?? null,
+        claimCoverageCode: cov?.code ?? null,
+        claimCoverageName: cov?.name ?? null,
+        content: payload.content || null,
+        createdAt: new Date().toISOString().slice(0, 19),
+    };
+    mockReviewsStore.unshift(item);
+    return item;
+}

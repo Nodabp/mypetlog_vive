@@ -3,17 +3,22 @@ package com.mypetlog.ai;
 import java.util.List;
 
 /**
- * 설명 생성 입력. 1단계 추천 API 결과(파생 정보)만 담는다.
- * 이름·사진·마이크로칩·연락처·건강 기록을 넣을 자리가 타입에 없다.
+ * 설명 생성 입력. 추천 API 결과(파생 정보), 선택적인 진료 이력 태그, 선택적인 같은 품종 후기 집계 숫자만 담는다.
+ * 이름·사진·마이크로칩·연락처·진료 기록 원문·후기 본문을 넣을 자리가 타입에 없다.
  *
- * @param pet           반려동물 파생 정보
- * @param coverageNeeds 규칙 엔진이 도출한 필요 보장 항목
- * @param products      규칙 엔진이 고른 후보 상품(없으면 빈 목록)
- * @param healthHistory 사용자가 반영을 켠 경우 진료 기록에서 서버가 도출한 태그(없으면 빈 목록).
- *                      진단·치료 원문은 담을 수 없고 보장 항목 이름과 기간만 담는다.
+ * @param pet                  반려동물 파생 정보
+ * @param coverageNeeds        규칙 엔진이 도출한 필요 보장 항목
+ * @param products             규칙 엔진이 고른 후보 상품(없으면 빈 목록)
+ * @param healthHistory        사용자가 반영을 켠 경우 진료 기록에서 서버가 도출한 태그(없으면 빈 목록).
+ *                             진단·치료 원문은 담을 수 없고 보장 항목 이름과 기간만 담는다.
+ * @param sameBreedReviewStats 후보 상품별 같은 품종 후기 집계 숫자(선택, 없으면 빈 목록)
  */
-public record ExplanationRequest(PetProfile pet, List<CoverageNeed> coverageNeeds, List<ProductCandidate> products,
-                                 List<HealthHistoryTag> healthHistory) {
+public record ExplanationRequest(
+        PetProfile pet,
+        List<CoverageNeed> coverageNeeds,
+        List<ProductCandidate> products,
+        List<HealthHistoryTag> healthHistory,
+        List<ProductReviewStats> sameBreedReviewStats) {
 
     public ExplanationRequest {
         if (pet == null) {
@@ -22,11 +27,12 @@ public record ExplanationRequest(PetProfile pet, List<CoverageNeed> coverageNeed
         coverageNeeds = coverageNeeds == null ? List.of() : List.copyOf(coverageNeeds);
         products = products == null ? List.of() : List.copyOf(products);
         healthHistory = healthHistory == null ? List.of() : List.copyOf(healthHistory);
+        sameBreedReviewStats = sameBreedReviewStats == null ? List.of() : List.copyOf(sameBreedReviewStats);
     }
 
-    /** 진료 기록 반영을 쓰지 않는 요청. */
+    /** 진료 기록 반영·후기 집계를 쓰지 않는 요청. */
     public ExplanationRequest(PetProfile pet, List<CoverageNeed> coverageNeeds, List<ProductCandidate> products) {
-        this(pet, coverageNeeds, products, List.of());
+        this(pet, coverageNeeds, products, List.of(), List.of());
     }
 
     /**
@@ -107,6 +113,27 @@ public record ExplanationRequest(PetProfile pet, List<CoverageNeed> coverageNeed
                 throw new IllegalArgumentException("name is required");
             }
             matchedCoverageCodes = matchedCoverageCodes == null ? List.of() : List.copyOf(matchedCoverageCodes);
+        }
+    }
+
+    /**
+     * 같은 품종 보호자 후기의 집계 숫자만 담는다.
+     * 후기 본문·작성자 등 자유 텍스트를 넣을 자리가 타입에 없으므로 LLM에 전송할 수 없다.
+     */
+    public record ProductReviewStats(
+            String productName,
+            long reviewCount,
+            Double averageRating,
+            long paidCount,
+            long partialCount,
+            long deniedCount) {
+        public ProductReviewStats {
+            if (productName == null || productName.isBlank()) {
+                throw new IllegalArgumentException("productName is required");
+            }
+            if (reviewCount < 0 || paidCount < 0 || partialCount < 0 || deniedCount < 0) {
+                throw new IllegalArgumentException("counts must be non-negative");
+            }
         }
     }
 }

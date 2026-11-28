@@ -9,19 +9,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Builds the LLM input from the rule engine result. Only derived facts go out: species, breed name, age band,
- * coverage needs and candidate product names with scores. The pet's name, photo, chip number, owner and health
- * records have no place in {@link ExplanationRequest}, so they cannot be sent by mistake.
+ * Builds the LLM input from the rule engine result and optional numeric-only same-breed review aggregates.
+ * Only derived facts go out: species, breed name, age band, coverage needs, candidate product names with scores,
+ * and optional numeric review aggregates. The pet's name, photo, chip number, owner, health records and review
+ * free-text content have no place in {@link ExplanationRequest}, so they cannot be sent by mistake.
  */
 final class ExplanationRequests {
     private ExplanationRequests() {}
 
     /**
-     * @param historyWindowMonths   look-back window of the history rules, written into the derived summary
-     * @param recentCutoff          visits on or after this date count as recent (caution); null when no history applies
+     * @param historyWindowMonths  look-back window of the history rules, written into the derived summary
+     * @param recentCutoff         visits on or after this date count as recent (caution); null when no history applies
+     * @param sameBreedReviewStats numeric-only same-breed review aggregates (optional, empty when none)
      */
     static ExplanationRequest from(String speciesCode, String breedName, EngineResult result, Map<String, String> coverageNames,
-                                   int historyWindowMonths, java.time.LocalDate recentCutoff) {
+                                   int historyWindowMonths, java.time.LocalDate recentCutoff,
+                                   List<ExplanationRequest.ProductReviewStats> sameBreedReviewStats) {
         return new ExplanationRequest(
                 new ExplanationRequest.PetProfile(species(speciesCode), breedName, ageBand(result)),
                 result.needs().stream().map(n -> new ExplanationRequest.CoverageNeed(n.code(),
@@ -30,7 +33,8 @@ final class ExplanationRequests {
                         s.product().name(), s.score(), List.copyOf(s.matchedCoverageCodes()))).toList(),
                 result.historyTags().stream().map(t -> new ExplanationRequest.HealthHistoryTag(
                         coverageNames.getOrDefault(t.coverageCode(), t.coverageCode()), historyWindowMonths,
-                        recentCutoff != null && !t.latestVisit().isBefore(recentCutoff))).toList());
+                        recentCutoff != null && !t.latestVisit().isBefore(recentCutoff))).toList(),
+                sameBreedReviewStats == null ? List.of() : sameBreedReviewStats);
     }
 
     private static Species species(String code) {

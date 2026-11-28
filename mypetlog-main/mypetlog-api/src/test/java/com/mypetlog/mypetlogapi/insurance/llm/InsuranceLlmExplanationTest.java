@@ -88,6 +88,7 @@ class InsuranceLlmExplanationTest {
         records = mock(PetHealthRecordAPIRepository.class);
         var pets = mock(PetAPIRepository.class);
         PetBreed breed = PetBreed.builder().type(PetType.builder().code("DOG").name("개").build()).name("말티즈").build();
+        breed.setId(11L);
         // The pet's own name is deliberately distinctive: it must never reach the LLM request.
         Pet pet = Pet.builder().breed(breed).name("비밀이름뽀삐").birthDate(LocalDate.now().minusYears(3)).build();
         when(pets.findById(anyLong())).thenReturn(java.util.Optional.of(pet));
@@ -121,6 +122,7 @@ class InsuranceLlmExplanationTest {
                 .withBean(BreedRiskTagAPIRepository.class, () -> mock(BreedRiskTagAPIRepository.class))
                 .withBean(InsuranceProductTermsAPIRepository.class, () -> mock(InsuranceProductTermsAPIRepository.class))
                 .withBean(InsuranceProductCoverageAPIRepository.class, () -> mock(InsuranceProductCoverageAPIRepository.class))
+                .withBean(InsuranceReviewAPIRepository.class, () -> mock(InsuranceReviewAPIRepository.class))
                 .withBean(RecommendationRecorder.class, () -> recorder)
                 .withBean(InsuranceClock.class, InsuranceClock::new)
                 .withBean(ObjectMapper.class, ObjectMapper::new)
@@ -336,6 +338,50 @@ class InsuranceLlmExplanationTest {
             int hits = server.hits.get();
             service.recommend(1L);
             assertThat(server.hits.get()).isGreaterThan(hits);
+        });
+    }
+
+    @Test
+    void sameBreedReviewNumbersReachLlmWithoutReviewTextOrAffectingScore() {
+        runner().run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            var terms = ctx.getBean(InsuranceProductTermsAPIRepository.class);
+            var product = InsuranceProduct.builder().name("가상 상품").providerName("가상보험사").build();
+            product.setId(10L);
+            var t = InsuranceProductTerms.builder().product(product).targetSpecies(TargetSpecies.BOTH)
+                    .coverageRatePercent(70).sourceUrl("https://example.invalid/a").sourceCheckedAt(LocalDate.now())
+                    .reviewStatus(ReviewStatus.PUBLISHED).build();
+            when(terms.findPublishedForCustomers()).thenReturn(List.of(t));
+            var covers = ctx.getBean(InsuranceProductCoverageAPIRepository.class);
+            when(covers.findActiveByProductIds(any())).thenReturn(List.of(InsuranceProductCoverage.builder()
+                    .product(product).coverageItem(CoverageItem.builder().code("SURGERY").name("수술 보장").build()).build()));
+
+            InsuranceRecommendationService svc = ctx.getBean(InsuranceRecommendationService.class);
+            int scoreWithoutReviews = svc.recommend(1L).products().getFirst().score();
+
+            server.requests.clear();
+            var reviewRepo = ctx.getBean(InsuranceReviewAPIRepository.class);
+            var agg = new InsuranceReviewAPIRepository.ProductBreedAggregate() {
+                public Long getProductId() { return 10L; }
+                public long getReviewCount() { return 7L; }
+                public Double getAverageRating() { return 4.42; }
+                public long getPaidCount() { return 4L; }
+                public long getPartialCount() { return 2L; }
+                public long getDeniedCount() { return 1L; }
+            };
+            when(reviewRepo.aggregateByProductsAndBreed(any(), eq(11L))).thenReturn(List.of(agg));
+            server.responseText = "말티즈 성견 기준으로 상해 보장과 수술 보장, 입원 보장을 함께 살펴볼 수 있습니다. "
+                    + "가상 상품은 같은 품종 후기 7건 기준 평균 별점 4.4로 정리되어 있습니다. "
+                    + "실제 보장 내용과 면책 조건은 보험사 공식 약관에서 확인해 주세요.";
+
+            InsuranceRecommendationDTO withReviews = svc.recommend(1L);
+            assertThat(withReviews.products().getFirst().score())
+                    .as("review aggregates must never change recommendation score")
+                    .isEqualTo(scoreWithoutReviews);
+            assertThat(withReviews.explanation().source()).isEqualTo("LLM");
+            String body = server.requests.getFirst().body();
+            assertThat(body).contains("같은 품종 후기 집계").contains("후기 수: 7").contains("평균 별점: 4.4");
+            verify(reviewRepo, never()).findVisibleByProductAndBreed(any(), any(), any());
         });
     }
 
