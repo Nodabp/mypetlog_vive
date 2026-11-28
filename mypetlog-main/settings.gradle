@@ -5,4 +5,4 @@ pluginManagement {
     }
 }
 rootProject.name = 'mypetlog'
-include 'mypetlog-common-entity','mypetlog-admin','mypetlog-api','mypetlog-common-core'
+include 'mypetlog-common-entity','mypetlog-admin','mypetlog-api','mypetlog-common-core','mypetlog-common-ai'
