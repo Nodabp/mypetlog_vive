@@ -1,48 +1,12 @@
 -- Local development seed for the insurance recommendation (loaded only when spring.flyway.locations includes
 -- classpath:db/local-seed, i.e. the "local" profile). Never part of a production migration run.
 -- Everything is fictional or illustrative: the insurer and products do not exist, the URLs are reserved
--- example domains, and the breed risk tags are sample data that still needs veterinary source review.
+-- example domains. Breed data is not seeded here (see migration V4).
 -- Idempotent: every statement skips rows that already exist.
 
--- Sample breeds (only when the matching pet type exists).
-insert into pet_breeds (type_id, name, size_group, created_at, updated_at)
-select t.id, b.name, b.size_group, now(6), now(6)
-from (select 'DOG' as type_code, '말티즈' as name, 'SMALL' as size_group
-      union all select 'DOG', '포메라니안', 'SMALL'
-      union all select 'DOG', '푸들', 'SMALL'
-      union all select 'DOG', '골든 리트리버', 'LARGE'
-      union all select 'CAT', '코리안 숏헤어', 'SMALL'
-      union all select 'CAT', '페르시안', 'SMALL'
-      union all select 'CAT', '브리티시 숏헤어', 'SMALL') b
-join pet_types t on t.code = b.type_code and t.deleted_at is null
-where not exists (select 1 from pet_breeds x where x.type_id = t.id and x.name = b.name);
-
--- Breed risk tags (sample data).
-insert into breed_risk_tags (breed_id, risk_tag, coverage_item_id, importance, source_note, created_at, updated_at)
-select pb.id, r.risk_tag, ci.id, r.importance, '개발용 예시 데이터 - 수의학 자료 검수 전', now(6), now(6)
-from (select '말티즈' as breed, '슬개골' as risk_tag, 'PATELLA' as code, 'HIGH' as importance
-      union all select '말티즈', '치과', 'DENTAL', 'MEDIUM'
-      union all select '말티즈', '안과', 'EYE', 'MEDIUM'
-      union all select '포메라니안', '슬개골', 'PATELLA', 'HIGH'
-      union all select '포메라니안', '기관허탈', 'RESPIRATORY', 'MEDIUM'
-      union all select '포메라니안', '치과', 'DENTAL', 'MEDIUM'
-      union all select '푸들', '슬개골', 'PATELLA', 'HIGH'
-      union all select '푸들', '피부', 'SKIN', 'MEDIUM'
-      union all select '푸들', '안과', 'EYE', 'MEDIUM'
-      union all select '골든 리트리버', '고관절', 'JOINT', 'HIGH'
-      union all select '골든 리트리버', '피부', 'SKIN', 'MEDIUM'
-      union all select '골든 리트리버', '심장', 'HEART', 'MEDIUM'
-      union all select '코리안 숏헤어', '비뇨기', 'URINARY', 'MEDIUM'
-      union all select '코리안 숏헤어', '치과', 'DENTAL', 'MEDIUM'
-      union all select '페르시안', '호흡기', 'RESPIRATORY', 'HIGH'
-      union all select '페르시안', '신장', 'URINARY', 'HIGH'
-      union all select '페르시안', '안과', 'EYE', 'MEDIUM'
-      union all select '브리티시 숏헤어', '심장', 'HEART', 'HIGH'
-      union all select '브리티시 숏헤어', '비뇨기', 'URINARY', 'MEDIUM') r
-join pet_breeds pb on pb.name = r.breed and pb.deleted_at is null
-join coverage_items ci on ci.code = r.code and ci.deleted_at is null
-where not exists (select 1 from breed_risk_tags x
-                  where x.breed_id = pb.id and x.risk_tag = r.risk_tag and x.coverage_item_id = ci.id);
+-- Breeds and breed risk tags are real reference data now (migration V4, from the sourced breed risk document).
+-- Remove the old illustrative tags that earlier versions of this seed inserted; they were unsourced and may contradict V4.
+delete from breed_risk_tags where source_note = '개발용 예시 데이터 - 수의학 자료 검수 전';
 
 -- Fictional products.
 insert into insurance_products (name, coverage_detail, exclusions, provider_name, plan_code, active, created_at, updated_at)

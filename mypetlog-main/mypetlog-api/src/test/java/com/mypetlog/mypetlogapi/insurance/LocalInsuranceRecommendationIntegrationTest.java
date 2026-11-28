@@ -203,6 +203,41 @@ class LocalInsuranceRecommendationIntegrationTest {
         assertEquals(List.of("PATELLA"), json.convertValue(old.path("matchedCoverageCodes"), List.class));
     }
 
+    /** Real V4 reference data end to end: breed row, mapped coverage item, importance and reason in the API response. */
+    @Test
+    void v4BreedDataDrivesTheNeedsForRealBreeds() throws Exception {
+        assertEquals(22, db.queryForObject("SELECT COUNT(DISTINCT breed_id) FROM breed_risk_tags WHERE source_url LIKE 'http%'", Integer.class));
+        assertEquals(65, db.queryForObject("SELECT COUNT(*) FROM breed_risk_tags WHERE source_url LIKE 'http%'", Integer.class));
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM coverage_items WHERE code = 'SPINE'", Integer.class));
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM breed_risk_tags WHERE source_note LIKE '%근거 미확인%'", Integer.class));
+
+        assertEquals("SPINE:HIGH", topNeed("닥스훈트"));
+        assertEquals("RESPIRATORY:HIGH", needOf("프렌치 불독", "RESPIRATORY"));
+        assertEquals("URINARY:HIGH", needOf("페르시안", "URINARY"));
+        assertEquals("HEART:HIGH", needOf("브리티시 숏헤어", "HEART"));
+        assertEquals("JOINT:HIGH", needOf("골든 리트리버", "JOINT"));
+    }
+
+    private JsonNode needsFor(String breedName) throws Exception {
+        Long breedId = db.queryForObject("SELECT id FROM pet_breeds WHERE name = ? AND deleted_at IS NULL", Long.class, breedName);
+        Pet realBreedPet = pets.saveAndFlush(Pet.builder().owner(actor).breed(breeds.findById(breedId).orElseThrow()).name("Synthetic v4 pet")
+                .gender("MALE").birthDate(LocalDate.now().minusYears(3)).build());
+        var res = req(HttpMethod.GET, path(realBreedPet.getId()), null, true);
+        assertEquals(200, res.getStatusCode().value());
+        db.update("DELETE FROM pet_insurance_matches WHERE pet_id = ?", realBreedPet.getId());
+        return json.readTree(res.getBody()).path("data").path("coverageNeeds");
+    }
+
+    private String topNeed(String breedName) throws Exception {
+        JsonNode first = needsFor(breedName).get(0);
+        return first.path("code").asText() + ":" + first.path("importance").asText();
+    }
+
+    private String needOf(String breedName, String code) throws Exception {
+        for (JsonNode n : needsFor(breedName)) if (n.path("code").asText().equals(code)) return code + ":" + n.path("importance").asText();
+        return "missing";
+    }
+
     @Test
     void onlyPublishedActiveProductsOfTheRightSpeciesAreShown() throws Exception {
         JsonNode data = json.readTree(req(HttpMethod.GET, path(ownPet.getId()), null, true).getBody()).path("data");
