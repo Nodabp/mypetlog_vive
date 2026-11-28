@@ -88,3 +88,13 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+// common-core is a library consumed by api/admin, not an executable application.
+// The Spring Boot plugin is applied only for dependency management; a boot fat jar
+// has no main class here, so publish the plain library jar instead.
+tasks.named('bootJar') {
+    enabled = false
+}
+tasks.named('jar') {
+    enabled = true
+}
