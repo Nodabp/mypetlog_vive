@@ -30,9 +30,13 @@ public class RuntimeSettingsValidator implements BeanFactoryPostProcessor {
         require("spring.datasource.username");
         require("spring.datasource.password");
         require("com.mypetlog.front.url");
-        for (String field : Set.of("host", "username", "password", "base-dir", "public-base")) {
-            require("com.mypetlog.ftp." + field);
-        }
+        String driver=setting("com.mypetlog.storage.driver");
+        if(driver==null || "ftp".equals(driver)) {
+            for (String field : Set.of("host", "username", "password", "base-dir", "public-base")) require("com.mypetlog.ftp." + field);
+        } else if("local".equals(driver)) {
+            for(String field:Set.of("namespace","root","public-base")) require("com.mypetlog.storage."+field);
+            requireHttpUri("com.mypetlog.storage.public-base");
+        } else throw new IllegalStateException("Unsupported com.mypetlog.storage.driver");
         if (api) {
             require("com.mypetlog.jwt.secret");
             require("com.mypetlog.payment.toss.secret-key");

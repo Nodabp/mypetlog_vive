@@ -2,7 +2,7 @@ package com.mypetlog.mypetlogapi.member.service;
 
 import com.mypetlog.common.core.error.CustomException;
 import com.mypetlog.common.core.error.ErrorCode;
-import com.mypetlog.mypetlogapi.file.FtpFileUploader;
+import com.mypetlog.common.core.file.FileUploader;
 
 import com.mypetlog.entity.user.Users;
 import com.mypetlog.mypetlogapi.repository.loginRepository.UsersRepository;
@@ -18,7 +18,7 @@ public class UserProfileFileService {
 
     private final UsersRepository usersRepository;
     private final FileUploadRepository fileUploadRepository;
-    private final FtpFileUploader uploader;
+    private final FileUploader uploader;
 
     @Transactional
     public String uploadProfileImage(Long userId, MultipartFile file) {

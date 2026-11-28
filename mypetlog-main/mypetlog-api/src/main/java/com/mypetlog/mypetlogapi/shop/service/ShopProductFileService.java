@@ -5,7 +5,7 @@ import com.mypetlog.common.core.error.ErrorCode;
 import com.mypetlog.common.core.file.FtpConfig;
 import com.mypetlog.common.core.file.UploadResult;
 import com.mypetlog.common.core.util.StoragePathGenerator;
-import com.mypetlog.mypetlogapi.file.FtpFileUploader;
+import com.mypetlog.common.core.file.FileUploader;
 import com.mypetlog.mypetlogapi.repository.shopRepository.ShopProductAPIRepository;
 import com.mypetlog.mypetlogapi.repository.shopRepository.ShopProductImageAPIRepository;
 import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
@@ -29,8 +29,7 @@ public class ShopProductFileService {
     private final ShopProductAPIRepository shopProductAPIRepository;
     private final ShopProductImageAPIRepository shopProductImageAPIRepository;
     private final FileUploadRepository fileUploadRepository;
-    private final FtpFileUploader ftpFileUploader;
-    private final FtpConfig ftpConfig;
+    private final FileUploader ftpFileUploader;
 
     @Transactional
     public ShopProductDTO uploadProductImage(Long productId, MultipartFile file) {

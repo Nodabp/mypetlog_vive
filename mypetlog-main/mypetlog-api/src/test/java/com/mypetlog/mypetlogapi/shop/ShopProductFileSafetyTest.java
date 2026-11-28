@@ -19,7 +19,7 @@ class ShopProductFileSafetyTest {
     final ShopProductImageAPIRepository images=mock(ShopProductImageAPIRepository.class);
     final FileUploadRepository metadata=mock(FileUploadRepository.class);
     final FtpFileUploader uploader=mock(FtpFileUploader.class);
-    final ShopProductFileService service=new ShopProductFileService(products,images,metadata,uploader,mock(FtpConfig.class));
+    final ShopProductFileService service=new ShopProductFileService(products,images,metadata,uploader);
     @Test void unregisteredPathNeverReachesStorage(){
         when(images.findByProductIdAndImageUrl(1L,"other-product/image.png")).thenReturn(Optional.empty());
         try(var ftp=mockStatic(FtpUtils.class)) {

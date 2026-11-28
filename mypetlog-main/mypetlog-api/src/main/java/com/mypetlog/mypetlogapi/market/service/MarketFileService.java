@@ -3,7 +3,7 @@ package com.mypetlog.mypetlogapi.market.service;
 import com.mypetlog.common.core.error.*;
 import com.mypetlog.common.core.file.UploadResult;
 import com.mypetlog.entity.system.FileUpload;
-import com.mypetlog.mypetlogapi.file.FtpFileUploader;
+import com.mypetlog.common.core.file.FileUploader;
 import com.mypetlog.mypetlogapi.repository.marketRepository.MarketProductAPIRepository;
 import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +22,7 @@ public class MarketFileService {
         return product;
     }
     private final FileUploadRepository files;
-    private final FtpFileUploader uploader;
+    private final FileUploader uploader;
     private final MarketProductAPIRepository products;
     public List<FileUpload> getFilesByProductId(Long productId) {
         List<FileUpload> result=new ArrayList<>(files.findByTargetTypeIgnoreCaseAndTargetIdAndDeletedAtIsNull("PRODUCT",productId));

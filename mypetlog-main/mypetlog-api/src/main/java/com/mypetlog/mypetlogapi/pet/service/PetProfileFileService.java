@@ -2,7 +2,7 @@ package com.mypetlog.mypetlogapi.pet.service;
 
 import com.mypetlog.common.core.error.CustomException;
 import com.mypetlog.common.core.error.ErrorCode;
-import com.mypetlog.mypetlogapi.file.FtpFileUploader;
+import com.mypetlog.common.core.file.FileUploader;
 
 import com.mypetlog.entity.pet.Pet;
 
@@ -19,7 +19,7 @@ public class PetProfileFileService {
 
     private final PetAPIRepository petAPIRepository;
     private final FileUploadRepository fileUploadRepository;
-    private final FtpFileUploader uploader;
+    private final FileUploader uploader;
 
     @Transactional
     public String uploadPetImage(Long petId, MultipartFile file) {

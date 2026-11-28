@@ -11,7 +11,7 @@ import com.mypetlog.mypetlogapi.repository.loginRepository.UsersRepository;
 import com.mypetlog.mypetlogapi.repository.petRepository.PetAPIRepository;
 import com.mypetlog.mypetlogapi.repository.petRepository.PetBreedAPIRepository;
 import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
-import com.mypetlog.mypetlogapi.file.FtpFileUploader;
+import com.mypetlog.common.core.file.FileUploader;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +27,7 @@ public class PetService {
     private final PetBreedAPIRepository petBreedAPIRepository;
     private final UsersRepository usersRepository;
     private final FileUploadRepository fileUploadRepository;
-    private final FtpFileUploader fileUploader;
+    private final FileUploader fileUploader;
 
     // Pet → PetResponseDTO 변환
     private PetResponseDTO toResponseDTO(Pet p) {

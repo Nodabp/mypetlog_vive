@@ -153,7 +153,7 @@ class FtpStorageIntegrationTest {
         var review=new com.mypetlog.entity.shop.ShopReview();review.setOrderItem(new com.mypetlog.entity.shop.ShopOrderItem());
         when(reviews.findById(25L)).thenReturn(Optional.of(review));when(reviews.save(any())).thenAnswer(call->call.getArgument(0));
         when(repository.findByTargetTypeIgnoreCaseAndTargetIdAndDeletedAtIsNull("SHOP_REVIEW",25L)).thenAnswer(call->metadata.values().stream().filter(file->file.getDeletedAt()==null).toList());
-        var service=new com.mypetlog.mypetlogapi.shop.service.ShopReviewFileService(reviews,repository,uploader,config);
+        var service=new com.mypetlog.mypetlogapi.shop.service.ShopReviewFileService(reviews,repository,uploader);
         var error=assertThrows(CustomException.class,()->service.uploadReviewImage(25L,new MockMultipartFile("file","bad.png","image/png",new byte[]{1})));
         assertEquals(ErrorCode.INVALID_FILE_TYPE,error.getErrorCode());assertEquals(0,ftp.connections.get());
         service.uploadReviewImage(25L,new MockMultipartFile("file","valid.png","text/plain",png()));assertEquals(2,ftp.fileCount());

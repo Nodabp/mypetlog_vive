@@ -3,7 +3,7 @@ package com.mypetlog.mypetlogapi.board.service;
 import com.mypetlog.common.core.error.*;
 import com.mypetlog.common.core.file.UploadResult;
 import com.mypetlog.entity.system.FileUpload;
-import com.mypetlog.mypetlogapi.file.FtpFileUploader;
+import com.mypetlog.common.core.file.FileUploader;
 import com.mypetlog.mypetlogapi.repository.boardRepository.BoardAPIRepository;
 import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +15,7 @@ import java.util.List;
 @Service @RequiredArgsConstructor
 public class BoardFileService {
     private final FileUploadRepository fileUploadRepository;
-    private final FtpFileUploader uploader;
+    private final FileUploader uploader;
     private final BoardAPIRepository boards;
 
     public List<FileUpload> getFilesByBoardId(Long boardId) {

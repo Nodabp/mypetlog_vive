@@ -9,7 +9,7 @@ import com.mypetlog.common.core.util.FtpUtils;
 import com.mypetlog.common.core.util.StoragePathGenerator;
 import com.mypetlog.entity.shop.ShopReview;
 import com.mypetlog.entity.system.FileUpload;
-import com.mypetlog.mypetlogapi.file.FtpFileUploader;
+import com.mypetlog.common.core.file.FileUploader;
 import com.mypetlog.mypetlogapi.repository.shopRepository.ShopReviewAPIRepository;
 import com.mypetlog.mypetlogapi.repository.systemRepository.FileUploadRepository;
 import com.mypetlog.mypetlogapi.shop.dto.ShopReviewDTO;
@@ -29,8 +29,7 @@ public class ShopReviewFileService {
 
     private final ShopReviewAPIRepository shopReviewAPIRepository;
     private final FileUploadRepository fileUploadRepository;
-    private final FtpFileUploader  ftpFileUploader;
-    private final FtpConfig ftpConfig;
+    private final FileUploader  ftpFileUploader;
 
     @Transactional
     public ShopReviewDTO uploadReviewImage(Long reviewId, MultipartFile file) {

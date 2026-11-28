@@ -21,18 +21,23 @@ import java.util.*;
 @Service
 public class FtpRecoveryQueue {
     private final EntityManager entityManager;
-    private final FtpConfig config;
+    private final ObjectStorage storage;
     private final TransactionTemplate independent;
     private final boolean polling;
 
-    public FtpRecoveryQueue(EntityManager entityManager, FtpConfig config, PlatformTransactionManager manager,
+    @org.springframework.beans.factory.annotation.Autowired
+    public FtpRecoveryQueue(EntityManager entityManager, ObjectStorage storage, PlatformTransactionManager manager,
                             @Value("${com.mypetlog.ftp.recovery.poll-enabled:true}") boolean polling) {
         this.entityManager = entityManager;
-        this.config = config;
+        this.storage = storage;
         this.polling = polling;
         independent = new TransactionTemplate(manager);
         independent.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         independent.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+    }
+
+    public FtpRecoveryQueue(EntityManager entityManager,FtpConfig config,PlatformTransactionManager manager,boolean polling) {
+        this(entityManager,new FtpObjectStorage(config),manager,polling);
     }
 
     /** Intent survives caller rollback. The caller then holds its row lock until commit/rollback. */
@@ -49,7 +54,7 @@ public class FtpRecoveryQueue {
         // If a stalled caller lost the race to a worker, fail BEFORE any FTP write.
         var locked = entityManager.createNativeQuery("select id from ftp_recovery_tasks where id=:id for update")
                 .setParameter("id", id).getResultList();
-        if (locked.isEmpty()) throw new IllegalStateException("FTP recovery intent already consumed");
+        if (locked.isEmpty()) throw new IllegalStateException("Storage recovery intent already consumed");
         return id;
     }
 
@@ -60,10 +65,7 @@ public class FtpRecoveryQueue {
     }
 
     public String endpointKey() {
-        String base = Objects.toString(config.getBaseDir(), "").replace('\\', '/').trim()
-                .replaceAll("/+", "/").replaceAll("^/+|/+$", "");
-        String identity = config.getHost().toLowerCase(Locale.ROOT) + "\n" + config.getPort() + "\n" +
-                config.getUsername() + "\n" + base;
+        String identity = storage.identity();
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8))); }
         catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
@@ -74,7 +76,7 @@ public class FtpRecoveryQueue {
         if (!polling) return;
         try { for (int i = 0; i < 10 && recoverNext(); i++) { /* bounded batch */ } }
         catch (RuntimeException failure) {
-            log.error("FTP recovery scan failed ({}); pending intents retained", failure.getClass().getSimpleName());
+            log.error("Storage recovery scan failed ({}); pending intents retained", failure.getClass().getSimpleName());
         }
     }
 
@@ -90,22 +92,22 @@ public class FtpRecoveryQueue {
             String id = (String) task[0], path = (String) task[1];
             int attempts = ((Number) task[2]).intValue();
             Number active = (Number) entityManager.createNativeQuery("select count(*) from file_uploads " +
-                    "where storage_provider='FTP' and storage_path=:path and deleted_at is null")
-                    .setParameter("path", path).getSingleResult();
+                    "where storage_provider=:provider and storage_path=:path and deleted_at is null")
+                    .setParameter("provider",storage.provider()).setParameter("path", path).getSingleResult();
             // A rolled-back delete still has a live owner: never finish deleting that file.
             if (active.longValue() > 0) { complete(id); return true; }
             try {
-                FtpUtils.deleteFile(config, path);
-                FtpUtils.deleteFile(config, StoragePathGenerator.withExtension(StoragePathGenerator.generateThumbnailPath(path), "jpg"));
+                storage.delete(path);
+                storage.delete(StoragePathGenerator.withExtension(StoragePathGenerator.generateThumbnailPath(path), "jpg"));
                 complete(id);
             } catch (java.io.IOException failure) {
                 int next = attempts == Integer.MAX_VALUE ? attempts : attempts + 1;
                 long delay = Math.min(3600L, 30L << Math.min(next - 1, 7));
                 entityManager.createNativeQuery("update ftp_recovery_tasks set attempts=:attempts," +
-                        "next_attempt_at=:due,last_error='FTP_DELETE_FAILED' where id=:id")
+                        "next_attempt_at=:due,last_error='STORAGE_DELETE_FAILED' where id=:id")
                         .setParameter("attempts", next).setParameter("due", LocalDateTime.now().plusSeconds(delay))
                         .setParameter("id", id).executeUpdate();
-                log.warn("FTP recovery task {} failed at attempt {}; retry retained", id, next);
+                log.warn("Storage recovery task {} failed at attempt {}; retry retained", id, next);
             }
             return true;
         }));
