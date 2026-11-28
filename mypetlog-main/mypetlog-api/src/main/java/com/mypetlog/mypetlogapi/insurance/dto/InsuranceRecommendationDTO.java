@@ -14,7 +14,15 @@ public record InsuranceRecommendationDTO(
         List<CoverageNeedDTO> coverageNeeds,
         List<ProductRecommendationDTO> products,
         ExplanationDTO explanation,
-        HealthHistoryDTO healthHistory) {
+        HealthHistoryDTO healthHistory,
+        CoverageGapDTO coverageGap) {
+
+    /** Without a coverage gap section (no registered insurance considered). */
+    public InsuranceRecommendationDTO(Long petId, String ruleVersion, LocalDateTime generatedAt, String disclaimer,
+                                      List<CoverageNeedDTO> coverageNeeds, List<ProductRecommendationDTO> products,
+                                      ExplanationDTO explanation, HealthHistoryDTO healthHistory) {
+        this(petId, ruleVersion, generatedAt, disclaimer, coverageNeeds, products, explanation, healthHistory, CoverageGapDTO.none());
+    }
 
     /** source is BREED, AGE, BASE or HEALTH_HISTORY. */
     public record CoverageNeedDTO(String code, String name, String importance, String reason, String source) {}
@@ -58,4 +66,24 @@ public record InsuranceRecommendationDTO(
     }
 
     public record ExplanationDTO(String text, String source) {}
+
+    /**
+     * Needed coverages (same engine input as coverageNeeds, honouring useHealthHistory) minus items covered by the owner's ACTIVE
+     * policies. Rule based; the explanation text may be AI written but never changes these values.
+     *
+     * @param hasActivePolicy false when the pet has no ACTIVE policy (items are then empty, not "everything uncovered")
+     * @param waitingUnknown  some covered item rests on a policy whose waiting period cannot be known (free-form policy)
+     */
+    public record CoverageGapDTO(boolean hasActivePolicy, List<GapItemDTO> items, int uncoveredCount, int waitingCount,
+                                 boolean waitingUnknown, String note) {
+        public static final String NOTE = "등록한 보험의 보장 항목 기준이며, 약관의 면책·한도·감액 조건은 반영하지 않았습니다.";
+
+        public static CoverageGapDTO none() {
+            return new CoverageGapDTO(false, List.of(), 0, 0, false, null);
+        }
+    }
+
+    /** @param status COVERED, WAITING or UNCOVERED; waitingEndsOn only for WAITING; waitingUnknown only for COVERED items */
+    public record GapItemDTO(String code, String name, String importance, String status, LocalDate waitingEndsOn,
+                             boolean waitingUnknown) {}
 }

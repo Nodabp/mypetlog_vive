@@ -190,5 +190,39 @@
       ]
     },
     "expect": {"minSentences": 2, "maxSentences": 4, "mentionAny": ["슬개골", "진료 기록"]}
+  },
+  {
+    "id": "coverage-gap-uncovered-and-waiting",
+    "request": {
+      "pet": {"species": "DOG", "breedName": "말티즈", "ageBand": "ADULT"},
+      "coverageNeeds": [
+        {"code": "PATELLA", "name": "슬개골 탈구", "importance": "HIGH", "reason": "품종 위험 태그: 슬개골"},
+        {"code": "DENTAL", "name": "치과 치료", "importance": "MEDIUM", "reason": "품종 위험 태그: 치과"},
+        {"code": "SURGERY", "name": "수술비", "importance": "MEDIUM", "reason": "기본 보장 항목"}
+      ],
+      "products": [],
+      "coverageGap": [
+        {"coverageName": "슬개골 탈구", "status": "UNCOVERED", "waitingUnknown": false},
+        {"coverageName": "치과 치료", "status": "WAITING", "waitingUnknown": false},
+        {"coverageName": "수술비", "status": "COVERED", "waitingUnknown": false}
+      ]
+    },
+    "expect": {"minSentences": 2, "maxSentences": 4, "mentionAny": ["슬개골", "치과"]}
+  },
+  {
+    "id": "coverage-gap-free-form-waiting-unknown",
+    "request": {
+      "pet": {"species": "CAT", "breedName": "페르시안", "ageBand": "ADULT"},
+      "coverageNeeds": [
+        {"code": "EYE", "name": "안과 보장", "importance": "HIGH", "reason": "품종에 안구 질환 위험 태그가 있습니다."},
+        {"code": "SURGERY", "name": "수술비", "importance": "MEDIUM", "reason": "기본 보장 항목"}
+      ],
+      "products": [],
+      "coverageGap": [
+        {"coverageName": "안과 보장", "status": "COVERED", "waitingUnknown": true},
+        {"coverageName": "수술비", "status": "COVERED", "waitingUnknown": true}
+      ]
+    },
+    "expect": {"minSentences": 2, "maxSentences": 4, "mentionAny": ["안과", "수술비"]}
   }
 ]
