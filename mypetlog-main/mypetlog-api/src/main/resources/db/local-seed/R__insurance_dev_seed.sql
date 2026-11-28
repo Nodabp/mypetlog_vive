@@ -1,83 +1,254 @@
--- Local development seed for the insurance recommendation (loaded only when spring.flyway.locations includes
--- classpath:db/local-seed, i.e. the "local" profile). Never part of a production migration run.
--- Everything is fictional or illustrative: the insurer and products do not exist, the URLs are reserved
--- example domains, and the breed risk tags are sample data that still needs veterinary source review.
--- Idempotent: every statement skips rows that already exist.
+-- Local development seed for insurance domain dummy data (loaded ONLY in the "local" profile via classpath:db/local-seed).
+-- Executes after R__01_dev_users_pets_seed.sql (alphabetical Flyway repeatable order).
+-- Production reference data (roles, pet_types, SPINE coverage item, 22 breeds, 65 verified breed_risk_tags) lives in V4.
+-- All insurer names, product names, URLs, reviews, and matches here are fictional and comply with
+-- docs/INSURANCE_COPY_GUIDE_2026-11-28.md (no banned solicitation/superlative/guarantee expressions).
+-- Idempotent: every statement skips rows that already exist by natural key.
 
--- Sample breeds (only when the matching pet type exists).
-insert into pet_breeds (type_id, name, size_group, created_at, updated_at)
-select t.id, b.name, b.size_group, now(6), now(6)
-from (select 'DOG' as type_code, '말티즈' as name, 'SMALL' as size_group
-      union all select 'DOG', '포메라니안', 'SMALL'
-      union all select 'DOG', '푸들', 'SMALL'
-      union all select 'DOG', '골든 리트리버', 'LARGE'
-      union all select 'CAT', '코리안 숏헤어', 'SMALL'
-      union all select 'CAT', '페르시안', 'SMALL'
-      union all select 'CAT', '브리티시 숏헤어', 'SMALL') b
-join pet_types t on t.code = b.type_code and t.deleted_at is null
-where not exists (select 1 from pet_breeds x where x.type_id = t.id and x.name = b.name);
-
--- Breed risk tags (sample data).
-insert into breed_risk_tags (breed_id, risk_tag, coverage_item_id, importance, source_note, created_at, updated_at)
-select pb.id, r.risk_tag, ci.id, r.importance, '개발용 예시 데이터 - 수의학 자료 검수 전', now(6), now(6)
-from (select '말티즈' as breed, '슬개골' as risk_tag, 'PATELLA' as code, 'HIGH' as importance
-      union all select '말티즈', '치과', 'DENTAL', 'MEDIUM'
-      union all select '말티즈', '안과', 'EYE', 'MEDIUM'
-      union all select '포메라니안', '슬개골', 'PATELLA', 'HIGH'
-      union all select '포메라니안', '기관허탈', 'RESPIRATORY', 'MEDIUM'
-      union all select '포메라니안', '치과', 'DENTAL', 'MEDIUM'
-      union all select '푸들', '슬개골', 'PATELLA', 'HIGH'
-      union all select '푸들', '피부', 'SKIN', 'MEDIUM'
-      union all select '푸들', '안과', 'EYE', 'MEDIUM'
-      union all select '골든 리트리버', '고관절', 'JOINT', 'HIGH'
-      union all select '골든 리트리버', '피부', 'SKIN', 'MEDIUM'
-      union all select '골든 리트리버', '심장', 'HEART', 'MEDIUM'
-      union all select '코리안 숏헤어', '비뇨기', 'URINARY', 'MEDIUM'
-      union all select '코리안 숏헤어', '치과', 'DENTAL', 'MEDIUM'
-      union all select '페르시안', '호흡기', 'RESPIRATORY', 'HIGH'
-      union all select '페르시안', '신장', 'URINARY', 'HIGH'
-      union all select '페르시안', '안과', 'EYE', 'MEDIUM'
-      union all select '브리티시 숏헤어', '심장', 'HEART', 'HIGH'
-      union all select '브리티시 숏헤어', '비뇨기', 'URINARY', 'MEDIUM') r
-join pet_breeds pb on pb.name = r.breed and pb.deleted_at is null
-join coverage_items ci on ci.code = r.code and ci.deleted_at is null
-where not exists (select 1 from breed_risk_tags x
-                  where x.breed_id = pb.id and x.risk_tag = r.risk_tag and x.coverage_item_id = ci.id);
-
--- Fictional products.
+-- 1. Fictional insurance products (7 rows: 5 active PUBLISHED, 1 DRAFT, 1 inactive ARCHIVED)
 insert into insurance_products (name, coverage_detail, exclusions, provider_name, plan_code, active, created_at, updated_at)
-select p.name, p.coverage_detail, '예시 데이터입니다. 실제 면책 사항은 공시 자료를 확인하세요.', '가상펫보험(예시)', p.plan_code, 1, now(6), now(6)
-from (select '예시 반려견 튼튼케어' as name, '예시: 상해·질병 치료비와 슬개골·관절 보장' as coverage_detail, 'DEMO-DOG-1' as plan_code
-      union all select '예시 반려묘 포근케어', '예시: 상해·질병 치료비와 비뇨기·치과·안과 보장', 'DEMO-CAT-1'
-      union all select '예시 올케어 플랜', '예시: 강아지·고양이 공통 기본 보장', 'DEMO-ALL-1') p
+select p.name, p.coverage_detail, p.exclusions, p.provider_name, p.plan_code, p.active, now(6), now(6)
+from (
+    select '예시 반려견 튼튼케어' as name,
+           '공시 요약(예시): 상해·입원·통원·수술과 슬개골·관절·척추 항목이 포함된 반려견 참고 플랜' as coverage_detail,
+           '예시 데이터입니다. 기왕증 및 세부 면책 사항은 각 보험사의 공식 약관에서 확인해 주세요.' as exclusions,
+           '가상펫보험(예시)' as provider_name,
+           'DEMO-DOG-1' as plan_code,
+           1 as active
+    union all select '반려안심 펫플랜 A (예시)',
+           '공시 요약(예시): 상해·입원·수술과 슬개골·관절·심장·치과·피부·안과·호흡기·척추 항목이 포함된 반려견 참고 플랜',
+           '예시 데이터입니다. 보장 한도와 면책·대기 조건은 공식 상품요약서와 약관에서 확인해 주세요.',
+           '가상손해보험',
+           'DEMO-DOG-2',
+           1
+    union all select '예시 반려묘 포근케어',
+           '공시 요약(예시): 상해·입원·수술과 비뇨기·신장·치과·안과·호흡기 항목이 포함된 반려묘 참고 플랜',
+           '예시 데이터입니다. 세부 면책 사항과 가입 가능 연령은 공식 약관에서 확인해 주세요.',
+           '가상펫보험(예시)',
+           'DEMO-CAT-1',
+           1
+    union all select '시니어 반려묘 케어플랜 (예시)',
+           '공시 요약(예시): 중·노령 반려묘를 고려해 비뇨기·신장·심장·치과·안과·관절 항목을 포함한 참고 플랜',
+           '예시 데이터입니다. 갱신 조건과 면책·감액 기준은 공식 약관에서 확인해 주세요.',
+           '가상손해보험',
+           'DEMO-CAT-2',
+           1
+    union all select '예시 올케어 플랜',
+           '공시 요약(예시): 강아지·고양이 공통 상해·입원·통원·수술·피부·심장 항목 참고 플랜',
+           '예시 데이터입니다. 확인일이 180일을 경과한 예시 상품으로 최신 약관 확인이 필요합니다.',
+           '가상펫보험(예시)',
+           'DEMO-ALL-1',
+           1
+    union all select '검수대기 반려견 플랜 (예시)',
+           '공시 요약(예시): 어드민 검수 대기(DRAFT) 상태 확인용 참고 플랜',
+           '예시 데이터입니다. 검수 완료 전에는 고객 화면에 노출되지 않습니다.',
+           '예시손해보험',
+           'DEMO-DOG-DRAFT',
+           1
+    union all select '종료 반려묘 플랜 (예시)',
+           '공시 요약(예시): 보관(ARCHIVED)·비활성 상태 확인용 참고 플랜',
+           '예시 데이터입니다. 판매 종료 상태로 고객 화면에 노출되지 않습니다.',
+           '예시손해보험',
+           'DEMO-CAT-ARCHIVED',
+           0
+) p
 where not exists (select 1 from insurance_products x where x.plan_code = p.plan_code);
 
-insert into insurance_product_terms (product_id, target_species, min_join_age_months, max_join_age_months, renewal_limit_age_years,
-                                     monthly_premium_from_amount, monthly_premium_from_currency, premium_basis,
-                                     coverage_rate_percent, deductible_amount, deductible_currency, waiting_period_days,
-                                     source_url, source_checked_at, review_status, created_at, updated_at)
-select ip.id, t.target_species, t.min_age, t.max_age, t.renewal, t.premium, 'KRW', t.basis,
-       t.rate, t.deductible, 'KRW', t.waiting, t.url, t.checked, 'PUBLISHED', now(6), now(6)
-from (select 'DEMO-DOG-1' as plan_code, 'DOG' as target_species, 2 as min_age, 96 as max_age, 15 as renewal,
-             32000 as premium, '예시: 3세 소형견 기준' as basis, 70 as rate, 20000 as deductible, 30 as waiting,
-             'https://example.invalid/insurance/demo-dog-1' as url, date '2026-11-01' as checked
-      union all select 'DEMO-CAT-1', 'CAT', 2, 120, 15, 28000, '예시: 3세 고양이 기준', 80, 10000, 14,
-             'https://example.invalid/insurance/demo-cat-1', date '2026-11-01'
-      union all select 'DEMO-ALL-1', 'BOTH', 0, 84, 12, 21000, '예시: 3세 기준', 50, 50000, 60,
-             'https://example.invalid/insurance/demo-all-1', date '2026-03-01') t
+-- 2. Structured product terms (7 rows; 1:1 with insurance_products)
+insert into insurance_product_terms (
+    product_id, target_species, min_join_age_months, max_join_age_months, renewal_limit_age_years,
+    monthly_premium_from_amount, monthly_premium_from_currency, premium_basis,
+    coverage_rate_percent, deductible_amount, deductible_currency, waiting_period_days,
+    source_url, source_checked_at, review_status, created_at, updated_at
+)
+select ip.id, t.target_species, t.min_age, t.max_age, t.renewal,
+       t.premium, 'KRW', t.basis,
+       t.rate, t.deductible, 'KRW', t.waiting,
+       t.url, t.checked, t.review_status, now(6), now(6)
+from (
+    select 'DEMO-DOG-1' as plan_code, 'DOG' as target_species, 2 as min_age, 96 as max_age, 15 as renewal,
+           32000 as premium, '예시: 만 3세 소형견·보장비율 70% 기준' as basis, 70 as rate, 20000 as deductible, 30 as waiting,
+           'https://example.invalid/insurance/demo-dog-1' as url, date '2026-11-01' as checked, 'PUBLISHED' as review_status
+    union all select 'DEMO-DOG-2', 'DOG', 2, 144, 18,
+           44000, '예시: 만 5세 반려견·보장비율 80% 기준', 80, 30000, 30,
+           'https://example.invalid/insurance/demo-dog-2', date '2026-11-15', 'PUBLISHED'
+    union all select 'DEMO-CAT-1', 'CAT', 2, 120, 15,
+           28000, '예시: 만 3세 반려묘·보장비율 80% 기준', 80, 10000, 14,
+           'https://example.invalid/insurance/demo-cat-1', date '2026-11-01', 'PUBLISHED'
+    union all select 'DEMO-CAT-2', 'CAT', 2, 168, 20,
+           39000, '예시: 만 10세 반려묘·보장비율 70% 기준', 70, 20000, 30,
+           'https://example.invalid/insurance/demo-cat-2', date '2026-11-20', 'PUBLISHED'
+    union all select 'DEMO-ALL-1', 'BOTH', 0, 84, 12,
+           21000, '예시: 만 3세 공통·보장비율 50% 기준', 50, 50000, 60,
+           'https://example.invalid/insurance/demo-all-1', date '2026-03-01', 'PUBLISHED'
+    union all select 'DEMO-DOG-DRAFT', 'DOG', 2, 96, 15,
+           35000, '예시: 검수 전 초안 기준', 70, 20000, 30,
+           'https://example.invalid/insurance/demo-dog-draft', date '2026-11-25', 'DRAFT'
+    union all select 'DEMO-CAT-ARCHIVED', 'CAT', 2, 120, 15,
+           26000, '예시: 판매 종료 참고 기준', 60, 30000, 30,
+           'https://example.invalid/insurance/demo-cat-archived', date '2025-12-01', 'ARCHIVED'
+) t
 join insurance_products ip on ip.plan_code = t.plan_code
 where not exists (select 1 from insurance_product_terms x where x.product_id = ip.id);
 
-insert into insurance_product_coverages (product_id, coverage_item_id, created_at, updated_at)
-select ip.id, ci.id, now(6), now(6)
-from (select 'DEMO-DOG-1' as plan_code, 'ACCIDENT' as code
-      union all select 'DEMO-DOG-1', 'SURGERY' union all select 'DEMO-DOG-1', 'HOSPITALIZATION'
-      union all select 'DEMO-DOG-1', 'OUTPATIENT' union all select 'DEMO-DOG-1', 'PATELLA' union all select 'DEMO-DOG-1', 'JOINT'
-      union all select 'DEMO-CAT-1', 'ACCIDENT' union all select 'DEMO-CAT-1', 'SURGERY' union all select 'DEMO-CAT-1', 'HOSPITALIZATION'
-      union all select 'DEMO-CAT-1', 'URINARY' union all select 'DEMO-CAT-1', 'DENTAL' union all select 'DEMO-CAT-1', 'EYE'
-      union all select 'DEMO-CAT-1', 'RESPIRATORY'
-      union all select 'DEMO-ALL-1', 'ACCIDENT' union all select 'DEMO-ALL-1', 'SURGERY' union all select 'DEMO-ALL-1', 'HOSPITALIZATION'
-      union all select 'DEMO-ALL-1', 'OUTPATIENT' union all select 'DEMO-ALL-1', 'SKIN' union all select 'DEMO-ALL-1', 'HEART') c
+-- 3. Product coverage mappings (includes SPINE on dog plans)
+insert into insurance_product_coverages (product_id, coverage_item_id, limit_amount, limit_currency, note, created_at, updated_at)
+select ip.id, ci.id, c.limit_amount, case when c.limit_amount is not null then 'KRW' else null end, c.note, now(6), now(6)
+from (
+    -- DEMO-DOG-1 (7 items)
+    select 'DEMO-DOG-1' as plan_code, 'ACCIDENT' as code, 5000000 as limit_amount, '예시: 연간 한도 기준' as note
+    union all select 'DEMO-DOG-1', 'SURGERY', 2000000, '예시: 회당 한도 기준'
+    union all select 'DEMO-DOG-1', 'HOSPITALIZATION', 150000, '예시: 1일 한도 기준'
+    union all select 'DEMO-DOG-1', 'OUTPATIENT', 150000, '예시: 1일 한도 기준'
+    union all select 'DEMO-DOG-1', 'PATELLA', 1500000, '예시: 슬개골 대기기간 약관 확인'
+    union all select 'DEMO-DOG-1', 'JOINT', 1500000, '예시: 관절 질환 약관 확인'
+    union all select 'DEMO-DOG-1', 'SPINE', 1500000, '예시: 척추·디스크 수술 특약 참고'
+
+    -- DEMO-DOG-2 (11 items)
+    union all select 'DEMO-DOG-2', 'ACCIDENT', 10000000, '예시: 연간 한도 기준'
+    union all select 'DEMO-DOG-2', 'SURGERY', 2500000, '예시: 회당 한도 기준'
+    union all select 'DEMO-DOG-2', 'HOSPITALIZATION', 200000, '예시: 1일 한도 기준'
+    union all select 'DEMO-DOG-2', 'PATELLA', 2000000, '예시: 슬개골 보장 참고'
+    union all select 'DEMO-DOG-2', 'JOINT', 2000000, '예시: 관절 보장 참고'
+    union all select 'DEMO-DOG-2', 'HEART', 1500000, '예시: 심장 질환 약관 확인'
+    union all select 'DEMO-DOG-2', 'DENTAL', 500000, '예시: 치주 질환 특약 참고'
+    union all select 'DEMO-DOG-2', 'SKIN', 1000000, '예시: 피부 질환 약관 확인'
+    union all select 'DEMO-DOG-2', 'EYE', 1000000, '예시: 안과 질환 약관 확인'
+    union all select 'DEMO-DOG-2', 'RESPIRATORY', 1500000, '예시: 호흡기 질환 약관 확인'
+    union all select 'DEMO-DOG-2', 'SPINE', 2000000, '예시: 척추·디스크 질환 약관 확인'
+
+    -- DEMO-CAT-1 (7 items)
+    union all select 'DEMO-CAT-1', 'ACCIDENT', 5000000, '예시: 연간 한도 기준'
+    union all select 'DEMO-CAT-1', 'SURGERY', 2000000, '예시: 회당 한도 기준'
+    union all select 'DEMO-CAT-1', 'HOSPITALIZATION', 150000, '예시: 1일 한도 기준'
+    union all select 'DEMO-CAT-1', 'URINARY', 1500000, '예시: 비뇨기·신장 질환 약관 확인'
+    union all select 'DEMO-CAT-1', 'DENTAL', 500000, '예시: 치과 치료 특약 참고'
+    union all select 'DEMO-CAT-1', 'EYE', 1000000, '예시: 안과 질환 약관 확인'
+    union all select 'DEMO-CAT-1', 'RESPIRATORY', 1000000, '예시: 호흡기 질환 약관 확인'
+
+    -- DEMO-CAT-2 (8 items)
+    union all select 'DEMO-CAT-2', 'ACCIDENT', 7000000, '예시: 연간 한도 기준'
+    union all select 'DEMO-CAT-2', 'SURGERY', 2000000, '예시: 회당 한도 기준'
+    union all select 'DEMO-CAT-2', 'HOSPITALIZATION', 150000, '예시: 1일 한도 기준'
+    union all select 'DEMO-CAT-2', 'URINARY', 2000000, '예시: 비뇨기·신장 질환 약관 확인'
+    union all select 'DEMO-CAT-2', 'DENTAL', 600000, '예시: 치주 질환 약관 확인'
+    union all select 'DEMO-CAT-2', 'HEART', 1500000, '예시: 심장 질환 약관 확인'
+    union all select 'DEMO-CAT-2', 'EYE', 1000000, '예시: 안과 질환 약관 확인'
+    union all select 'DEMO-CAT-2', 'JOINT', 1000000, '예시: 관절 질환 약관 확인'
+
+    -- DEMO-ALL-1 (6 items)
+    union all select 'DEMO-ALL-1', 'ACCIDENT', 3000000, '예시: 연간 한도 기준'
+    union all select 'DEMO-ALL-1', 'SURGERY', 1000000, '예시: 회당 한도 기준'
+    union all select 'DEMO-ALL-1', 'HOSPITALIZATION', 100000, '예시: 1일 한도 기준'
+    union all select 'DEMO-ALL-1', 'OUTPATIENT', 100000, '예시: 1일 한도 기준'
+    union all select 'DEMO-ALL-1', 'SKIN', 500000, '예시: 피부 질환 약관 확인'
+    union all select 'DEMO-ALL-1', 'HEART', 1000000, '예시: 심장 질환 약관 확인'
+
+    -- DEMO-DOG-DRAFT (3 items)
+    union all select 'DEMO-DOG-DRAFT', 'ACCIDENT', 5000000, '예시: 초안 검토 중'
+    union all select 'DEMO-DOG-DRAFT', 'SURGERY', 1500000, '예시: 초안 검토 중'
+    union all select 'DEMO-DOG-DRAFT', 'PATELLA', 1000000, '예시: 초안 검토 중'
+
+    -- DEMO-CAT-ARCHIVED (2 items)
+    union all select 'DEMO-CAT-ARCHIVED', 'ACCIDENT', 3000000, '예시: 종료 상품 기록'
+    union all select 'DEMO-CAT-ARCHIVED', 'URINARY', 1000000, '예시: 종료 상품 기록'
+) c
 join insurance_products ip on ip.plan_code = c.plan_code
-join coverage_items ci on ci.code = c.code
-where not exists (select 1 from insurance_product_coverages x where x.product_id = ip.id and x.coverage_item_id = ci.id);
+join coverage_items ci on ci.code = c.code and ci.deleted_at is null
+where not exists (
+    select 1 from insurance_product_coverages x
+    where x.product_id = ip.id and x.coverage_item_id = ci.id
+);
+
+-- 4. Insurance reviews (5 fictional neutral reviews for local UI/API testing)
+insert into insurance_reviews (author_id, product_id, rating, content, created_at, updated_at)
+select u.id, ip.id, r.rating, r.content, now(6), now(6)
+from (
+    select 'minji.kim@example.com' as email, 'DEMO-DOG-1' as plan_code, 4 as rating,
+           '공시 요약서에서 슬개골 및 기본 수술 항목과 대기기간 조건을 함께 확인할 수 있어 참고가 되었습니다.' as content
+    union all select 'junho.park@example.com', 'DEMO-DOG-2', 5,
+           '척추·디스크 항목과 자기부담금 기준이 표로 정리되어 있어 공식 약관 비교 시 도움이 되었습니다.'
+    union all select 'seoyeon.lee@example.com', 'DEMO-CAT-2', 4,
+           '중·노령 반려묘 가입 가능 연령과 비뇨기·심장 보장 항목을 확인하는 데 참고했습니다.'
+    union all select 'doyoon.choi@example.com', 'DEMO-DOG-2', 4,
+           '단두종 호흡기와 피부 항목 포함 여부 및 면책 기간을 공식 페이지와 대조해 보았습니다.'
+    union all select 'minji.kim@example.com', 'DEMO-ALL-1', 3,
+           '공시 확인일이 오래되어 정보 갱신 필요 표시가 안내되어 최신 약관을 별도로 확인했습니다.'
+) r
+join users u on u.email = r.email and u.deleted_at is null
+join insurance_products ip on ip.plan_code = r.plan_code and ip.deleted_at is null
+where not exists (
+    select 1 from insurance_reviews x
+    where x.author_id = u.id and x.product_id = ip.id
+);
+
+-- 5. Historical pet_insurance_matches (4 rows on past date 2026-11-01 so live calls today stay clean; privacy-safe snapshot)
+insert into pet_insurance_matches (
+    pet_id, product_id, matched_date, reason, score, rule_version, model_version,
+    input_snapshot, explanation, explanation_source, status, created_at, updated_at
+)
+select p.id, ip.id, m.matched_date, m.reason, m.score, m.rule_version, null,
+       m.input_snapshot, m.explanation, 'FALLBACK', m.status, now(6), now(6)
+from (
+    select 'DEV-CHIP-0001' as chip, 'DEMO-DOG-1' as plan_code, date '2026-11-01' as matched_date,
+           '규칙 v1 기준 슬개골·상해·입원·수술 항목 일치(로컬 시드 기록)' as reason,
+           74 as score, 'v1' as rule_version,
+           '{"ruleVersion":"v1","species":"DOG","ageBand":"PUPPY","riskTags":["DENTAL","HEART","PATELLA"],"needs":["ACCIDENT:HIGH","HEART:HIGH","PATELLA:HIGH","DENTAL:MEDIUM","HOSPITALIZATION:MEDIUM","SURGERY:MEDIUM"]}' as input_snapshot,
+           '반려동물의 종·품종·나이를 기준으로 우선 살펴볼 보장 항목은 상해·사고 치료, 심장 질환, 슬개골 탈구입니다. 아래 상품은 공시 자료 기준으로 필요한 보장 항목을 더 많이 포함하는 순서로 정렬했습니다. 가입 전 보험사 공식 약관과 상품설명서를 반드시 확인하세요.' as explanation,
+           'SHOWN' as status
+    union all select 'DEV-CHIP-0004', 'DEMO-DOG-2', date '2026-11-01',
+           '규칙 v1 기준 척추·디스크·치과·기본 보장 항목 일치(로컬 시드 기록)',
+           90, 'v1',
+           '{"ruleVersion":"v1","species":"DOG","ageBand":"ADULT","riskTags":["DENTAL","SPINE"],"needs":["SPINE:HIGH","ACCIDENT:MEDIUM","DENTAL:MEDIUM","HOSPITALIZATION:MEDIUM","SURGERY:MEDIUM"]}',
+           '반려동물의 종·품종·나이를 기준으로 우선 살펴볼 보장 항목은 척추·디스크 질환입니다. 아래 상품은 공시 자료 기준으로 필요한 보장 항목을 더 많이 포함하는 순서로 정렬했습니다. 가입 전 보험사 공식 약관과 상품설명서를 반드시 확인하세요.',
+           'CLICKED'
+    union all select 'DEV-CHIP-0002', 'DEMO-CAT-2', date '2026-11-01',
+           '규칙 v1 기준 노령 반려묘 비뇨기·치과·심장·안과 항목 일치(로컬 시드 기록)',
+           89, 'v1',
+           '{"ruleVersion":"v1","species":"CAT","ageBand":"SENIOR","riskTags":["DENTAL","KIDNEY","URINARY"],"needs":["ACCIDENT:MEDIUM","DENTAL:MEDIUM","EYE:MEDIUM","HEART:MEDIUM","HOSPITALIZATION:MEDIUM","JOINT:MEDIUM","SURGERY:MEDIUM","URINARY:MEDIUM"]}',
+           '반려동물의 종·품종·나이를 기준으로 우선 살펴볼 보장 항목은 상해·사고 치료, 치과 치료, 안과 질환입니다. 아래 상품은 공시 자료 기준으로 필요한 보장 항목을 더 많이 포함하는 순서로 정렬했습니다. 가입 전 보험사 공식 약관과 상품설명서를 반드시 확인하세요.',
+           'SHOWN'
+    union all select 'DEV-CHIP-0003', 'DEMO-ALL-1', date '2026-11-01',
+           '규칙 v1 기준 품종 미지정 공통 보장 항목 일치(로컬 시드 기록)',
+           78, 'v1',
+           '{"ruleVersion":"v1","species":null,"ageBand":"ADULT","riskTags":[],"needs":["ACCIDENT:MEDIUM","HOSPITALIZATION:MEDIUM","SURGERY:MEDIUM"]}',
+           '반려동물의 종·품종·나이를 기준으로 우선 살펴볼 보장 항목은 상해·사고 치료, 입원비, 수술비입니다. 아래 상품은 공시 자료 기준으로 필요한 보장 항목을 더 많이 포함하는 순서로 정렬했습니다. 가입 전 보험사 공식 약관과 상품설명서를 반드시 확인하세요. 일부 상품은 정보 확인일이 오래되어 갱신이 필요합니다.',
+           'SHOWN'
+) m
+join pets p on p.microchip_number = m.chip and p.deleted_at is null
+join insurance_products ip on ip.plan_code = m.plan_code and ip.deleted_at is null
+where not exists (
+    select 1 from pet_insurance_matches x
+    where x.pet_id = p.id
+      and x.product_id = ip.id
+      and x.rule_version = m.rule_version
+      and x.matched_date = m.matched_date
+);
+
+-- 6. Recommended supports (5 fictional rows)
+insert into recommended_supports (pet_id, tag, reason, target_service_hint, model_version, created_at, updated_at)
+select p.id, rs.tag, rs.reason, rs.target_service_hint, rs.model_version, now(6), now(6)
+from (
+    select 'DEV-CHIP-0001' as chip, '슬개골 관리' as tag,
+           '어린 소형견의 관절·슬개골 기초 검진 및 발바닥 미용 관리 참고' as reason,
+           '정기 건강검진·발바닥 미용' as target_service_hint, 'rule-v1' as model_version
+    union all select 'DEV-CHIP-0002', '노령묘 정기검진',
+           '노령 고양이의 신장·비뇨기·치과 정기 검진 주기 점검 참고',
+           '시니어 종합검진·혈액검사', 'rule-v1'
+    union all select 'DEV-CHIP-0004', '척추·디스크 주의',
+           '장체·단족 견종의 체중 관리와 계단·미끄럼 환경 점검 참고',
+           '정형외과 상담·체중 관리', 'rule-v1'
+    union all select 'DEV-CHIP-0006', '노령견 관절 케어',
+           '노령 대형견의 고관절·심장 정기 검진 및 재활 운동 참고',
+           '대형견 시니어 검진·관절 재활', 'rule-v1'
+    union all select 'DEV-CHIP-0008', '단두종 호흡·피부',
+           '단두종 반려견의 피부 주름 세정 및 더위철 호흡 관리 참고',
+           '피부 케어·안과 기초 검진', 'rule-v1'
+) rs
+join pets p on p.microchip_number = rs.chip and p.deleted_at is null
+where not exists (
+    select 1 from recommended_supports x
+    where x.pet_id = p.id
+      and x.tag = rs.tag
+      and x.model_version = rs.model_version
+);

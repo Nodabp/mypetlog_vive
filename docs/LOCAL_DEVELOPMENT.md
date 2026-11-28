@@ -108,3 +108,21 @@ VerifyExport는 같은 개발 MySQL에 새 local_restore 스키마를 만들고 
 운영으로 옮길 때는 파일 원본/썸네일과 DB를 함께 복원하고 메타데이터와 복구 큐를 대상 저장소에 맞춰 검증한다.
 기존 전체 URL이 여러 테이블과 본문에 남아 있으므로 public-base 설정만 바꾸면 기존 URL이 바뀌지 않는다.
 파일 ID 중심 참조 전환, S3 호환 구현, 공급자 개발 버킷 검증과 원격 배포는 다음 단계다.
+
+## 로컬 테스트 계정
+
+`local` 프로필로 API를 기동하면 `classpath:db/local-seed/R__01_dev_users_pets_seed.sql`이 아래 가상 테스트 계정을 멱등하게 적재한다(`prod`·`test` 프로필에서는 실행되지 않는다).
+모든 계정의 이메일·이름·전화번호·주소는 가상 값이며, DB에는 BCrypt 해시만 저장된다.
+
+- 공통 로컬 테스트 비밀번호: `Mypetlog!Local2026`
+
+| 이메일 | 닉네임 | 역할 | 보유 시드 반려동물 |
+|---|---|---|---|
+| `admin@example.com` | 로컬관리자 | `ADMIN`, `USER` | 없음 |
+| `minji.kim@example.com` | 민지집사 | `USER` | 초코(말티즈·유년), 나비(코리안 숏헤어·노령), 별이(품종 미지정) |
+| `junho.park@example.com` | 준호보호자 | `USER` | 코코(닥스훈트·성년), 모찌(페르시안·유년) |
+| `seoyeon.lee@example.com` | 서연이네 | `USER` | 보리(골든 리트리버·노령), 루나(브리티시 숏헤어·성년) |
+| `doyoon.choi@example.com` | 도윤펫 | `USER` | 몽이(프렌치 불독·성년) |
+| `haeun.jung@example.com` | 하은하우스 | `USER` | 없음 (빈 목록·소유권 403 확인용) |
+
+기존 로컬 개발 DB에 V4 도입 전 임시 시드(품종 7종·미검증 태그 19건)가 남아 있는 경우, 백업 후 `scripts/local/cleanup-legacy-insurance-seed.sql`을 먼저 실행해 정리한다.
