@@ -15,7 +15,19 @@ AI 호출 없음. 규칙 엔진이 보장 항목·후보 상품·점수를 정�
 | V1 | 기준선: 엔티티에서 생성한 66개 테이블 |
 | V2 | 추가만: `coverage_items`, `insurance_product_terms`, `insurance_product_coverages`, `breed_risk_tags`, `recommendation_rules`, `pet_insurance_matches`에 NULL 허용 컬럼 7개(score, rule_version, model_version, input_snapshot, explanation, explanation_source, status)와 유니크 `(pet_id, product_id, rule_version, matched_date)` |
 | V3 | 모든 환경에 필요한 기준 데이터: 보장 항목 12개, 규칙 `v1` 20개 |
-| R(로컬 전용) | `db/local-seed/R__insurance_dev_seed.sql`: 예시 품종 7개·위험 태그·가상 상품 3개(실제 보험사·상품 아님, 예시 도메인 URL). 상품 하나는 확인일을 일부러 오래 둬 `staleSource=true`를 보여 준다 |
+| V4 | 품종 위험 기준 데이터(아래 V4 절) |
+| R(로컬 전용) | `db/local-seed/R__insurance_dev_seed.sql`: 가상 상품 3개(실제 보험사·상품 아님, 예시 도메인 URL). 상품 하나는 확인일을 일부러 오래 둬 `staleSource=true`를 보여 준다 |
+
+## V4: 품종 위험 실데이터 (2026-11-28)
+근거: [품종 위험 시드 근거 문서](INSURANCE_BREED_RISK_SOURCES_2026-11-28.md). `V4__breed_risk_reference_data.sql`, 추가만, `not exists`로 재실행 안전, 모든 환경 공통.
+- 내용: 보장 항목 `SPINE`(척추·디스크) 1개, 품종 22종(개 15·고양이 7), 위험 태그 65개(중요도·`source_note`·`source_url`). `pet_types`에 DOG/CAT이 없으면 함께 추가한다(이름 강아지·고양이). 품종은 같은 종 안에서 이름이 같으면 추가하지 않는다.
+- 태그→보장 항목: PATELLA·SKIN·HEART·DENTAL·EYE·URINARY는 같은 코드, HIP→JOINT, BRACHY→RESPIRATORY, KIDNEY→URINARY, SPINE→SPINE. `SENIOR`는 품종 태그로 넣지 않는다(나이 규칙이 처리).
+- `risk_tag` 값은 원 태그를 한글 라벨(슬개골·고관절·피부·심장·치과·안과·신장·비뇨기·단두종 호흡기·척추·디스크)로 둔다. 화면에 "품종 위험 태그: 라벨"로 보이기 때문이다. 같은 보장 항목에 태그가 둘이면(페르시안 신장 HIGH·비뇨기 MEDIUM) 엔진이 더 높은 중요도 하나만 쓴다.
+- 품종 이름: 문서의 "푸들(토이·미니어처)"는 `푸들`, "웰시 코기(펨브로크)"는 `웰시 코기`, "코리안 숏헤어(국내 단모 혼종묘)"는 `코리안 숏헤어`로 둔다(기존 로컬 시드 이름과 일치). 체급(`size_group`)은 근거 문서에 없어 일반 분류로 넣었다.
+- 제외: 근거 미확인 8행(말티즈 EYE, 포메라니안 SKIN, 비숑 프리제 PATELLA, 시바 이누 PATELLA, 러시안 블루 HEART·KIDNEY, 스코티시 폴드 HEART, 샴 EYE)과 문서 §2.4 추가 제안 태그(OSTEOCHONDRO·ENDOCRINE·CRUCIATE·ONCOLOGY).
+- 로컬 시드 정리: 예시 품종·위험 태그 삽입을 제거했고, 예전 예시 태그(`source_note`가 "개발용 예시 데이터…")는 시드 실행 시 삭제한다. 가상 상품 3개는 유지. 반복 마이그레이션이라 체크섬이 바뀌어 로컬 DB에서 한 번 다시 실행되며 멱등이다.
+- 엔진 변경 없음. 규칙 `v1` 그대로.
+- 검증: 새 MySQL 8.4.13에서 V1~V4 적용, V4 재실행·시드 2회 실행 시 건수 불변(품종 22, 태그 65). `RecommendationEngineTest` 11건, `LocalInsuranceRecommendationIntegrationTest` 5건(닥스훈트 SPINE HIGH, 프렌치 불독 RESPIRATORY HIGH, 페르시안 URINARY HIGH 등 실데이터), 컨트롤러·`MypetlogApiApplicationTests`·`LocalPetIntegrationTest`를 `validate`로 통과.
 
 ## 테이블 요약
 - `insurance_product_terms`: 상품 1:1(`product_id` 유니크). 대상 종(DOG/CAT/BOTH), 가입 연령(개월), 갱신 한도(년), 대표 보험료(`monthly_premium_from_*`, `Money`), 산정 기준, 보장 비율, 자기부담금(`deductible_*`), 대기 기간(일), `source_url`·`source_checked_at`(필수), `review_status`(DRAFT/PUBLISHED/ARCHIVED), `extraction_model_version`.

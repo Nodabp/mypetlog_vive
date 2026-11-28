@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 펫보험 상품 관리</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section space-top">
+    <div class="notice success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="notice warning" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <div class="row spread align-center space-bottom">
+        <h2 class="no-bottom">펫보험 상품 목록</h2>
+        <a class="action primary" th:href="@{/admin/insurance/create}">새 상품 등록</a>
+    </div>
+    <p class="muted">고객 추천에는 <strong>PUBLISHED(공개)</strong>이고 <strong>활성</strong>인 상품만 보입니다. 확인일이 <span th:text="${staleDays}">180</span>일을 넘으면 고객 화면에 &quot;정보 갱신 필요&quot;가 표시됩니다.</p>
+    <nav aria-label="상태 필터" class="space-bottom">
+        <a class="action compact" th:classappend="${status == null} ? 'primary' : 'secondary'" th:href="@{/admin/insurance/list}">전체</a>
+        <a class="action compact" th:each="s : ${statuses}" th:classappend="${status == s} ? 'primary' : 'secondary'"
+           th:href="@{/admin/insurance/list(status=${s})}" th:text="${s}">DRAFT</a>
+    </nav>
+    <div class="panel"><div class="panel-body flush">
+        <table class="data-table interactive-table no-bottom">
+            <thead class="table-heading"><tr><th>ID</th><th>상품명</th><th>보험사</th><th>상태</th><th>활성</th><th>확인일</th><th>관리</th></tr></thead>
+            <tbody>
+            <tr th:each="row : ${page.content}">
+                <td th:text="${row.id}"></td>
+                <td><a th:href="@{/admin/insurance/{id}(id=${row.id})}" th:text="${row.name}"></a></td>
+                <td th:text="${row.providerName}"></td>
+                <td th:text="${row.status}"></td>
+                <td th:text="${row.active} ? '활성' : '비활성'"></td>
+                <td><span th:text="${row.sourceCheckedAt}"></span>
+                    <strong th:if="${row.stale}" th:text="|갱신 필요 (${row.daysSinceChecked}일 경과)|"></strong></td>
+                <td><a class="action compact secondary" th:if="${row.status.name() != 'ARCHIVED'}" th:href="@{/admin/insurance/{id}/edit(id=${row.id})}">수정</a></td>
+            </tr>
+            <tr th:if="${page.empty}"><td colspan="7" class="center">등록된 상품이 없습니다.</td></tr>
+            </tbody>
+        </table>
+    </div></div>
+    <nav th:if="${page.totalPages > 1}" class="space-top" aria-label="페이지">
+        <a class="action compact secondary" th:if="${page.hasPrevious()}" th:href="@{/admin/insurance/list(status=${status},page=${page.number - 1})}">이전</a>
+        <span th:text="|${page.number + 1} / ${page.totalPages}|"></span>
+        <a class="action compact secondary" th:if="${page.hasNext()}" th:href="@{/admin/insurance/list(status=${status},page=${page.number + 1})}">다음</a>
+    </nav>
+</div>
+</main></body></html>
