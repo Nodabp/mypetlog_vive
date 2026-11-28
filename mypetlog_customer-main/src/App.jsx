@@ -23,10 +23,12 @@ export default function App() {
 
 
     useEffect(() => {
+        if (import.meta.env.VITE_LOCAL_SERVICES === 'true') return;
         const script = document.createElement("script");
         script.src = "https://embed.tawk.to/68b688f2721af15d8752d1ca/1j44gdt3n";
         script.async = true;
         document.body.appendChild(script);
+        return () => script.remove();
     }, []);
 
 

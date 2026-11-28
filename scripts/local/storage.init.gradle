@@ -1,0 +1,11 @@
+// Reuse the pinned FTP libraries already exercised by the integration tests.
+gradle.projectsEvaluated {
+    def api = gradle.rootProject.project(':mypetlog-api')
+    api.tasks.register('writeLocalStorageClasspath') {
+        doLast {
+            def destination = gradle.rootProject.file('../.tools/local-launcher/storage-classpath.txt')
+            destination.parentFile.mkdirs()
+            destination.text = api.configurations.testRuntimeClasspath.asPath
+        }
+    }
+}

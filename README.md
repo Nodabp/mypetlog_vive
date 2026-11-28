@@ -5,6 +5,13 @@
 
 ## 로컬 설정
 
+공급자 선택을 보류한 로컬·클라우드 저장소 경계와 구현 순서는 [개발 및 운영 저장소 설계](docs/STORAGE_ARCHITECTURE.md)를 따릅니다. NAS는 신규 구조의 필수 구성에서 제외합니다.
+
+외부 DB/NAS 없이 개발하려면 바탕화면 **MyPetLog 실행기 → 전체 시작**을 사용합니다.
+전용 MySQL·로컬 파일 저장·이미지 HTTP와 API·어드민·고객 화면을 함께 실행합니다.
+최초 준비, 영구 데이터 위치, 백업/복원과 서버 이전 조건은 [로컬 실행 안내](docs/LOCAL_DEVELOPMENT.md)를 참고하세요.
+실행기와 직접 `bootRun`은 동일한 로컬 전용 설정을 기본으로 사용합니다.
+
 프로젝트 도구 버전은 `config/toolchain.json`에 고정돼 있습니다. Windows x64에서는
 `./scripts/verification/InstallToolchain.ps1`로 SHA256 검증된 Node 26.13.1·npm 12.2.2·
 Microsoft JDK 25.0.5.0.2를 Git 제외 `.tools`에 준비할 수 있습니다.
@@ -16,22 +23,12 @@ QueryDSL은 `io.github.openfeign.querydsl` 7.7 배포판을 사용합니다.
 개인 설정 없이 새 MySQL 8.4 DB부터 전체 검증·백업 복구를 실행하려면
 `./scripts/verification/InvokeVerificationPipeline.ps1`을 사용합니다. [실행 조건과 범위](scripts/verification/README.md)를 확인하세요.
 
-- 백엔드의 실제 설정: 루트 `config/local.properties` (Git 제외, JAR 미포함).
+- 백엔드의 기본 개발 설정: `.tools/local-data/application.local.properties` (Git 제외, JAR 미포함).
 - 백엔드 예제: `config/local.properties.example`.
 - 프론트의 실제 설정: `mypetlog_customer-main/.env` 또는 `.env.local` (Git 제외).
 - 프론트 예제: `mypetlog_customer-main/.env.example`.
 
-기존 환경에서는 분리된 실제 설정을 그대로 사용합니다. 새 환경에서만 아래처럼 복사합니다.
-기존 파일을 덮어쓰지 마세요.
-
-```powershell
-# 프로젝트 루트에서, 실제 파일이 없는 경우에만 실행
-Copy-Item config/local.properties.example config/local.properties
-Copy-Item mypetlog_customer-main/.env.example mypetlog_customer-main/.env.local
-```
-
-DB 계정과 외부 서비스 개발용 설정을 입력한 후 실행합니다.
-현재 분리된 로컬 파일은 기존 NAS 접속 설정을 유지합니다. Docker DB 전환은 아직 수행하지 않았습니다.
+최초 개발 설정은 `./scripts/local/PrepareLocal.ps1 -Offline`으로 준비합니다. 기존 `config/local.properties`는 보존하며 자동으로 읽지 않습니다.
 프론트 `VITE_` 변수는 공개되므로 서버 비밀키를 넣지 마세요.
 
 ## 백엔드·어드민 실행
@@ -47,7 +44,7 @@ $env:JAVA_HOME = $projectTools.java
 ```
 
 `bootRun`은 작업 디렉터리를 프로젝트 루트로 맞추고, `SPRING_PROFILES_ACTIVE`를 지정하지 않으면
-`local`을 사용합니다. `local`에서만 `config/local.properties`를 읽으며 해당 파일이 필요합니다.
+`local`을 사용합니다. `local`에서만 `.tools/local-data/application.local.properties`를 기본으로 읽으며 해당 파일이 필요합니다.
 IDE/JAR 실행 시에는 `SPRING_PROFILES_ACTIVE=local`을 명시하고, 다른 디렉터리에서 실행한다면
 `MYPETLOG_LOCAL_CONFIG`에 파일의 절대 경로를 지정하세요.
 Windows 경로는 `C:/.../config/local.properties`처럼 지정할 수 있습니다.

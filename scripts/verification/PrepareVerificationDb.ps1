@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([string]$InstanceDirectory, [string]$GradleUserHome, [switch]$Offline)
+param([string]$InstanceDirectory, [string]$GradleUserHome, [switch]$Offline, [switch]$Development)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -8,8 +8,10 @@ $backend = Join-Path $repo 'mypetlog-main'
 if (-not $InstanceDirectory) { $InstanceDirectory = Join-Path $backend 'build/local-mysql84' }
 $InstanceDirectory = [IO.Path]::GetFullPath($InstanceDirectory)
 $allowed = [IO.Path]::GetFullPath((Join-Path $backend 'build')) + [IO.Path]::DirectorySeparatorChar
-if (-not $InstanceDirectory.StartsWith($allowed, [StringComparison]::OrdinalIgnoreCase) -or (Test-Path $InstanceDirectory)) {
-    throw 'Preparation requires a new, nonexistent directory inside mypetlog-main/build. Existing instances are never overwritten.'
+$developmentPath = [IO.Path]::GetFullPath((Join-Path $repo '.tools/local-data/mysql'))
+$isDevelopment = $Development -and $InstanceDirectory.Equals($developmentPath, [StringComparison]::OrdinalIgnoreCase)
+if ((-not $InstanceDirectory.StartsWith($allowed, [StringComparison]::OrdinalIgnoreCase) -and -not $isDevelopment) -or (Test-Path $InstanceDirectory)) {
+    throw 'Preparation requires a new build directory (or the explicit -Development .tools/local-data/mysql directory). Existing instances are never overwritten.'
 }
 if (@([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() | Where-Object Port -eq 13306).Count) { throw 'Verification port 13306 is occupied.' }
 $tools = Get-Content (Join-Path $repo '.tools/toolchain.local.json') -Raw | ConvertFrom-Json
@@ -21,6 +23,18 @@ New-Item -ItemType Directory -Path $InstanceDirectory | Out-Null
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 & icacls.exe $InstanceDirectory /inheritance:r /grant:r "${identity}:(OI)(CI)F" 'SYSTEM:(OI)(CI)F' *> $null
 if ($LASTEXITCODE -ne 0) { throw 'Unable to restrict access to the new credential directory.' }
+if ($isDevelopment) {
+    # Codex sandbox and the interactive desktop can run under different Windows accounts.
+    $workspaceOwner = (Get-Acl -LiteralPath $repo).Owner
+    & icacls.exe $InstanceDirectory /grant:r "${workspaceOwner}:(OI)(CI)F" *> $null
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to grant the project owner access to the development DB.' }
+}
+if ($isDevelopment) {
+    # Codex sandbox and the interactive desktop can run under different Windows accounts.
+    $workspaceOwner = (Get-Acl -LiteralPath $repo).Owner
+    & icacls.exe $InstanceDirectory /grant:r "${workspaceOwner}:(OI)(CI)F" *> $null
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to grant the project owner access to the development DB.' }
+}
 $savedJava = $env:JAVA_HOME; $savedCache = $env:GRADLE_USER_HOME; $savedSchema = $env:MYPETLOG_SCHEMA_OUTPUT
 $process = $null
 $cleanupFailed = $false

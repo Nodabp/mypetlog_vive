@@ -8,7 +8,7 @@ API와 어드민만 application.properties 및 프로필 파일을 소유한다.
 ThumbnailConfig와 CORS 설정을 등록한다. API만 JwtProperties, JwtTokenProvider, TossProperties를 등록한다.
 어드민의 OAuth 클라이언트 자동 설정은 제외해 공용 로컬 파일에 API 설정이 있어도 영향을 받지 않게 한다.
 
-DB와 OAuth는 Spring 표준 프로퍼티를 사용한다. API의 DB·OAuth 필수값과 공통 외부 서비스 필수값은
+DB와 OAuth는 Spring 표준 프로퍼티를 사용한다. API의 DB·OAuth 필수값과 선택한 저장소의 필수값은
 애플리케이션 빈 생성 전에 검사한다. 타입 바인딩 시 포트·URL·토큰 만료 시간·이미지 크기·서명 키를 검증한다.
 비밀값의 검증 오류에는 실제 비밀값 대신 설정 이름과 조건만 포함한다.
 
@@ -16,7 +16,7 @@ DB와 OAuth는 Spring 표준 프로퍼티를 사용한다. API의 DB·OAuth 필�
 
 | 프로필 | 로컬 파일 | 외부 서비스 설정 | 기본 스키마 정책 |
 |---|---|---|---|
-| local | config/local.properties 필수, 경로 변경 가능 | 필요한 값 전부 입력 | validate |
+| local | .tools/local-data/application.local.properties 필수, 경로 변경 가능 | 필요한 값 전부 입력 | validate |
 | test | 자동 import 안 함 | 테스트 리소스의 비실동 값·설정 테스트의 대역 | validate |
 | prod | 자동 import 안 함 | 표준 프로퍼티 대응 환경변수 | validate |
 
@@ -85,7 +85,7 @@ Google/Kakao OAuth, 결제, FTP 기능은 이번 단계에서 끄는 옵션을 �
 
 ## 검증
 
-백엔드 폴더에서 Java 17로 실행한다. 아래는 외부 서버에 연결하지 않는 설정 테스트만 선택한다.
+백엔드 폴더에서 Java 25로 실행한다. 아래는 외부 서버에 연결하지 않는 설정 테스트만 선택한다.
 
 ```powershell
 ./gradlew.bat :mypetlog-common-core:test --tests '*Settings*Test' --tests '*PropertiesTest' :mypetlog-api:test --tests '*ApiSettingsConfigurationTest' --tests '*ProfileIsolationTest' :mypetlog-admin:test --tests '*AdminSettingsConfigurationTest' --tests '*AdminProfileIsolationTest'
@@ -111,8 +111,15 @@ Google/Kakao OAuth, 결제, FTP 기능은 이번 단계에서 끄는 옵션을 �
 - Git diff 공백 검사 통과. 서버 실행, DB 접속·스키마 변경, 실제 FTP·OAuth·결제 요청은 수행하지 않음.
 - 라이브러리 버전은 변경하지 않았고 설정 검증에 필요한 기존 Boot 관리 테스트 의존성만 추가.
 
+## 로컬 파일 저장 설정
+
+기본 개발은 PrepareLocal.ps1이 생성하는 .tools/local-data/application.local.properties를 사용한다.
+`com.mypetlog.storage.driver=local`이면 namespace, root(절대 경로), public-base가 필요하며 FTP 설정은 필수가 아니다.
+`driver=ftp` 또는 driver 생략은 기존 FTP 호환 설정을 사용한다. S3 driver는 아직 구현되지 않았으며 알 수 없는 driver는 기동을 거부한다.
+prod는 공급자와 무관하게 표준 환경 설정으로 주입하며 로컬 파일을 자동 import하지 않는다.
+전체 실행/검증은 [로컬 개발 안내](LOCAL_DEVELOPMENT.md)를 따른다.
 ## FTP 이후 계획
 
-현재 FTP는 유지한다. 운영 배포 준비 전에 NAS의 FTPS/SFTP 지원과 객체 저장소 방식을 비교하고,
-접속 보안, 파일 URL 호환, 기존 파일 이전·롤백, 업로드·삭제·썸네일 동작을 포함해 전환안을 결정한다.
-이번 변경에는 전송 방식 교체나 파일 이전이 포함되지 않는다.
+2026-11-28 결정: NAS는 새 개발·운영 구조의 필수 구성에서 제외한다. FTPS/SFTP 전환은 목표가 아니다.
+로컬 파일 저장과 공급자를 선택할 수 있는 S3 호환 객체 저장을 위한 경계·이전·검증 기준은
+[개발 및 운영 저장소 설계](STORAGE_ARCHITECTURE.md)를 따른다. 현재 FTP 구현이 이미 교체되었다는 뜻은 아니다.
