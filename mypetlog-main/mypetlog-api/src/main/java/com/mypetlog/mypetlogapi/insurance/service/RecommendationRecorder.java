@@ -28,7 +28,8 @@ public class RecommendationRecorder {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(Long petId, String ruleVersion, List<ScoredProduct> products, String inputSnapshot,
-                       String explanation, LocalDate today) {
+                       String explanation, ExplanationSource explanationSource, String modelVersion,
+                       LocalDate today) {
         for (ScoredProduct scored : products) {
             Long productId = scored.product().productId();
             PetInsuranceMatch match = matches
@@ -44,8 +45,8 @@ public class RecommendationRecorder {
             match.setReason(truncate("충족 보장 항목: " + String.join(",", scored.matchedCoverageCodes()), 400));
             match.setInputSnapshot(truncate(inputSnapshot, 4000));
             match.setExplanation(truncate(explanation, 1000));
-            match.setExplanationSource(ExplanationSource.FALLBACK);
-            match.setModelVersion(null);
+            match.setExplanationSource(explanationSource);
+            match.setModelVersion(modelVersion);
             matches.save(match);
         }
     }

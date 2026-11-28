@@ -11,10 +11,13 @@ import com.mypetlog.mypetlogapi.insurance.engine.RecommendationEngine;
 import com.mypetlog.mypetlogapi.insurance.engine.RuleSet;
 import com.mypetlog.mypetlogapi.repository.insuranceRepository.*;
 import com.mypetlog.mypetlogapi.repository.petRepository.PetAPIRepository;
+import com.mypetlog.ai.ExplanationRequest;
+import com.mypetlog.mypetlogapi.insurance.service.RecommendationExplanationService.Explanation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
@@ -23,8 +26,9 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Stage 1 of the information-only insurance recommendation: loads data, runs the rule engine, stores the result and
- * builds the response. No AI is called; the explanation is a fixed text built from the rule evidence.
+ * Information-only insurance recommendation. The rule engine decides coverage needs, products and scores; the
+ * explanation comes from the LLM (stage 2, explanation.source=LLM) or, when it is off, fails or is rejected by the
+ * output validation, from a fixed text built from the rule evidence (FALLBACK).
  */
 @Log4j2
 @Service
@@ -39,13 +43,34 @@ public class InsuranceRecommendationService {
     private final InsuranceProductTermsAPIRepository terms;
     private final InsuranceProductCoverageAPIRepository productCoverages;
     private final RecommendationRecorder recorder;
+    private final RecommendationExplanationService explanations;
+    private final PlatformTransactionManager transactionManager;
     private final InsuranceClock clock;
     private final ObjectMapper json;
     private final RecommendationEngine engine = new RecommendationEngine();
 
+    /** Everything read from the database; the LLM call happens after the read-only transaction has ended. */
+    private record Computed(EngineResult result, PetProfile profile, List<BreedRisk> risks, Map<String, String> names,
+                            ExplanationRequest request, LocalDate today) {}
+
     /** The caller must already have verified that the pet belongs to the signed-in user. */
-    @Transactional(readOnly = true)
     public InsuranceRecommendationDTO recommend(Long petId) {
+        TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
+        readOnly.setReadOnly(true);
+        Computed c = readOnly.execute(status -> compute(petId));
+
+        String fixedText = fallbackExplanation(c.result(), c.names());
+        Explanation explanation = explanations.explain(petId, c.result().ruleVersion(), c.request(), () -> fixedText);
+        storeHistory(petId, c.result(), c.profile(), c.risks(), explanation, c.today());
+
+        return new InsuranceRecommendationDTO(petId, c.result().ruleVersion(), clock.nowToSeconds(), DISCLAIMER,
+                c.result().needs().stream().map(n -> new CoverageNeedDTO(n.code(), c.names().getOrDefault(n.code(), n.code()),
+                        n.importance().name(), n.reason())).toList(),
+                c.result().products().stream().map(this::toDto).toList(),
+                new ExplanationDTO(explanation.text(), explanation.source().name()));
+    }
+
+    private Computed compute(Long petId) {
         Pet pet = pets.findById(petId).orElseThrow(() -> new CustomException(ErrorCode.PET_NOT_FOUND));
         LocalDate today = clock.today();
 
@@ -57,16 +82,10 @@ public class InsuranceRecommendationService {
         List<ProductCandidate> candidates = candidates();
 
         EngineResult result = engine.recommend(profile, risks, candidates, ruleSet, today);
-
         Map<String, String> names = coverageNames(result);
-        String explanation = fallbackExplanation(result, names);
-        storeHistory(petId, result, profile, risks, explanation, today);
-
-        return new InsuranceRecommendationDTO(petId, result.ruleVersion(), clock.nowToSeconds(), DISCLAIMER,
-                result.needs().stream().map(n -> new CoverageNeedDTO(n.code(), names.getOrDefault(n.code(), n.code()),
-                        n.importance().name(), n.reason())).toList(),
-                result.products().stream().map(this::toDto).toList(),
-                new ExplanationDTO(explanation, ExplanationSource.FALLBACK.name()));
+        String breedName = pet.getBreed() == null ? null : pet.getBreed().getName();
+        return new Computed(result, profile, risks, names,
+                ExplanationRequests.from(profile.species(), breedName, result, names), today);
     }
 
     private RuleSet activeRules() {
@@ -124,7 +143,7 @@ public class InsuranceRecommendationService {
                 p.coverageRatePercent(), p.sourceUrl(), p.sourceCheckedAt(), s.staleSource());
     }
 
-    /** Fixed text from the rule evidence (explanationSource=FALLBACK); stage 2 may replace it with an LLM text. */
+    /** Fixed text from the rule evidence (explanationSource=FALLBACK), used whenever the LLM text is not available. */
     String fallbackExplanation(EngineResult result, Map<String, String> names) {
         List<String> top = result.needs().stream()
                 .filter(n -> n.importance() == CoverageImportance.HIGH).map(n -> names.getOrDefault(n.code(), n.code())).limit(3).toList();
@@ -146,7 +165,7 @@ public class InsuranceRecommendationService {
     }
 
     private void storeHistory(Long petId, EngineResult result, PetProfile profile, List<BreedRisk> risks,
-                        String explanation, LocalDate today) {
+                        Explanation explanation, LocalDate today) {
         if (result.products().isEmpty()) return;
         try {
             Map<String, Object> snapshot = new LinkedHashMap<>();
@@ -155,7 +174,8 @@ public class InsuranceRecommendationService {
             snapshot.put("ageBand", result.ageBand().name());
             snapshot.put("riskTags", risks.stream().map(BreedRisk::riskTag).distinct().sorted().toList());
             snapshot.put("needs", result.needs().stream().map(n -> n.code() + ":" + n.importance()).toList());
-            recorder.record(petId, result.ruleVersion(), result.products(), json.writeValueAsString(snapshot), explanation, today);
+            recorder.record(petId, result.ruleVersion(), result.products(), json.writeValueAsString(snapshot),
+                    explanation.text(), explanation.source(), explanation.modelVersion(), today);
         } catch (RuntimeException e) {
             // Storing the history is best effort: a concurrent request may have inserted the same row first.
             log.warn("Recommendation history was not stored: {}", e.getClass().getSimpleName());
