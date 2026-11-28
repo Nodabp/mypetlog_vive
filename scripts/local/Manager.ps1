@@ -76,6 +76,7 @@ try{
         $seed.WaitForExit()
         if ($seed.ExitCode -ne 0) { throw 'Local reference data preparation failed. See local logs.' }
         & (Join-Path $PSScriptRoot 'MigrateLocalStorage.ps1') *> (Join-Path $run 'storage-migration.log')
+        try { & (Join-Path $PSScriptRoot 'CopySeedAssets.ps1') -TargetRoot (Join-Path $repo '.tools/local-data/storage/uploads') -JavaHome $tools.java *> (Join-Path $run 'seed-assets.log') } catch { Write-Warning "Seed asset copy warning: $($_.Exception.Message)" }
         $env:COM_MYPETLOG_FRONT_URL='http://localhost:5173'
         $null=Start-Owned 'storage' $java @((Join-Path $PSScriptRoot 'LocalStorage.java'),(Join-Path $repo '.tools/local-data/storage')) $repo
         foreach($entry in @(@('api','mypetlog-api','8081'),@('admin','mypetlog-admin','8082'))){

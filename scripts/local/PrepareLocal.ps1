@@ -58,4 +58,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Unable to grant the project owner access to th
 & icacls.exe $config /grant:r "${workspaceOwner}:F" *> $null
 if ($LASTEXITCODE -ne 0) { throw 'Unable to grant the project owner access to the local configuration.' }
 New-Item -ItemType Directory -Path (Join-Path $data 'storage/uploads') -Force | Out-Null
+try {
+    & (Join-Path $PSScriptRoot 'CopySeedAssets.ps1') -TargetRoot (Join-Path $data 'storage/uploads')
+} catch {
+    Write-Warning "Seed asset copy skipped: $($_.Exception.Message)"
+}
 Write-Output 'Persistent development DB and local storage configuration ready. Existing data preserved.'

@@ -126,3 +126,21 @@ VerifyExport는 같은 개발 MySQL에 새 local_restore 스키마를 만들고 
 | `haeun.jung@example.com` | 하은하우스 | `USER` | 없음 (빈 목록·소유권 403 확인용) |
 
 기존 로컬 개발 DB에 V4 도입 전 임시 시드(품종 7종·미검증 태그 19건)가 남아 있는 경우, 백업 후 `scripts/local/cleanup-legacy-insurance-seed.sql`을 먼저 실행해 정리한다.
+
+## 로컬 시드 이미지 배치
+
+시드 이미지 원본 25장은 `scripts/local/seed-assets/<종류>/`에 커밋되어 있으며, 실행 시 로컬 스토리지(`.tools/local-data/storage/uploads/seed/<종류>/`)와 `300×300` 썸네일(`thumbs/*.jpg`)로 자동 복사된다.
+
+- **자동 실행**: `scripts/local/PrepareLocal.ps1` 완료 단계와 `scripts/local/Manager.ps1`의 API 기동 직전에 `scripts/local/CopySeedAssets.ps1`을 호출한다. 이미 존재하고 SHA-256이 같은 파일은 건너뛰며, 복사에 실패해도 경고만 남기고 기동은 계속한다.
+- **수동 실행** (로컬 스토리지 또는 임시 검증 스토리지 대상):
+
+```powershell
+# 기본 개발 스토리지(.tools/local-data/storage/uploads)로 복사
+./scripts/local/CopySeedAssets.ps1
+
+# 임의 검증 스토리지 경로로 복사
+./scripts/local/CopySeedAssets.ps1 -TargetRoot "C:/path/to/temp/uploads"
+```
+
+복사된 `.tools/local-data/storage/uploads/seed/**` 파일과 썸네일은 Git 제외 경로에 위치하므로 커밋하지 않는다.
+
