@@ -389,3 +389,39 @@ where not exists (
     select 1 from pet_health_records x
     where x.pet_id = p.id and x.clinic_name = h.clinic_name and x.diagnosis = h.diagnosis
 );
+
+-- 8. Registered insurance demo (insurance guide stage 3, coverage gap): the same two Maltese as section 7, so the gap differs.
+--    두부: registered product DEMO-DOG-1 started 20 days before the load date. Its terms state a 30-day waiting period, so its
+--          covered items show as "대기기간 중" (the date is relative; rerun the seed on a clean database to see it again).
+--    구름: free-form policy typed by the owner (fictional names), 400 days old, covering 상해·수술비·피부 질환. Its waiting
+--          period cannot be known, so covered items are marked "대기기간 확인 불가".
+insert into pet_insurance_policies (pet_id, product_id, insurer_name, product_name, start_date, status, created_at, updated_at)
+select p.id, ip.id, null, null, date_sub(curdate(), interval 20 day), 'ACTIVE', now(6), now(6)
+from pets p
+join insurance_products ip on ip.plan_code = 'DEMO-DOG-1' and ip.deleted_at is null
+where p.microchip_number = 'DEV-CHIP-0009' and p.deleted_at is null
+  and not exists (select 1 from pet_insurance_policies x where x.pet_id = p.id and x.product_id = ip.id and x.deleted_at is null);
+
+insert into pet_insurance_policies (pet_id, product_id, insurer_name, product_name, start_date, status, created_at, updated_at)
+select p.id, null, '예시 직접입력 보험사', '예시 직접입력 펫보험', date_sub(curdate(), interval 400 day), 'ACTIVE', now(6), now(6)
+from pets p
+where p.microchip_number = 'DEV-CHIP-0010' and p.deleted_at is null
+  and not exists (select 1 from pet_insurance_policies x where x.pet_id = p.id and x.product_id is null
+                  and x.product_name = '예시 직접입력 펫보험' and x.deleted_at is null);
+
+-- Covered items: defaults from the registered product's coverages (두부), typed selection (구름).
+insert into pet_insurance_policy_coverages (policy_id, coverage_item_id, created_at, updated_at)
+select pol.id, pc.coverage_item_id, now(6), now(6)
+from pet_insurance_policies pol
+join pets p on p.id = pol.pet_id and p.microchip_number = 'DEV-CHIP-0009' and p.deleted_at is null
+join insurance_product_coverages pc on pc.product_id = pol.product_id and pc.deleted_at is null
+where pol.deleted_at is null
+  and not exists (select 1 from pet_insurance_policy_coverages x where x.policy_id = pol.id and x.coverage_item_id = pc.coverage_item_id);
+
+insert into pet_insurance_policy_coverages (policy_id, coverage_item_id, created_at, updated_at)
+select pol.id, ci.id, now(6), now(6)
+from pet_insurance_policies pol
+join pets p on p.id = pol.pet_id and p.microchip_number = 'DEV-CHIP-0010' and p.deleted_at is null
+join coverage_items ci on ci.code in ('ACCIDENT', 'SURGERY', 'SKIN') and ci.deleted_at is null
+where pol.deleted_at is null and pol.product_id is null
+  and not exists (select 1 from pet_insurance_policy_coverages x where x.policy_id = pol.id and x.coverage_item_id = ci.id);
