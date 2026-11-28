@@ -2,7 +2,6 @@ package com.mypetlog.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.List;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -30,14 +29,12 @@ class RiverAiLiveTest {
                         "com.mypetlog.ai.timeout=60s",
                         "spring.ai.openai.base-url=" + baseUrl,
                         "spring.ai.openai.api-key=" + System.getenv("RIVER_AI_API_KEY"),
-                        "spring.ai.openai.chat.options.model=deepseek-ai/DeepSeek-V4.1-Flash",
                         "spring.ai.openai.chat.options.temperature=0.2",
                         "spring.ai.openai.max-retries=0")
                 .run()) {
             RecommendationExplainer explainer = ctx.getBean(RecommendationExplainer.class);
             long start = System.nanoTime();
-            ExplanationResult result = explainer.explain(new ExplanationRequest("슬개골 보장",
-                    List.of("소형견 품종은 슬개골 질환 위험 태그가 있습니다.", "나이는 5세 구간입니다.")));
+            ExplanationResult result = explainer.explain(EvalSupport.sample());
             long millis = (System.nanoTime() - start) / 1_000_000;
             System.out.println("[live-ai] base-url=" + baseUrl + " source=" + result.source()
                     + " elapsedMs=" + millis + " text=" + result.text());

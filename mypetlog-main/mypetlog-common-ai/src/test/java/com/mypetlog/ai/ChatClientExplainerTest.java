@@ -3,7 +3,6 @@ package com.mypetlog.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -19,7 +18,7 @@ import org.springframework.test.context.DynamicPropertySource;
         "com.mypetlog.ai.enabled=true",
         "com.mypetlog.ai.timeout=4s",
         "spring.ai.openai.api-key=test-key-not-real",
-        "spring.ai.openai.chat.options.model=test-model",
+        "com.mypetlog.ai.models.explain=test-model",
         "spring.ai.openai.max-retries=0"
 })
 class ChatClientExplainerTest {
@@ -47,8 +46,7 @@ class ChatClientExplainerTest {
     @Autowired
     RecommendationExplainer explainer;
 
-    private final ExplanationRequest request =
-            new ExplanationRequest("슬개골 보장", List.of("소형견 품종은 슬개골 질환 위험 태그가 있습니다."));
+    private final ExplanationRequest request = EvalSupport.sample();
 
     @BeforeEach
     void reset() {
@@ -56,7 +54,7 @@ class ChatClientExplainerTest {
         server.hits.set(0);
         server.status = 200;
         server.delayMillis = 0;
-        server.responseText = "슬개골 관련 보장을 확인해 보세요.";
+        server.responseText = "슬개골 보장이 필요한 품종입니다. 치과 보장도 함께 살펴볼 수 있습니다.";
     }
 
     @Test
@@ -65,7 +63,7 @@ class ChatClientExplainerTest {
 
         assertThat(explainer).isInstanceOf(ChatClientRecommendationExplainer.class);
         assertThat(result.source()).isEqualTo(ExplanationResult.Source.LLM);
-        assertThat(result.text()).isEqualTo("슬개골 관련 보장을 확인해 보세요.");
+        assertThat(result.text()).startsWith("슬개골 보장이 필요한");
         FakeOpenAiServer.Recorded recorded = server.requests.getFirst();
         assertThat(recorded.method()).isEqualTo("POST");
         assertThat(recorded.path()).isEqualTo("/v1/chat/completions");
@@ -94,5 +92,38 @@ class ChatClientExplainerTest {
 
         assertThat(result.source()).isEqualTo(ExplanationResult.Source.FALLBACK);
         assertThat(elapsedMillis).isLessThan(7000);
+    }
+
+    @Test
+    void usesConfiguredExplainModelAndSystemPromptFile() {
+        explainer.explain(request);
+
+        String body = server.requests.getFirst().body();
+        assertThat(body).contains("\"model\":\"test-model\"").contains("가입을 권유하거나 재촉하는 표현");
+    }
+
+    @Test
+    void fallsBackOnForbiddenPhrase() {
+        server.responseText = "슬개골 보장이 중요합니다. 지금 가입하세요.";
+        assertFallbackWithoutLlmText();
+    }
+
+    @Test
+    void fallsBackOnUngroundedAmount() {
+        server.responseText = "슬개골 보장이 중요합니다. 월 3만원이면 충분합니다.";
+        assertFallbackWithoutLlmText();
+    }
+
+    @Test
+    void fallsBackOnTooLongText() {
+        server.responseText = "슬개골 보장이 중요합니다. " + "가".repeat(700);
+        assertFallbackWithoutLlmText();
+    }
+
+    private void assertFallbackWithoutLlmText() {
+        ExplanationResult result = explainer.explain(request);
+
+        assertThat(result.source()).isEqualTo(ExplanationResult.Source.FALLBACK);
+        assertThat(result.text()).contains("슬개골 보장").doesNotContain("지금 가입하세요").doesNotContain("3만원");
     }
 }
