@@ -29,12 +29,6 @@ if ($isDevelopment) {
     & icacls.exe $InstanceDirectory /grant:r "${workspaceOwner}:(OI)(CI)F" *> $null
     if ($LASTEXITCODE -ne 0) { throw 'Unable to grant the project owner access to the development DB.' }
 }
-if ($isDevelopment) {
-    # Codex sandbox and the interactive desktop can run under different Windows accounts.
-    $workspaceOwner = (Get-Acl -LiteralPath $repo).Owner
-    & icacls.exe $InstanceDirectory /grant:r "${workspaceOwner}:(OI)(CI)F" *> $null
-    if ($LASTEXITCODE -ne 0) { throw 'Unable to grant the project owner access to the development DB.' }
-}
 $savedJava = $env:JAVA_HOME; $savedCache = $env:GRADLE_USER_HOME; $savedSchema = $env:MYPETLOG_SCHEMA_OUTPUT
 $process = $null
 $cleanupFailed = $false
