@@ -13,9 +13,27 @@ public record InsuranceRecommendationDTO(
         String disclaimer,
         List<CoverageNeedDTO> coverageNeeds,
         List<ProductRecommendationDTO> products,
-        ExplanationDTO explanation) {
+        ExplanationDTO explanation,
+        HealthHistoryDTO healthHistory) {
 
-    public record CoverageNeedDTO(String code, String name, String importance, String reason) {}
+    /** source is BREED, AGE, BASE or HEALTH_HISTORY. */
+    public record CoverageNeedDTO(String code, String name, String importance, String reason, String source) {}
+
+    /**
+     * Health history that was applied to this result. Derived tags only (coverage code, label, latest visit month);
+     * diagnosis and treatment text are never part of the response.
+     *
+     * @param requested whether the caller asked for the health history to be applied
+     * @param caution   generic pre-existing-condition caution (terms carry no exclusion data)
+     */
+    public record HealthHistoryDTO(boolean requested, boolean caution, String cautionText, List<HistoryTagDTO> tags) {
+        public static HealthHistoryDTO none(boolean requested) {
+            return new HealthHistoryDTO(requested, false, null, List.of());
+        }
+    }
+
+    /** @param latestVisitMonth yyyy-MM of the latest matching visit */
+    public record HistoryTagDTO(String code, String label, String latestVisitMonth) {}
 
     public record ProductRecommendationDTO(
             Long productId,

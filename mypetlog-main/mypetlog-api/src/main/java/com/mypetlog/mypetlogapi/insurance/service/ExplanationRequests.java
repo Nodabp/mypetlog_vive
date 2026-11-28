@@ -16,13 +16,21 @@ import java.util.Map;
 final class ExplanationRequests {
     private ExplanationRequests() {}
 
-    static ExplanationRequest from(String speciesCode, String breedName, EngineResult result, Map<String, String> coverageNames) {
+    /**
+     * @param historyWindowMonths   look-back window of the history rules, written into the derived summary
+     * @param recentCutoff          visits on or after this date count as recent (caution); null when no history applies
+     */
+    static ExplanationRequest from(String speciesCode, String breedName, EngineResult result, Map<String, String> coverageNames,
+                                   int historyWindowMonths, java.time.LocalDate recentCutoff) {
         return new ExplanationRequest(
                 new ExplanationRequest.PetProfile(species(speciesCode), breedName, ageBand(result)),
                 result.needs().stream().map(n -> new ExplanationRequest.CoverageNeed(n.code(),
                         coverageNames.getOrDefault(n.code(), n.code()), n.importance().name(), n.reason())).toList(),
                 result.products().stream().map(s -> new ExplanationRequest.ProductCandidate(
-                        s.product().name(), s.score(), List.copyOf(s.matchedCoverageCodes()))).toList());
+                        s.product().name(), s.score(), List.copyOf(s.matchedCoverageCodes()))).toList(),
+                result.historyTags().stream().map(t -> new ExplanationRequest.HealthHistoryTag(
+                        coverageNames.getOrDefault(t.coverageCode(), t.coverageCode()), historyWindowMonths,
+                        recentCutoff != null && !t.latestVisit().isBefore(recentCutoff))).toList());
     }
 
     private static Species species(String code) {

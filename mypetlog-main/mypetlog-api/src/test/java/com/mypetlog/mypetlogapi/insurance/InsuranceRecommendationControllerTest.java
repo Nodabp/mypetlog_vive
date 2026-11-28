@@ -44,16 +44,16 @@ class InsuranceRecommendationControllerTest {
     private static InsuranceRecommendationDTO sample() {
         return new InsuranceRecommendationDTO(1L, "v1", LocalDateTime.of(2026, 11, 28, 10, 0, 0),
                 InsuranceRecommendationService.DISCLAIMER,
-                List.of(new CoverageNeedDTO("PATELLA", "슬개골 탈구", "HIGH", "품종 위험 태그: 슬개골")),
+                List.of(new CoverageNeedDTO("PATELLA", "슬개골 탈구", "HIGH", "품종 위험 태그: 슬개골", "BREED")),
                 List.of(new ProductRecommendationDTO(10L, "가상 펫보험 A", "가상보험사", 82, List.of("PATELLA"),
                         MoneyDTO.of(new BigDecimal("32000.0000"), "KRW"), 70, "https://example.invalid/a",
                         LocalDate.of(2026, 11, 1), false)),
-                new ExplanationDTO("설명", "FALLBACK"));
+                new ExplanationDTO("설명", "FALLBACK"), InsuranceRecommendationDTO.HealthHistoryDTO.none(false));
     }
 
     @Test
     void ownerGetsTheContractShape() throws Exception {
-        when(service.recommend(1L)).thenReturn(sample());
+        when(service.recommend(1L, false)).thenReturn(sample());
         mvc.perform(get("/api/user/pets/1/insurance-recommendations"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
@@ -74,6 +74,14 @@ class InsuranceRecommendationControllerTest {
                 .andExpect(jsonPath("$.data.products[0].staleSource").value(false))
                 .andExpect(jsonPath("$.data.explanation.source").value("FALLBACK"))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("32000.0000"))));
+        verify(ownership).requireOwner(any(), eq(1L));
+    }
+
+    @Test
+    void useHealthHistoryParamIsPassedToTheServiceAndDefaultsToFalse() throws Exception {
+        when(service.recommend(1L, true)).thenReturn(sample());
+        mvc.perform(get("/api/user/pets/1/insurance-recommendations").param("useHealthHistory", "true")).andExpect(status().isOk());
+        verify(service).recommend(1L, true);
         verify(ownership).requireOwner(any(), eq(1L));
     }
 

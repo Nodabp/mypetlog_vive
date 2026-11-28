@@ -1,5 +1,6 @@
 package com.mypetlog.mypetlogapi.insurance.engine;
 
+import com.mypetlog.entity.insurance.CoverageImportance;
 import com.mypetlog.entity.insurance.TargetSpecies;
 import com.mypetlog.mypetlogapi.insurance.engine.EngineModels.*;
 
@@ -17,10 +18,24 @@ public final class RecommendationEngine {
 
     public EngineResult recommend(PetProfile pet, List<BreedRisk> breedRisks, List<ProductCandidate> candidates,
                                   RuleSet rules, LocalDate today) {
+        return recommend(pet, breedRisks, candidates, rules, today, List.of());
+    }
+
+    /** @param history tags derived by {@link HealthHistoryMatcher}; empty means the feature is off or nothing matched */
+    public EngineResult recommend(PetProfile pet, List<BreedRisk> breedRisks, List<ProductCandidate> candidates,
+                                  RuleSet rules, LocalDate today, List<HistoryTag> history) {
         AgeBand band = ageBand(pet, rules);
-        List<CoverageNeed> needs = deriveNeeds(pet, band, breedRisks, rules);
+        List<HistoryTag> tags = history.stream().sorted(Comparator.comparing(HistoryTag::coverageCode)).toList();
+        List<CoverageNeed> needs = deriveNeeds(pet, band, breedRisks, tags, rules);
         List<ScoredProduct> products = rank(pet, needs, candidates, rules, today);
-        return new EngineResult(rules.version(), band, needs, products);
+        return new EngineResult(rules.version(), band, needs, products, tags, isRecent(tags, rules, today));
+    }
+
+    /** The generic pre-existing-condition caution applies when any applied tag has a visit in the recent window. */
+    private boolean isRecent(List<HistoryTag> tags, RuleSet rules, LocalDate today) {
+        if (tags.isEmpty()) return false;
+        LocalDate since = today.minusMonths(rules.integer("HISTORY.RECENT_MONTHS"));
+        return tags.stream().anyMatch(t -> !t.latestVisit().isBefore(since));
     }
 
     AgeBand ageBand(PetProfile pet, RuleSet rules) {
@@ -39,25 +54,44 @@ public final class RecommendationEngine {
 
     /** Step 2: needed coverage items. The strongest importance wins; on a tie the more specific source (breed, age, base) wins. */
     List<CoverageNeed> deriveNeeds(PetProfile pet, AgeBand band, List<BreedRisk> breedRisks, RuleSet rules) {
+        return deriveNeeds(pet, band, breedRisks, List.of(), rules);
+    }
+
+    List<CoverageNeed> deriveNeeds(PetProfile pet, AgeBand band, List<BreedRisk> breedRisks, List<HistoryTag> history,
+                                   RuleSet rules) {
         Map<String, CoverageNeed> byCode = new HashMap<>();
 
         // Most specific first so it wins ties; risks are sorted so the winner never depends on input order.
         breedRisks.stream()
                 .sorted(Comparator.comparing(BreedRisk::coverageCode).thenComparing(BreedRisk::riskTag))
-                .forEach(risk -> merge(byCode, new CoverageNeed(risk.coverageCode(), risk.importance(), "품종 위험 태그: " + risk.riskTag())));
+                .forEach(risk -> merge(byCode, new CoverageNeed(risk.coverageCode(), risk.importance(), "품종 위험 태그: " + risk.riskTag(), NeedSource.BREED)));
 
         if (band == AgeBand.PUPPY) {
             String reason = "어린 개체(" + rules.integer("NEED.PUPPY.MAX_MONTHS") + "개월 이하)";
             rules.codes("NEED.PUPPY.CODES").forEach(code ->
-                    merge(byCode, new CoverageNeed(code, rules.importance("NEED.PUPPY.IMPORTANCE"), reason)));
+                    merge(byCode, new CoverageNeed(code, rules.importance("NEED.PUPPY.IMPORTANCE"), reason, NeedSource.AGE)));
         } else if (band == AgeBand.SENIOR) {
             String reason = "노령(만 " + seniorYears(pet.species(), rules) + "세 이상)";
             rules.codes("NEED.SENIOR.CODES").forEach(code ->
-                    merge(byCode, new CoverageNeed(code, rules.importance("NEED.SENIOR.IMPORTANCE"), reason)));
+                    merge(byCode, new CoverageNeed(code, rules.importance("NEED.SENIOR.IMPORTANCE"), reason, NeedSource.AGE)));
         }
 
         rules.codes("NEED.BASE.CODES").forEach(code ->
-                merge(byCode, new CoverageNeed(code, rules.importance("NEED.BASE.IMPORTANCE"), "기본 보장 항목")));
+                merge(byCode, new CoverageNeed(code, rules.importance("NEED.BASE.IMPORTANCE"), "기본 보장 항목", NeedSource.BASE)));
+
+        // The pet's own records are the most specific source: they win ties, never lower an importance,
+        // and keep the other reason so the same code is never listed twice.
+        if (!history.isEmpty()) {
+            CoverageImportance boost = rules.importance("HISTORY.IMPORTANCE");
+            String reason = "최근 " + rules.integer("HISTORY.LOOKBACK_MONTHS") + "개월 진료 기록 반영";
+            for (HistoryTag tag : history) {
+                CoverageNeed current = byCode.get(tag.coverageCode());
+                CoverageImportance importance = current != null && current.importance().rank() > boost.rank()
+                        ? current.importance() : boost;
+                String merged = current == null || current.source() == NeedSource.BASE ? reason : current.reason() + " · " + reason;
+                byCode.put(tag.coverageCode(), new CoverageNeed(tag.coverageCode(), importance, merged, NeedSource.HEALTH_HISTORY));
+            }
+        }
 
         return byCode.values().stream()
                 .sorted(Comparator.comparingInt((CoverageNeed n) -> n.importance().rank()).reversed()
