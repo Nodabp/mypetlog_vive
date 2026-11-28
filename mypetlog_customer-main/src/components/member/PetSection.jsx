@@ -112,6 +112,7 @@ export function PetSection() {
                             <div className="flex items-center justify-between mb-2">
                                 <div className="text-[var(--pg-primary)] font-semibold text-lg">반려동물 정보</div>
                                 <div className="flex gap-3">
+                                    <Link to={`/pets/${pet.id}/insurance`} className="text-sm font-semibold text-[var(--pg-primary)] self-center underline" aria-label={`${pet.name} 보험 보장 가이드`}>보험 보장 가이드</Link>
                                     <Link to={`/mypage/modifypetinfo/${pet.id}`} aria-label={`${pet.name} 정보 수정`}>
                                         <BiEditAlt className="text-2xl text-gray-500 cursor-pointer hover:text-[var(--pg-primary)]" />
                                     </Link>

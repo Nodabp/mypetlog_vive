@@ -36,6 +36,9 @@ dependencies {
     // Java sources use these annotations independently of the removed Kotlin plugin.
     compileOnly 'org.jetbrains:annotations:26.1.0'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    // Schema migrations (scripts live in common-entity: db/migration). Only the API module runs them.
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    runtimeOnly 'org.flywaydb:flyway-mysql'
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-validation'

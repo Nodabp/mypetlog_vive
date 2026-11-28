@@ -1,0 +1,29 @@
+.ins-page h2{font-size:26px;margin-bottom:14px;}
+.ins-state{display:flex;flex-direction:column;gap:12px;align-items:flex-start;}
+.ins-disclaimer{border:1px solid var(--pg-primary);background:var(--pg-soft);border-radius:16px;padding:16px 20px;line-height:1.7;}
+.ins-disclaimer strong{margin-right:8px;color:var(--pg-primary);}
+.ins-needs{display:grid;gap:12px;list-style:none;padding:0;}
+.ins-needs li{display:flex;gap:14px;align-items:flex-start;border:1px solid var(--pg-line);border-radius:16px;padding:16px;background:var(--pg-paper);}
+.ins-needs p{color:var(--pg-sub);margin-top:4px;}
+.ins-badge{flex-shrink:0;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--pg-line);white-space:nowrap;}
+.ins-high{background:var(--pg-primary);color:var(--pg-on-primary);border-color:var(--pg-primary);}
+.ins-medium{background:var(--pg-soft);color:var(--pg-primary);}
+.ins-low{background:var(--pg-paper);color:var(--pg-sub);}
+.ins-products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+.ins-product{border:1px solid var(--pg-line);border-radius:20px;padding:20px;background:var(--pg-paper);display:flex;flex-direction:column;gap:12px;}
+.ins-product-head{display:flex;justify-content:space-between;gap:12px;}
+.ins-product h3{font-size:17px;}
+.ins-provider{font-size:13px;color:var(--pg-sub);}
+.ins-score{text-align:right;flex-shrink:0;color:var(--pg-primary);}
+.ins-score strong{font-size:30px;}
+.ins-matched span{font-weight:600;margin-right:6px;}
+.ins-facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.ins-facts dt{font-size:12px;color:var(--pg-sub);}
+.ins-facts dd{font-weight:600;}
+.ins-source{font-size:13px;color:var(--pg-sub);line-height:1.8;}
+.ins-source a{color:var(--pg-primary);text-decoration:underline;display:inline-block;min-height:24px;}
+.ins-stale{margin-left:8px;padding:2px 8px;border-radius:999px;background:#fdecea;color:#a12a1f;font-weight:600;}
+.ins-source-tag{display:inline-block;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--pg-soft);color:var(--pg-primary);margin-bottom:8px;}
+.ins-empty{color:var(--pg-sub);}
+.ins-meta{font-size:12px;color:var(--pg-sub);}
+@media(max-width:767px){.ins-products{grid-template-columns:1fr;}.ins-page h2{font-size:22px;}.ins-needs li{flex-direction:column;gap:8px;}}
