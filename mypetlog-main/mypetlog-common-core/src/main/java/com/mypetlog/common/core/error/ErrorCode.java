@@ -58,6 +58,8 @@ public enum ErrorCode {
 
     // 에러코드 7번 펫 관련 추가
     PET_NOT_FOUND(HttpStatus.NOT_FOUND, "반려동물을 찾을 수 없습니다."),
+    INSURANCE_POLICY_NOT_FOUND(HttpStatus.NOT_FOUND, "등록한 보험을 찾을 수 없습니다."),
+    INSURANCE_POLICY_STATE_CONFLICT(HttpStatus.CONFLICT, "이미 종료된 보험은 수정할 수 없습니다."),
     PET_BREED_NOT_FOUND(HttpStatus.NOT_FOUND, "품종을 찾을 수 없습니다."),
 
     // 에러코드 8번 보드 관련 추가

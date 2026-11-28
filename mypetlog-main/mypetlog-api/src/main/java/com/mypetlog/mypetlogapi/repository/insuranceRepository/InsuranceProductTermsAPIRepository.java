@@ -12,4 +12,8 @@ public interface InsuranceProductTermsAPIRepository extends JpaRepository<Insura
             + "where t.reviewStatus = com.mypetlog.entity.insurance.ReviewStatus.PUBLISHED "
             + "and t.deletedAt is null and p.active = true and p.deletedAt is null order by p.id")
     List<InsuranceProductTerms> findPublishedForCustomers();
+
+    /** Terms of the given products whatever their review status: a registered policy keeps its waiting period. */
+    @Query("select t from InsuranceProductTerms t where t.product.id in :productIds and t.deletedAt is null")
+    List<InsuranceProductTerms> findByProductIds(@org.springframework.data.repository.query.Param("productIds") java.util.Collection<Long> productIds);
 }

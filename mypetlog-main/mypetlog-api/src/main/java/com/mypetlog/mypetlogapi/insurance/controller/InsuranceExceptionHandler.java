@@ -14,7 +14,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 /** Same status mapping as the pet controllers: 401/403/404 from the ownership check, 400 for malformed input. */
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = {InsuranceRecommendationController.class, InsuranceReviewController.class})
+@RestControllerAdvice(assignableTypes = {InsuranceRecommendationController.class, InsuranceReviewController.class,
+        PetInsurancePolicyController.class})
 public class InsuranceExceptionHandler {
     @ExceptionHandler(CustomException.class)
     public ResponseEntity<ApiResponse<Void>> failure(CustomException exception) {
