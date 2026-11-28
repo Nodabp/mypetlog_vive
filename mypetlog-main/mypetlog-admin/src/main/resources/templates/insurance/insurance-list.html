@@ -7,7 +7,10 @@
     <div class="notice warning" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
     <div class="row spread align-center space-bottom">
         <h2 class="no-bottom">펫보험 상품 목록</h2>
-        <a class="action primary" th:href="@{/admin/insurance/create}">새 상품 등록</a>
+        <div>
+            <a class="action secondary" th:href="@{/admin/insurance/reviews}">후기 관리</a>
+            <a class="action primary" th:href="@{/admin/insurance/create}">새 상품 등록</a>
+        </div>
     </div>
     <p class="muted">고객 추천에는 <strong>PUBLISHED(공개)</strong>이고 <strong>활성</strong>인 상품만 보입니다. 확인일이 <span th:text="${staleDays}">180</span>일을 넘으면 고객 화면에 &quot;정보 갱신 필요&quot;가 표시됩니다.</p>
     <nav aria-label="상태 필터" class="space-bottom">

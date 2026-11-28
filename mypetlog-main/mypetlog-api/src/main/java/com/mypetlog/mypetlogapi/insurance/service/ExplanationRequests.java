@@ -9,20 +9,27 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Builds the LLM input from the rule engine result. Only derived facts go out: species, breed name, age band,
- * coverage needs and candidate product names with scores. The pet's name, photo, chip number, owner and health
- * records have no place in {@link ExplanationRequest}, so they cannot be sent by mistake.
+ * Builds the LLM input from the rule engine result and optional numeric-only same-breed review aggregates.
+ * Only derived facts go out: species, breed name, age band, coverage needs, candidate product names with scores,
+ * and optional numeric review aggregates. The pet's name, photo, chip number, owner, health records and review
+ * free-text content have no place in {@link ExplanationRequest}, so they cannot be sent by mistake.
  */
 final class ExplanationRequests {
     private ExplanationRequests() {}
 
     static ExplanationRequest from(String speciesCode, String breedName, EngineResult result, Map<String, String> coverageNames) {
+        return from(speciesCode, breedName, result, coverageNames, List.of());
+    }
+
+    static ExplanationRequest from(String speciesCode, String breedName, EngineResult result, Map<String, String> coverageNames,
+                                   List<ExplanationRequest.ProductReviewStats> sameBreedReviewStats) {
         return new ExplanationRequest(
                 new ExplanationRequest.PetProfile(species(speciesCode), breedName, ageBand(result)),
                 result.needs().stream().map(n -> new ExplanationRequest.CoverageNeed(n.code(),
                         coverageNames.getOrDefault(n.code(), n.code()), n.importance().name(), n.reason())).toList(),
                 result.products().stream().map(s -> new ExplanationRequest.ProductCandidate(
-                        s.product().name(), s.score(), List.copyOf(s.matchedCoverageCodes()))).toList());
+                        s.product().name(), s.score(), List.copyOf(s.matchedCoverageCodes()))).toList(),
+                sameBreedReviewStats == null ? List.of() : sameBreedReviewStats);
     }
 
     private static Species species(String code) {

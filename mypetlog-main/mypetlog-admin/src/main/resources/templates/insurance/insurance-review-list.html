@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 펫보험 후기 관리</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section space-top">
+    <div class="notice success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="notice warning" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <div class="row spread align-center space-bottom">
+        <h2 class="no-bottom">펫보험 후기 목록</h2>
+        <a class="action secondary" th:href="@{/admin/insurance/list}">상품 목록으로</a>
+    </div>
+    <p class="muted">고객 화면과 품종별 집계에는 <strong>VISIBLE(공개)</strong> 상태 후기만 노출됩니다. 숨김 처리한 후기는 목록과 집계에서 즉시 제외됩니다.</p>
+    <nav aria-label="노출 상태 필터" class="space-bottom">
+        <a class="action compact" th:classappend="${visibility == null} ? 'primary' : 'secondary'" th:href="@{/admin/insurance/reviews}">전체</a>
+        <a class="action compact" th:each="v : ${visibilities}" th:classappend="${visibility == v} ? 'primary' : 'secondary'"
+           th:href="@{/admin/insurance/reviews(visibility=${v})}" th:text="${v.name() == 'VISIBLE'} ? '공개 (VISIBLE)' : '숨김 (HIDDEN)'">VISIBLE</a>
+    </nav>
+    <div class="panel"><div class="panel-body flush">
+        <table class="data-table interactive-table no-bottom">
+            <thead class="table-heading">
+            <tr><th>ID</th><th>상품</th><th>작성자</th><th>품종 / 나이</th><th>별점</th><th>청구 상태 / 항목</th><th>후기 내용</th><th>상태</th><th>작성일</th><th>관리</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="row : ${page.content}">
+                <td th:text="${row.id}"></td>
+                <td><a th:href="@{/admin/insurance/{id}(id=${row.productId})}" th:text="${row.productName}"></a></td>
+                <td th:text="${row.authorNickname}"></td>
+                <td>
+                    <span th:text="${row.breedName} ?: '품종 미상'"></span>
+                    <span> / </span>
+                    <span th:text="${row.ageBand}"></span>
+                </td>
+                <td th:text="|${row.rating} / 5|"></td>
+                <td>
+                    <span th:text="${row.claimStatus}"></span>
+                    <span th:if="${row.claimCoverageName != null}" th:text="| (${row.claimCoverageName})|"></span>
+                </td>
+                <td th:text="${row.content} ?: '-'"></td>
+                <td th:text="${row.visibility.name() == 'VISIBLE'} ? '공개' : '숨김'"></td>
+                <td th:text="${row.createdAt != null} ? ${#temporals.format(row.createdAt, 'yyyy-MM-dd HH:mm')} : '-'"></td>
+                <td>
+                    <form class="inline" method="post" th:action="@{/admin/insurance/reviews/{id}/toggle-visibility(id=${row.id})}">
+                        <input type="hidden" name="filterVisibility" th:if="${visibility != null}" th:value="${visibility.name()}"/>
+                        <input type="hidden" name="page" th:value="${page.number}"/>
+                        <button class="action compact"
+                                th:classappend="${row.visibility.name() == 'VISIBLE'} ? 'destructive' : 'primary'"
+                                type="submit"
+                                th:text="${row.visibility.name() == 'VISIBLE'} ? '숨김' : '공개'">숨김</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${page.empty}"><td colspan="10" class="center">등록된 후기가 없습니다.</td></tr>
+            </tbody>
+        </table>
+    </div></div>
+    <nav th:if="${page.totalPages > 1}" class="space-top" aria-label="페이지">
+        <a class="action compact secondary" th:if="${page.hasPrevious()}" th:href="@{/admin/insurance/reviews(visibility=${visibility},page=${page.number - 1})}">이전</a>
+        <span th:text="|${page.number + 1} / ${page.totalPages}|"></span>
+        <a class="action compact secondary" th:if="${page.hasNext()}" th:href="@{/admin/insurance/reviews(visibility=${visibility},page=${page.number + 1})}">다음</a>
+    </nav>
+</div>
+</main></body></html>

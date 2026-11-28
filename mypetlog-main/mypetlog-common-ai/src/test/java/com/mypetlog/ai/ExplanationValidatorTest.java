@@ -114,6 +114,29 @@ class ExplanationValidatorTest {
     }
 
     @Test
+    void sameBreedReviewStatsAreOptionalAndNumbersAreWhitelisted() {
+        ExplanationRequest withStats = new ExplanationRequest(
+                request.pet(),
+                request.coverageNeeds(),
+                request.products(),
+                java.util.List.of(new ExplanationRequest.ProductReviewStats("해든 펫 케어 A", 6L, 4.5, 4L, 1L, 1L)));
+
+        String prompt = ExplanationPrompts.userMessage(withStats);
+        assertThat(prompt).contains("[같은 품종 후기 집계]")
+                .contains("해든 펫 케어 A")
+                .contains("후기 수: 6")
+                .contains("평균 별점: 4.5")
+                .contains("지급: 4");
+        assertThat(withStats.fingerprint()).isNotEqualTo(request.fingerprint());
+        assertThat(ExplanationPrompts.userMessage(request)).doesNotContain("[같은 품종 후기 집계]");
+
+        String grounded = "말티즈 성견 기준으로 슬개골 보장과 치과 보장을 우선 살펴볼 필요가 있습니다. "
+                + "해든 펫 케어 A는 같은 품종 후기 6건 기준 평균 별점 4.5와 지급 4건이 집계되어 있습니다. "
+                + "실제 보장 내용과 면책 조건은 보험사 공식 약관에서 확인해 주세요.";
+        assertThat(validator.violation(grounded, withStats)).isEmpty();
+    }
+
+    @Test
     void forbiddenResourceIsConfigurable() {
         ExplanationValidator custom = new ExplanationValidator(new AiProperties.Validation(null, null, null, null,
                 "classpath:validation/test-forbidden.txt"));

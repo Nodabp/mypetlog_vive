@@ -164,27 +164,124 @@ where not exists (
     where x.product_id = ip.id and x.coverage_item_id = ci.id
 );
 
--- 4. Insurance reviews (5 fictional neutral reviews for local UI/API testing)
-insert into insurance_reviews (author_id, product_id, rating, content, created_at, updated_at)
-select u.id, ip.id, r.rating, r.content, now(6), now(6)
+-- 4. Insurance reviews (15 fictional neutral reviews; overlapping breeds, mixed claim statuses, 1 HIDDEN for admin toggle)
+insert into insurance_reviews (
+    author_id, product_id, pet_id, breed_id, age_band, rating, claim_status, claim_coverage_item_id, visibility, content, created_at, updated_at
+)
+select u.id, ip.id, p.id, pb.id, r.age_band, r.rating, r.claim_status, ci.id, r.visibility, r.content, now(6), now(6)
 from (
-    select 'minji.kim@example.com' as email, 'DEMO-DOG-1' as plan_code, 4 as rating,
-           '공시 요약서에서 슬개골 및 기본 수술 항목과 대기기간 조건을 함께 확인할 수 있어 참고가 되었습니다.' as content
-    union all select 'junho.park@example.com', 'DEMO-DOG-2', 5,
-           '척추·디스크 항목과 자기부담금 기준이 표로 정리되어 있어 공식 약관 비교 시 도움이 되었습니다.'
-    union all select 'seoyeon.lee@example.com', 'DEMO-CAT-2', 4,
-           '중·노령 반려묘 가입 가능 연령과 비뇨기·심장 보장 항목을 확인하는 데 참고했습니다.'
-    union all select 'doyoon.choi@example.com', 'DEMO-DOG-2', 4,
-           '단두종 호흡기와 피부 항목 포함 여부 및 면책 기간을 공식 페이지와 대조해 보았습니다.'
-    union all select 'minji.kim@example.com', 'DEMO-ALL-1', 3,
+    -- DEMO-DOG-1 (4 rows: 말티즈 x2, 닥스훈트 x1, 프렌치 불독 x1)
+    select 'minji.kim@example.com' as email, 'DEMO-DOG-1' as plan_code, 'DEV-CHIP-0001' as chip,
+           'DOG' as type_code, '말티즈' as breed_name, 'PUPPY' as age_band, 4 as rating,
+           'PAID' as claim_status, 'PATELLA' as cov_code, 'VISIBLE' as visibility,
+           '공시 요약서에서 슬개골 및 기본 수술 항목과 대기기간 조건을 함께 확인한 뒤 진료비를 청구해 지급 완료 안내를 받았습니다.' as content
+    union all select 'haeun.jung@example.com', 'DEMO-DOG-1', null,
+           'DOG', '말티즈', 'ADULT', 5,
+           'PARTIAL', 'SURGERY', 'VISIBLE',
+           '수술비 청구 시 약관에 명시된 자기부담금과 공제 항목을 제외하고 일부 지급으로 정산되어 기준이 명확했습니다.'
+    union all select 'junho.park@example.com', 'DEMO-DOG-1', 'DEV-CHIP-0004',
+           'DOG', '닥스훈트', 'ADULT', 4,
+           'NONE', null, 'VISIBLE',
+           '아직 보험금 청구 이력은 없으나 척추 및 관절 보장 범위와 대기기간 조건을 비교할 때 참고가 되었습니다.'
+    union all select 'doyoon.choi@example.com', 'DEMO-DOG-1', 'DEV-CHIP-0008',
+           'DOG', '프렌치 불독', 'ADULT', 3,
+           'DENIED', 'OUTPATIENT', 'VISIBLE',
+           '통원 진료 청구를 진행했으나 기왕증 확인 및 약관상 면책 기간에 해당해 미지급 안내를 받았습니다.'
+
+    -- DEMO-DOG-2 (5 rows: 닥스훈트 x2, 말티즈 x1, 프렌치 불독 x1, 골든 리트리버 x1)
+    union all select 'junho.park@example.com', 'DEMO-DOG-2', 'DEV-CHIP-0004',
+           'DOG', '닥스훈트', 'ADULT', 5,
+           'PAID', 'SPINE', 'VISIBLE',
+           '척추·디스크 항목과 자기부담금 기준이 표로 정리되어 있어 서류 준비 후 지급 완료 처리를 받았습니다.'
+    union all select 'haeun.jung@example.com', 'DEMO-DOG-2', null,
+           'DOG', '닥스훈트', 'SENIOR', 4,
+           'PARTIAL', 'DENTAL', 'VISIBLE',
+           '치과 치료 청구에서 약관상 특약 한도 범위 내 금액만 일부 지급되었고 세부 명세 안내가 제공되었습니다.'
+    union all select 'doyoon.choi@example.com', 'DEMO-DOG-2', 'DEV-CHIP-0008',
+           'DOG', '프렌치 불독', 'ADULT', 4,
+           'PAID', 'SKIN', 'VISIBLE',
+           '단두종 호흡기와 피부 항목 포함 여부 및 면책 기간을 공식 페이지와 대조한 뒤 피부 진료비를 정상 지급받았습니다.'
+    union all select 'minji.kim@example.com', 'DEMO-DOG-2', 'DEV-CHIP-0001',
+           'DOG', '말티즈', 'PUPPY', 5,
+           'PAID', 'PATELLA', 'VISIBLE',
+           '슬개골 관련 대기기간이 지난 뒤 정형외과 진료 영수증과 진단서를 제출해 지급 완료 결과를 확인했습니다.'
+    union all select 'seoyeon.lee@example.com', 'DEMO-DOG-2', 'DEV-CHIP-0006',
+           'DOG', '골든 리트리버', 'SENIOR', 3,
+           'DENIED', 'JOINT', 'VISIBLE',
+           '노령견 관절 검진 항목으로 청구했으나 예방 목적 검진은 약관상 보상 제외 대상이라 미지급으로 안내되었습니다.'
+
+    -- DEMO-CAT-1 (2 rows: 코리안 숏헤어 x2)
+    union all select 'minji.kim@example.com', 'DEMO-CAT-1', 'DEV-CHIP-0002',
+           'CAT', '코리안 숏헤어', 'SENIOR', 4,
+           'PAID', 'URINARY', 'VISIBLE',
+           '비뇨기 진료 후 진단서와 세부 내역서를 첨부해 청구했고 약관 기준에 따라 지급 완료되었습니다.'
+    union all select 'haeun.jung@example.com', 'DEMO-CAT-1', null,
+           'CAT', '코리안 숏헤어', 'ADULT', 4,
+           'PARTIAL', 'DENTAL', 'VISIBLE',
+           '치과 치료 중 스케일링 비용은 제외되고 발치 관련 치료비만 일부 지급되어 약관 확인이 중요했습니다.'
+
+    -- DEMO-CAT-2 (2 rows: 브리티시 숏헤어 x1, 코리안 숏헤어 x1)
+    union all select 'seoyeon.lee@example.com', 'DEMO-CAT-2', 'DEV-CHIP-0007',
+           'CAT', '브리티시 숏헤어', 'ADULT', 4,
+           'PAID', 'URINARY', 'VISIBLE',
+           '중·노령 반려묘 가입 가능 연령과 비뇨기·심장 보장 항목을 확인한 뒤 비뇨기 진료비 지급을 받았습니다.'
+    union all select 'minji.kim@example.com', 'DEMO-CAT-2', 'DEV-CHIP-0002',
+           'CAT', '코리안 숏헤어', 'SENIOR', 5,
+           'PARTIAL', 'HEART', 'VISIBLE',
+           '심장 초음파 검사 및 투약 비용 중 약관 한도 기준에 해당하는 부분만 일부 지급 처리되었습니다.'
+
+    -- DEMO-ALL-1 (2 rows: 품종 미지정 VISIBLE x1, 프렌치 불독 HIDDEN x1)
+    union all select 'minji.kim@example.com', 'DEMO-ALL-1', 'DEV-CHIP-0003',
+           null, null, 'ADULT', 3,
+           'NONE', null, 'VISIBLE',
            '공시 확인일이 오래되어 정보 갱신 필요 표시가 안내되어 최신 약관을 별도로 확인했습니다.'
+    union all select 'doyoon.choi@example.com', 'DEMO-ALL-1', 'DEV-CHIP-0008',
+           'DOG', '프렌치 불독', 'ADULT', 2,
+           'DENIED', 'SKIN', 'HIDDEN',
+           '어드민 숨김 상태 노출 제어 확인용 가상 후기입니다.'
 ) r
 join users u on u.email = r.email and u.deleted_at is null
 join insurance_products ip on ip.plan_code = r.plan_code and ip.deleted_at is null
-where not exists (
-    select 1 from insurance_reviews x
-    where x.author_id = u.id and x.product_id = ip.id
-);
+left join pets p on p.microchip_number = r.chip and p.owner_id = u.id and p.deleted_at is null
+left join (select code, min(id) as id from pet_types where deleted_at is null group by code) pt
+  on pt.code = r.type_code
+left join (select type_id, name, min(id) as id from pet_breeds where deleted_at is null group by type_id, name) pb
+  on pb.type_id = pt.id and pb.name = r.breed_name
+left join coverage_items ci on ci.code = r.cov_code and ci.deleted_at is null
+where (r.breed_name is null or pb.id is not null)
+  and not exists (
+      select 1 from insurance_reviews x
+      where x.author_id = u.id and x.product_id = ip.id
+  );
+
+-- Backfill snapshot/claim columns on pre-V7 local seed rows when re-running against an existing local DB.
+update insurance_reviews ir
+join users u on u.id = ir.author_id and u.deleted_at is null
+join insurance_products ip on ip.id = ir.product_id and ip.deleted_at is null
+join (
+    select 'minji.kim@example.com' as email, 'DEMO-DOG-1' as plan_code, 'DEV-CHIP-0001' as chip,
+           'DOG' as type_code, '말티즈' as breed_name, 'PUPPY' as age_band, 'PAID' as claim_status, 'PATELLA' as cov_code
+    union all select 'junho.park@example.com', 'DEMO-DOG-2', 'DEV-CHIP-0004',
+           'DOG', '닥스훈트', 'ADULT', 'PAID', 'SPINE'
+    union all select 'seoyeon.lee@example.com', 'DEMO-CAT-2', 'DEV-CHIP-0007',
+           'CAT', '브리티시 숏헤어', 'ADULT', 'PAID', 'URINARY'
+    union all select 'doyoon.choi@example.com', 'DEMO-DOG-2', 'DEV-CHIP-0008',
+           'DOG', '프렌치 불독', 'ADULT', 'PAID', 'SKIN'
+    union all select 'minji.kim@example.com', 'DEMO-ALL-1', 'DEV-CHIP-0003',
+           null, null, 'ADULT', 'NONE', null
+) bf on bf.email = u.email and bf.plan_code = ip.plan_code
+left join pets p on p.microchip_number = bf.chip and p.owner_id = u.id and p.deleted_at is null
+left join (select code, min(id) as id from pet_types where deleted_at is null group by code) pt
+  on pt.code = bf.type_code
+left join (select type_id, name, min(id) as id from pet_breeds where deleted_at is null group by type_id, name) pb
+  on pb.type_id = pt.id and pb.name = bf.breed_name
+left join coverage_items ci on ci.code = bf.cov_code and ci.deleted_at is null
+set ir.pet_id = coalesce(ir.pet_id, p.id),
+    ir.breed_id = coalesce(ir.breed_id, pb.id),
+    ir.age_band = case when ir.age_band = 'UNKNOWN' then bf.age_band else ir.age_band end,
+    ir.claim_status = case when ir.claim_status = 'NONE' then bf.claim_status else ir.claim_status end,
+    ir.claim_coverage_item_id = coalesce(ir.claim_coverage_item_id, ci.id)
+where ir.pet_id is null and ir.breed_id is null;
 
 -- 5. Historical pet_insurance_matches (4 rows on past date 2026-11-01 so live calls today stay clean; privacy-safe snapshot)
 insert into pet_insurance_matches (

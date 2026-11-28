@@ -12,6 +12,7 @@ import org.springframework.core.io.Resource;
 
 import com.mypetlog.ai.ExplanationRequest.CoverageNeed;
 import com.mypetlog.ai.ExplanationRequest.ProductCandidate;
+import com.mypetlog.ai.ExplanationRequest.ProductReviewStats;
 
 /** 시스템 프롬프트(리소스 파일)와 사용자 메시지(근거 데이터)를 만든다. */
 final class ExplanationPrompts {
@@ -56,6 +57,20 @@ final class ExplanationPrompts {
                     .append(" | 충족 보장: ")
                     .append(String.join(", ", p.matchedCoverageCodes().stream().map(ExplanationPrompts::clean).toList()))
                     .append('\n');
+        }
+        if (!request.sameBreedReviewStats().isEmpty()) {
+            sb.append("\n[같은 품종 후기 집계]\n");
+            for (ProductReviewStats s : request.sameBreedReviewStats()) {
+                sb.append("- ").append(clean(s.productName()))
+                        .append(" | 후기 수: ").append(s.reviewCount());
+                if (s.averageRating() != null) {
+                    sb.append(" | 평균 별점: ").append(number(s.averageRating()));
+                }
+                sb.append(" | 지급: ").append(s.paidCount())
+                        .append(" | 일부지급: ").append(s.partialCount())
+                        .append(" | 미지급: ").append(s.deniedCount())
+                        .append('\n');
+            }
         }
         return sb.toString();
     }

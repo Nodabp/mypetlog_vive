@@ -14,7 +14,7 @@ import org.springframework.web.servlet.ModelAndView;
 import java.util.Map;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@ControllerAdvice(assignableTypes = InsuranceAdminController.class)
+@ControllerAdvice(assignableTypes = {InsuranceAdminController.class, InsuranceReviewAdminController.class})
 public class InsuranceExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     ModelAndView status(ResponseStatusException exception) {
