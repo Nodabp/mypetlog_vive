@@ -23,6 +23,13 @@ repositories {
     mavenCentral()
 }
 
+// Spring AI versions come from the BOM (the starter is a transitive dependency of mypetlog-common-ai).
+dependencyManagement {
+    imports {
+        mavenBom "org.springframework.ai:spring-ai-bom:${springAiVersion}"
+    }
+}
+
 sourceSets {
     main {
         resources {
@@ -59,6 +66,12 @@ dependencies {
     /* 공통 엔티티 추가 부분 */
     implementation project(':mypetlog-common-entity')
     implementation project(':mypetlog-common-core')
+    /* AI 설명 연결(Spring AI·Resilience4j는 common-ai 안에서만 사용, 기본 비활성) */
+    implementation project(':mypetlog-common-ai')
+
+    /* 설명 캐시: Spring Cache + Caffeine */
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
+    implementation 'com.github.ben-manes.caffeine:caffeine'
 
     /* json LocalDateTime 충돌 해결 */
     implementation 'tools.jackson.core:jackson-databind'

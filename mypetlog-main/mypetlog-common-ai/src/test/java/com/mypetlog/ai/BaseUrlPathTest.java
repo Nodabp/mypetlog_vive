@@ -3,7 +3,6 @@ package com.mypetlog.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -19,12 +18,12 @@ class BaseUrlPathTest {
                      .properties(
                              "com.mypetlog.ai.enabled=true",
                              "spring.ai.openai.api-key=test-key-not-real",
-                             "spring.ai.openai.chat.options.model=test-model",
+                             "com.mypetlog.ai.models.explain=test-model",
                              "spring.ai.openai.max-retries=0",
                              "spring.ai.openai.base-url=" + server.baseUrl() + baseUrlSuffix)
                      .run()) {
             ctx.getBean(RecommendationExplainer.class)
-                    .explain(new ExplanationRequest("x", List.of("y")));
+                    .explain(EvalSupport.sample());
             return server.requests.isEmpty() ? "(no request)" : server.requests.getFirst().path();
         }
     }

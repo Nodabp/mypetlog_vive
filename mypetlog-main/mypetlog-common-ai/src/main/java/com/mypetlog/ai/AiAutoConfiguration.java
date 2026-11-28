@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.io.ResourceLoader;
 
 @AutoConfiguration(afterName = "org.springframework.ai.model.chat.client.autoconfigure.ChatClientAutoConfiguration")
 @EnableConfigurationProperties(AiProperties.class)
@@ -24,7 +25,9 @@ public class AiAutoConfiguration {
     @ConditionalOnMissingBean(RecommendationExplainer.class)
     @ConditionalOnProperty(name = "com.mypetlog.ai.enabled", havingValue = "true")
     @ConditionalOnBean(ChatClient.Builder.class)
-    RecommendationExplainer chatClientRecommendationExplainer(ChatClient.Builder builder, AiProperties properties) {
-        return new ChatClientRecommendationExplainer(builder.build(), properties);
+    RecommendationExplainer chatClientRecommendationExplainer(ChatClient.Builder builder, AiProperties properties,
+                                                              ResourceLoader resourceLoader) {
+        String systemPrompt = ExplanationPrompts.loadSystemPrompt(resourceLoader.getResource(properties.explainPrompt()));
+        return new ChatClientRecommendationExplainer(builder.build(), properties, systemPrompt);
     }
 }
