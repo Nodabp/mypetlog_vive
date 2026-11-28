@@ -1,7 +1,6 @@
 package com.mypetlog.ai;
 
 import java.time.Duration;
-import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -25,7 +24,7 @@ public record AiProperties(boolean enabled, Duration timeout, String explainProm
         explainPrompt = (explainPrompt == null || explainPrompt.isBlank()) ? DEFAULT_EXPLAIN_PROMPT : explainPrompt;
         models = models == null ? new Models(null, null) : models;
         circuitBreaker = circuitBreaker == null ? new CircuitBreaker(null, null, null, null) : circuitBreaker;
-        validation = validation == null ? new Validation(null, null, null) : validation;
+        validation = validation == null ? new Validation(null, null, null, null, null) : validation;
     }
 
     /** @param explain 설명 생성 모델. @param extract 약관 추출 모델(3단계에서 사용, 지금은 키만 정의). */
@@ -53,22 +52,23 @@ public record AiProperties(boolean enabled, Duration timeout, String explainProm
     }
 
     /**
-     * @param maxLength        출력 최대 글자 수
-     * @param maxSentences     출력 최대 문장 수
-     * @param forbiddenPhrases 금지 표현(공백 무시 비교). 지정하면 기본 목록을 대체한다.
+     * @param minLength            출력 최소 글자 수(guide §4.1 권장 100)
+     * @param maxLength            출력 최대 글자 수(guide §4.1 권장 320)
+     * @param minSentences         출력 최소 문장 수(2)
+     * @param maxSentences         출력 최대 문장 수(4)
+     * @param forbiddenExpressions 금지 표현 정규식 리소스(ID<TAB>정규식, BAN-01~36). 코드에 하드코딩하지 않는다.
      */
-    public record Validation(Integer maxLength, Integer maxSentences, List<String> forbiddenPhrases) {
+    public record Validation(Integer minLength, Integer maxLength, Integer minSentences, Integer maxSentences,
+                             String forbiddenExpressions) {
 
-        static final List<String> DEFAULT_FORBIDDEN = List.of(
-                "가입하세요", "가입해 보세요", "가입해보세요", "가입을 추천", "가입을 권", "가입하시길",
-                "지금 신청", "지금 가입", "신청하세요", "서둘러", "놓치지 마",
-                "최고의 상품", "최고의 보험", "가장 좋은 상품", "가장 좋은 보험", "가장 좋습니다", "압도적",
-                "무조건", "반드시 가입", "100% 보장", "전액 보장", "확실히 보장", "보장을 약속");
+        static final String DEFAULT_FORBIDDEN = "classpath:validation/forbidden-expressions.txt";
 
         public Validation {
-            maxLength = maxLength == null ? 600 : maxLength;
-            maxSentences = maxSentences == null ? 6 : maxSentences;
-            forbiddenPhrases = forbiddenPhrases == null ? DEFAULT_FORBIDDEN : List.copyOf(forbiddenPhrases);
+            minLength = minLength == null ? 100 : minLength;
+            maxLength = maxLength == null ? 320 : maxLength;
+            minSentences = minSentences == null ? 2 : minSentences;
+            maxSentences = maxSentences == null ? 4 : maxSentences;
+            forbiddenExpressions = blank(forbiddenExpressions) ? DEFAULT_FORBIDDEN : forbiddenExpressions;
         }
     }
 

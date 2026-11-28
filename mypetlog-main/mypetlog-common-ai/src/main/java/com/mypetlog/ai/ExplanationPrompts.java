@@ -17,7 +17,7 @@ import com.mypetlog.ai.ExplanationRequest.ProductCandidate;
 final class ExplanationPrompts {
 
     private static final int MAX_FIELD_LENGTH = 200;
-    private static final Pattern DIGITS = Pattern.compile("\\d[\\d,]*(?:\\.\\d+)?");
+    static final Pattern NUMBER = Pattern.compile("\\d+(?:,\\d{3})*(?:\\.\\d+)?");
 
     private ExplanationPrompts() {
     }
@@ -63,7 +63,7 @@ final class ExplanationPrompts {
     /** 근거 데이터에 나타나는 숫자 토큰(쉼표 제거). 출력 검증에서 "근거에 있는 숫자"의 기준이 된다. */
     static Set<String> evidenceNumbers(ExplanationRequest request) {
         Set<String> numbers = new HashSet<>();
-        Matcher m = DIGITS.matcher(userMessage(request));
+        Matcher m = NUMBER.matcher(userMessage(request));
         while (m.find()) {
             numbers.add(normalizeNumber(m.group()));
         }

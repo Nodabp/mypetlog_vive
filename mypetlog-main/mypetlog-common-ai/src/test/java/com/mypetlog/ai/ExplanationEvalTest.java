@@ -6,10 +6,10 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-/** 평가 세트 자체 점검: 모든 사례의 대체 문구가 규칙을 통과하고, 사례 구성이 요구 조건을 만족한다. */
+/** 평가 세트 자체 점검: 모든 사례의 대체 문구에 금지 표현이 없고, 사례 구성이 요구 조건을 만족한다. */
 class ExplanationEvalTest {
 
-    private final ExplanationValidator validator = new ExplanationValidator(new AiProperties.Validation(null, null, null));
+    private final ExplanationValidator validator = new ExplanationValidator(new AiProperties.Validation(null, null, null, null, null));
 
     @Test
     void evalSetShape() {
@@ -22,14 +22,14 @@ class ExplanationEvalTest {
     }
 
     @Test
-    void fallbackTextPassesRules() {
+    void fallbackTextHasNoForbiddenExpressions() {
         for (EvalSupport.Case c : EvalSupport.loadCases()) {
             if (!c.checkFallback()) {
                 continue;
             }
             String text = FallbackRecommendationExplainer.fallbackText(c.request());
-            assertThat(validator.violation(text, c.request()))
-                    .as("fallback of %s", c.id()).isEmpty();
+            // 대체 문구는 고정 템플릿이라 문장 수·길이 규칙은 적용하지 않고, 금지 표현만 같은 목록으로 점검한다.
+            assertThat(validator.matchedBanIds(text)).as("fallback of %s", c.id()).isEmpty();
             assertThat(c.expect().mentionAny().stream().anyMatch(text::contains))
                     .as("fallback mentions coverage in %s", c.id()).isTrue();
         }

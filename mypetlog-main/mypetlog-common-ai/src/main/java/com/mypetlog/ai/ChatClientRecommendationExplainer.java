@@ -93,6 +93,11 @@ public class ChatClientRecommendationExplainer implements RecommendationExplaine
         return new FallbackRecommendationExplainer().explain(request);
     }
 
+    @Override
+    public String modelVersion() {
+        return properties.models().explain();
+    }
+
     CircuitBreaker circuitBreaker() {
         return circuitBreaker;
     }

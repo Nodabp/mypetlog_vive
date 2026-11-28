@@ -20,6 +20,17 @@ public record ExplanationRequest(PetProfile pet, List<CoverageNeed> coverageNeed
         products = products == null ? List.of() : List.copyOf(products);
     }
 
+    /** 같은 입력이면 같은 값. 설명 캐시 키의 입력 해시(SHA-256 앞 32자리 16진수)로 쓴다. */
+    public String fingerprint() {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest, 0, 16);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public enum Species {
         DOG("개"), CAT("고양이"), OTHER("기타");
 
@@ -35,7 +46,7 @@ public record ExplanationRequest(PetProfile pet, List<CoverageNeed> coverageNeed
     }
 
     public enum AgeBand {
-        YOUNG("어린 나이"), ADULT("성견·성묘 나이"), SENIOR("노령");
+        UNKNOWN("나이 미상"), YOUNG("어린 나이"), ADULT("성견·성묘 나이"), SENIOR("노령");
 
         private final String label;
 

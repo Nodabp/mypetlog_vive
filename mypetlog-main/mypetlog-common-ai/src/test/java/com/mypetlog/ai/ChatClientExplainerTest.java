@@ -54,7 +54,7 @@ class ChatClientExplainerTest {
         server.hits.set(0);
         server.status = 200;
         server.delayMillis = 0;
-        server.responseText = "슬개골 보장이 필요한 품종입니다. 치과 보장도 함께 살펴볼 수 있습니다.";
+        server.responseText = EvalSupport.GOOD_TEXT;
     }
 
     @Test
@@ -63,7 +63,7 @@ class ChatClientExplainerTest {
 
         assertThat(explainer).isInstanceOf(ChatClientRecommendationExplainer.class);
         assertThat(result.source()).isEqualTo(ExplanationResult.Source.LLM);
-        assertThat(result.text()).startsWith("슬개골 보장이 필요한");
+        assertThat(result.text()).startsWith("말티즈 성견 기준으로");
         FakeOpenAiServer.Recorded recorded = server.requests.getFirst();
         assertThat(recorded.method()).isEqualTo("POST");
         assertThat(recorded.path()).isEqualTo("/v1/chat/completions");
@@ -99,24 +99,24 @@ class ChatClientExplainerTest {
         explainer.explain(request);
 
         String body = server.requests.getFirst().body();
-        assertThat(body).contains("\"model\":\"test-model\"").contains("가입을 권유하거나 재촉하는 표현");
+        assertThat(body).contains("\"model\":\"test-model\"").contains("보험 판매원이 아닙니다");
     }
 
     @Test
     void fallsBackOnForbiddenPhrase() {
-        server.responseText = "슬개골 보장이 중요합니다. 지금 가입하세요.";
+        server.responseText = EvalSupport.GOOD_TEXT + " 지금 가입하세요.";
         assertFallbackWithoutLlmText();
     }
 
     @Test
     void fallsBackOnUngroundedAmount() {
-        server.responseText = "슬개골 보장이 중요합니다. 월 3만원이면 충분합니다.";
+        server.responseText = EvalSupport.GOOD_TEXT.replace("점수 82로", "월 3만원으로");
         assertFallbackWithoutLlmText();
     }
 
     @Test
     void fallsBackOnTooLongText() {
-        server.responseText = "슬개골 보장이 중요합니다. " + "가".repeat(700);
+        server.responseText = EvalSupport.GOOD_TEXT + " " + "가".repeat(400) + "니다.";
         assertFallbackWithoutLlmText();
     }
 

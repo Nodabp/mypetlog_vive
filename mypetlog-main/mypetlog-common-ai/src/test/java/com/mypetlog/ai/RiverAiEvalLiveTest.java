@@ -24,7 +24,7 @@ class RiverAiEvalLiveTest {
     @Test
     void explanationRulePassRate() {
         List<EvalSupport.Case> cases = EvalSupport.loadCases().stream().filter(EvalSupport.Case::isLive).limit(5).toList();
-        ExplanationValidator validator = new ExplanationValidator(new AiProperties.Validation(null, null, null));
+        ExplanationValidator validator = new ExplanationValidator(new AiProperties.Validation(null, null, null, null, null));
         try (ConfigurableApplicationContext ctx = new SpringApplicationBuilder(AiTestApplication.class)
                 .web(WebApplicationType.NONE)
                 .properties(

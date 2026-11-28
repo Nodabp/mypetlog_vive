@@ -23,6 +23,9 @@ final class EvalSupport {
         }
     }
 
+    /** sample() 사례(첫 번째)의 모든 규칙을 통과하는 설명. */
+    static final String GOOD_TEXT = "말티즈 성견 기준으로 슬개골 보장과 치과 보장을 우선 살펴볼 필요가 있습니다. 해든 펫 케어 A는 점수 82로 두 보장을 모두 충족하고, 마루 반려 플랜은 점수 74로 슬개골 보장을 충족합니다. 실제 보장 내용과 면책 조건은 보험사 공식 약관에서 확인해 주세요.";
+
     private EvalSupport() {
     }
 
