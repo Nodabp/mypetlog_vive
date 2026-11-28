@@ -138,7 +138,7 @@ try {
         Invoke-Checked 'frontend-build' $node @((Join-Path $PSScriptRoot 'BuildFrontend.mjs')) $frontend
         $arguments = $gradle + @(':mypetlog-common-core:test','--tests','*SettingsPropertiesTest','--tests','*RuntimeSettingsValidatorTest','--tests','*JsonUtilsContractTest',
             ':mypetlog-api:test','--tests','*ApiSettingsConfigurationTest','--tests','*ProfileIsolationTest',
-            '--tests','com.mypetlog.mypetlogapi.file.FtpStorageIntegrationTest','--tests','*ShopProductFileSafetyTest','--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest','--tests','*ShopApprovalReplayTest','--tests','*OrderPaymentAmountTest','--tests','*ApprovalAttemptTest','--tests','*PaymentGatewayHttpContractTest',
+            '--tests','com.mypetlog.mypetlogapi.file.FtpStorageIntegrationTest','--tests','*ShopProductFileSafetyTest','--tests','*SearchSortPolicyTest','--tests','*SearchSortHttpTest','--tests','*ShopCancellationStateTest','--tests','*ShopPointRefundTest','--tests','*ShopApprovalReplayTest','--tests','*OrderPaymentAmountTest','--tests','*ApprovalAttemptTest','--tests','*PaymentGatewayHttpContractTest','--tests','*RecommendationEngineTest','--tests','*InsuranceRecommendationControllerTest',
             ':mypetlog-admin:test','--tests','*AdminSettingsConfigurationTest','--tests','*AdminProfileIsolationTest','--tests','*AdminTemplateContractTest','--tests','*AdminSecurityContractTest','--tests','*AdminAccountIdentityTest','--tests','*AdminPhotoUploadTest','--tests','*AdminFtpStorageIntegrationTest',
             ':mypetlog-api:bootJar',':mypetlog-admin:bootJar')
         Invoke-Checked 'core-gradle' (Join-Path $backend 'gradlew.bat') $arguments $backend
@@ -154,6 +154,7 @@ try {
             'com.mypetlog.mypetlogapi.shop.ShopApprovalReplayTest','com.mypetlog.mypetlogapi.shop.OrderPaymentAmountTest',
             'com.mypetlog.mypetlogapi.shop.ApprovalAttemptTest',
             'com.mypetlog.mypetlogapi.shop.service.PaymentGatewayHttpContractTest',
+            'com.mypetlog.mypetlogapi.insurance.engine.RecommendationEngineTest','com.mypetlog.mypetlogapi.insurance.InsuranceRecommendationControllerTest',
             'com.mypetlog.mypetlogadmin.global.config.AdminSettingsConfigurationTest','com.mypetlog.mypetlogadmin.global.config.AdminProfileIsolationTest',
             'com.mypetlog.mypetlogadmin.global.config.AdminTemplateContractTest',
             'com.mypetlog.mypetlogadmin.global.config.AdminSecurityContractTest',
@@ -217,6 +218,7 @@ try {
             'com.mypetlog.mypetlogapi.shop.LocalShopReviewAccessIntegrationTest',
             'com.mypetlog.mypetlogapi.board.LocalCommunityAccessIntegrationTest',
             'com.mypetlog.mypetlogapi.shop.LocalShopApprovalIntegrationTest',
+            'com.mypetlog.mypetlogapi.insurance.LocalInsuranceRecommendationIntegrationTest',
             'com.mypetlog.mypetlogapi.MypetlogApiApplicationTests')
         $arguments = $gradle + @(':mypetlog-api:test')
         foreach ($suite in $localSuites) { $arguments += @('--tests', $suite) }
