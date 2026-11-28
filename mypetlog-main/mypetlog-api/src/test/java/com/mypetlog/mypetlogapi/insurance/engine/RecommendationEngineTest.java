@@ -161,6 +161,41 @@ class RecommendationEngineTest {
         assertThrows(IllegalStateException.class, () -> engine.recommend(ADULT_DOG, List.of(), List.of(), incomplete, TODAY));
     }
 
+    /** Risks shaped like the V4 reference data: source tag as Korean label, coverage item is the mapped code. */
+    @Test
+    void v4BreedRisksMapToTheConfirmedCoverageItems() {
+        List<BreedRisk> dachshund = List.of(
+                new BreedRisk("SPINE", "척추·디스크", CoverageImportance.HIGH),
+                new BreedRisk("DENTAL", "치과", CoverageImportance.MEDIUM));
+        EngineResult dog = engine.recommend(ADULT_DOG, dachshund, List.of(), v1(), TODAY);
+        assertEquals("SPINE", dog.needs().get(0).code());
+        assertEquals(CoverageImportance.HIGH, dog.needs().get(0).importance());
+        assertEquals("품종 위험 태그: 척추·디스크", dog.needs().get(0).reason());
+
+        List<BreedRisk> frenchBulldog = List.of(
+                new BreedRisk("RESPIRATORY", "단두종 호흡기", CoverageImportance.HIGH),
+                new BreedRisk("SKIN", "피부", CoverageImportance.HIGH),
+                new BreedRisk("SPINE", "척추·디스크", CoverageImportance.HIGH),
+                new BreedRisk("EYE", "안과", CoverageImportance.HIGH));
+        List<String> codes = engine.recommend(ADULT_DOG, frenchBulldog, List.of(), v1(), TODAY).needs().stream().map(CoverageNeed::code).toList();
+        assertEquals(List.of("EYE", "RESPIRATORY", "SKIN", "SPINE"), codes.subList(0, 4));
+    }
+
+    /** Persian: KIDNEY (HIGH) and URINARY (MEDIUM) tags both map to the URINARY item; the stronger one must win. */
+    @Test
+    void kidneyAndUrinaryTagsOnTheSameItemKeepTheStrongerImportance() {
+        List<BreedRisk> persian = List.of(
+                new BreedRisk("URINARY", "비뇨기", CoverageImportance.MEDIUM),
+                new BreedRisk("URINARY", "신장", CoverageImportance.HIGH),
+                new BreedRisk("RESPIRATORY", "단두종 호흡기", CoverageImportance.HIGH));
+        EngineResult cat = engine.recommend(new PetProfile("CAT", 36), persian, List.of(), v1(), TODAY);
+        CoverageNeed urinary = cat.needs().stream().filter(n -> n.code().equals("URINARY")).findFirst().orElseThrow();
+        assertEquals(CoverageImportance.HIGH, urinary.importance());
+        assertEquals("품종 위험 태그: 신장", urinary.reason());
+        assertEquals(1, cat.needs().stream().filter(n -> n.code().equals("URINARY")).count());
+        assertEquals(List.of("RESPIRATORY", "URINARY"), cat.needs().subList(0, 2).stream().map(CoverageNeed::code).toList());
+    }
+
     private static Set<Long> ids(EngineResult result) {
         return new TreeSet<>(result.products().stream().map(s -> s.product().productId()).toList());
     }

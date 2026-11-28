@@ -3,7 +3,6 @@ package com.mypetlog.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -19,7 +18,7 @@ import org.springframework.test.context.DynamicPropertySource;
         "com.mypetlog.ai.enabled=true",
         "com.mypetlog.ai.timeout=4s",
         "spring.ai.openai.api-key=test-key-not-real",
-        "spring.ai.openai.chat.options.model=test-model",
+        "com.mypetlog.ai.models.explain=test-model",
         "spring.ai.openai.max-retries=0"
 })
 class ChatClientExplainerTest {
@@ -47,8 +46,7 @@ class ChatClientExplainerTest {
     @Autowired
     RecommendationExplainer explainer;
 
-    private final ExplanationRequest request =
-            new ExplanationRequest("슬개골 보장", List.of("소형견 품종은 슬개골 질환 위험 태그가 있습니다."));
+    private final ExplanationRequest request = EvalSupport.sample();
 
     @BeforeEach
     void reset() {
@@ -56,7 +54,7 @@ class ChatClientExplainerTest {
         server.hits.set(0);
         server.status = 200;
         server.delayMillis = 0;
-        server.responseText = "슬개골 관련 보장을 확인해 보세요.";
+        server.responseText = EvalSupport.GOOD_TEXT;
     }
 
     @Test
@@ -65,7 +63,7 @@ class ChatClientExplainerTest {
 
         assertThat(explainer).isInstanceOf(ChatClientRecommendationExplainer.class);
         assertThat(result.source()).isEqualTo(ExplanationResult.Source.LLM);
-        assertThat(result.text()).isEqualTo("슬개골 관련 보장을 확인해 보세요.");
+        assertThat(result.text()).startsWith("말티즈 성견 기준으로");
         FakeOpenAiServer.Recorded recorded = server.requests.getFirst();
         assertThat(recorded.method()).isEqualTo("POST");
         assertThat(recorded.path()).isEqualTo("/v1/chat/completions");
@@ -94,5 +92,38 @@ class ChatClientExplainerTest {
 
         assertThat(result.source()).isEqualTo(ExplanationResult.Source.FALLBACK);
         assertThat(elapsedMillis).isLessThan(7000);
+    }
+
+    @Test
+    void usesConfiguredExplainModelAndSystemPromptFile() {
+        explainer.explain(request);
+
+        String body = server.requests.getFirst().body();
+        assertThat(body).contains("\"model\":\"test-model\"").contains("보험 판매원이 아닙니다");
+    }
+
+    @Test
+    void fallsBackOnForbiddenPhrase() {
+        server.responseText = EvalSupport.GOOD_TEXT + " 지금 가입하세요.";
+        assertFallbackWithoutLlmText();
+    }
+
+    @Test
+    void fallsBackOnUngroundedAmount() {
+        server.responseText = EvalSupport.GOOD_TEXT.replace("점수 82로", "월 3만원으로");
+        assertFallbackWithoutLlmText();
+    }
+
+    @Test
+    void fallsBackOnTooLongText() {
+        server.responseText = EvalSupport.GOOD_TEXT + " " + "가".repeat(400) + "니다.";
+        assertFallbackWithoutLlmText();
+    }
+
+    private void assertFallbackWithoutLlmText() {
+        ExplanationResult result = explainer.explain(request);
+
+        assertThat(result.source()).isEqualTo(ExplanationResult.Source.FALLBACK);
+        assertThat(result.text()).contains("슬개골 보장").doesNotContain("지금 가입하세요").doesNotContain("3만원");
     }
 }

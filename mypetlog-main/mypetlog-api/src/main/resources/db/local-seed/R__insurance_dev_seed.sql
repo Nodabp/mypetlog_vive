@@ -1,9 +1,13 @@
 -- Local development seed for insurance domain dummy data (loaded ONLY in the "local" profile via classpath:db/local-seed).
 -- Executes after R__01_dev_users_pets_seed.sql (alphabetical Flyway repeatable order).
--- Production reference data (roles, pet_types, SPINE coverage item, 22 breeds, 65 verified breed_risk_tags) lives in V4.
+-- Production reference data lives in migrations: breeds and 65 verified breed_risk_tags in V4,
+-- roles, pet_types, SPINE coverage item and the same breed data (idempotent re-run) in V5.
 -- All insurer names, product names, URLs, reviews, and matches here are fictional and comply with
 -- docs/INSURANCE_COPY_GUIDE_2026-11-28.md (no banned solicitation/superlative/guarantee expressions).
 -- Idempotent: every statement skips rows that already exist by natural key.
+
+-- Remove the old illustrative tags that earlier versions of this seed inserted; they were unsourced and may contradict V4.
+delete from breed_risk_tags where source_note = '개발용 예시 데이터 - 수의학 자료 검수 전';
 
 -- 1. Fictional insurance products (7 rows: 5 active PUBLISHED, 1 DRAFT, 1 inactive ARCHIVED)
 insert into insurance_products (name, coverage_detail, exclusions, provider_name, plan_code, active, created_at, updated_at)

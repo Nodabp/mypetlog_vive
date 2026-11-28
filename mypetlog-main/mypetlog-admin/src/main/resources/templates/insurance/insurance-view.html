@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 펫보험 상품 상세</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section space-top" th:with="f=${product.form}">
+    <div class="notice success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="notice warning" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <div class="notice warning" role="status" th:if="${warnings}"><p th:each="w : ${warnings}" th:text="${w}"></p></div>
+    <div class="row spread align-center space-bottom">
+        <h2 class="no-bottom" th:text="${f.name}">상품명</h2>
+        <div>
+            <a class="action secondary" th:href="@{/admin/insurance/list}">목록</a>
+            <a class="action secondary" th:if="${product.status.name() != 'ARCHIVED'}" th:href="@{/admin/insurance/{id}/edit(id=${product.id})}">수정</a>
+            <form class="inline" method="post" th:if="${product.status.name() == 'DRAFT'}" th:action="@{/admin/insurance/{id}/approve(id=${product.id})}"
+                  onsubmit="return confirm('승인하면 고객 추천 후보가 됩니다. 승인할까요?');">
+                <button class="action primary" type="submit">승인(공개)</button></form>
+            <form class="inline" method="post" th:if="${product.status.name() == 'PUBLISHED'}" th:action="@{/admin/insurance/{id}/archive(id=${product.id})}"
+                  onsubmit="return confirm('보관하면 고객 추천에서 빠집니다. 보관할까요?');">
+                <button class="action destructive" type="submit">보관</button></form>
+        </div>
+    </div>
+    <div class="notice" th:classappend="${product.visibleToCustomers} ? 'success' : 'warning'">
+        <span th:if="${product.visibleToCustomers}">현재 고객 추천에 노출됩니다(PUBLISHED·활성).</span>
+        <span th:unless="${product.visibleToCustomers}">현재 고객 추천에 노출되지 않습니다. 고객에게는 PUBLISHED이고 활성인 상품만 보입니다.</span>
+    </div>
+    <p th:if="${product.stale}"><strong th:text="|확인일로부터 ${product.daysSinceChecked}일 경과: 고객 화면에 정보 갱신 필요로 표시됩니다.|"></strong></p>
+    <div class="panel"><div class="panel-body">
+        <dl>
+            <dt>상태</dt><dd th:text="${product.status}"></dd>
+            <dt>보험사</dt><dd th:text="${f.providerName}"></dd>
+            <dt>플랜 코드</dt><dd th:text="${f.planCode} ?: '-'"></dd>
+            <dt>활성</dt><dd th:text="${f.active} ? '활성' : '비활성'"></dd>
+            <dt>대상 종</dt><dd th:text="${f.targetSpecies}"></dd>
+            <dt>가입 연령(개월)</dt><dd th:text="|${f.minJoinAgeMonths ?: '-'} ~ ${f.maxJoinAgeMonths ?: '-'}|"></dd>
+            <dt>갱신 한도(세)</dt><dd th:text="${f.renewalLimitAgeYears} ?: '-'"></dd>
+            <dt>대표 월 보험료</dt><dd th:text="${f.monthlyPremiumFrom != null} ? |${#numbers.formatDecimal(f.monthlyPremiumFrom, 1, 'COMMA', 0, 'POINT')}원 (${f.premiumBasis})| : '-'"></dd>
+            <dt>보장 비율(%)</dt><dd th:text="${f.coverageRatePercent} ?: '-'"></dd>
+            <dt>자기부담금</dt><dd th:text="${f.deductible != null} ? |${#numbers.formatDecimal(f.deductible, 1, 'COMMA', 0, 'POINT')}원| : '-'"></dd>
+            <dt>대기 기간(일)</dt><dd th:text="${f.waitingPeriodDays} ?: '-'"></dd>
+            <dt>출처</dt><dd th:text="${f.sourceUrl}"></dd>
+            <dt>확인일</dt><dd th:text="${f.sourceCheckedAt}"></dd>
+        </dl>
+    </div></div>
+    <h3>보장 항목</h3>
+    <table class="data-table no-bottom"><thead class="table-heading"><tr><th>항목</th><th>한도</th><th>비고</th></tr></thead><tbody>
+        <tr th:each="c : ${product.coverages}"><td th:text="|${c.name} (${c.code})|"></td>
+            <td th:text="${c.limitAmount != null} ? |${#numbers.formatDecimal(c.limitAmount, 1, 'COMMA', 0, 'POINT')}원| : '-'"></td>
+            <td th:text="${c.note} ?: '-'"></td></tr>
+        <tr th:if="${#lists.isEmpty(product.coverages)}"><td colspan="3" class="center">연결된 보장 항목이 없습니다. 승인하려면 1개 이상 연결해야 합니다.</td></tr>
+    </tbody></table>
+</div>
+</main></body></html>

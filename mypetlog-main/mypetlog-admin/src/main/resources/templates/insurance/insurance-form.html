@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 펫보험 상품 등록·수정</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section">
+    <h2 th:text="${productId == null ? '펫보험 상품 등록' : '펫보험 상품 수정'}">펫보험 상품 등록</h2>
+    <div class="notice">보험사 공시 자료(상품요약서·약관)에 적힌 사실만 입력해 주세요. 새 상품은 DRAFT로 저장되며 승인 후 고객 추천에 쓰입니다.
+        가입 권유·비교 우위·확정적 보장 표현은 입력하지 않습니다.</div>
+    <div class="notice warning" role="alert" th:if="${productStatus != null && productStatus.name() == 'PUBLISHED'}">이미 공개된 상품입니다. 저장하면 별도 승인 없이 바로 고객 추천에 반영됩니다.</div>
+    <div class="panel"><div class="panel-body">
+        <form method="post" th:object="${insuranceForm}"
+              th:action="${productId == null} ? @{/admin/insurance/create} : @{/admin/insurance/{id}/edit(id=${productId})}">
+            <div class="notice warning" role="alert" th:if="${#fields.hasGlobalErrors()}"><p th:each="e : ${#fields.globalErrors()}" th:text="${e}"></p></div>
+            <div class="field"><label for="name">상품명</label>
+                <input class="control" id="name" th:field="*{name}" maxlength="150" required>
+                <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p></div>
+            <div class="field"><label for="providerName">보험사</label>
+                <input class="control" id="providerName" th:field="*{providerName}" maxlength="200" required>
+                <p class="field-error" th:if="${#fields.hasErrors('providerName')}" th:errors="*{providerName}"></p></div>
+            <div class="field"><label for="planCode">플랜 코드 (선택)</label>
+                <input class="control" id="planCode" th:field="*{planCode}" maxlength="50">
+                <p class="field-error" th:if="${#fields.hasErrors('planCode')}" th:errors="*{planCode}"></p></div>
+            <div class="field"><label><input type="checkbox" th:field="*{active}"> 활성 (비활성이면 PUBLISHED여도 고객에게 보이지 않습니다)</label></div>
+            <div class="field"><label for="targetSpecies">대상 종</label>
+                <select class="control" id="targetSpecies" th:field="*{targetSpecies}" required>
+                    <option value="">선택해 주세요</option>
+                    <option th:each="s : ${speciesOptions}" th:value="${s}" th:text="${s}"></option></select>
+                <p class="field-error" th:if="${#fields.hasErrors('targetSpecies')}" th:errors="*{targetSpecies}"></p></div>
+            <div class="field"><label for="minJoinAgeMonths">최소 가입 연령(개월, 비우면 제한 없음)</label>
+                <input class="control" type="number" min="0" max="600" id="minJoinAgeMonths" th:field="*{minJoinAgeMonths}">
+                <p class="field-error" th:if="${#fields.hasErrors('minJoinAgeMonths')}" th:errors="*{minJoinAgeMonths}"></p></div>
+            <div class="field"><label for="maxJoinAgeMonths">최대 가입 연령(개월)</label>
+                <input class="control" type="number" min="0" max="600" id="maxJoinAgeMonths" th:field="*{maxJoinAgeMonths}">
+                <p class="field-error" th:if="${#fields.hasErrors('maxJoinAgeMonths')}" th:errors="*{maxJoinAgeMonths}"></p></div>
+            <div class="field"><label for="renewalLimitAgeYears">갱신 한도(세)</label>
+                <input class="control" type="number" min="0" max="50" id="renewalLimitAgeYears" th:field="*{renewalLimitAgeYears}">
+                <p class="field-error" th:if="${#fields.hasErrors('renewalLimitAgeYears')}" th:errors="*{renewalLimitAgeYears}"></p></div>
+            <div class="field"><label for="monthlyPremiumFrom">대표 월 보험료(원)</label>
+                <input class="control" type="number" min="0" step="1" id="monthlyPremiumFrom" th:field="*{monthlyPremiumFrom}">
+                <p class="field-error" th:if="${#fields.hasErrors('monthlyPremiumFrom')}" th:errors="*{monthlyPremiumFrom}"></p></div>
+            <div class="field"><label for="premiumBasis">보험료 산정 기준 (예: 3세 소형견 기준)</label>
+                <input class="control" id="premiumBasis" th:field="*{premiumBasis}" maxlength="300">
+                <p class="field-error" th:if="${#fields.hasErrors('premiumBasis')}" th:errors="*{premiumBasis}"></p></div>
+            <div class="field"><label for="coverageRatePercent">보장 비율(%)</label>
+                <input class="control" type="number" min="0" max="100" id="coverageRatePercent" th:field="*{coverageRatePercent}">
+                <p class="field-error" th:if="${#fields.hasErrors('coverageRatePercent')}" th:errors="*{coverageRatePercent}"></p></div>
+            <div class="field"><label for="deductible">자기부담금(원)</label>
+                <input class="control" type="number" min="0" step="1" id="deductible" th:field="*{deductible}">
+                <p class="field-error" th:if="${#fields.hasErrors('deductible')}" th:errors="*{deductible}"></p></div>
+            <div class="field"><label for="waitingPeriodDays">대기 기간(일)</label>
+                <input class="control" type="number" min="0" max="3650" id="waitingPeriodDays" th:field="*{waitingPeriodDays}">
+                <p class="field-error" th:if="${#fields.hasErrors('waitingPeriodDays')}" th:errors="*{waitingPeriodDays}"></p></div>
+            <div class="field"><label for="sourceUrl">출처 URL (공시 원문)</label>
+                <input class="control" type="url" id="sourceUrl" th:field="*{sourceUrl}" maxlength="500" required>
+                <p class="field-error" th:if="${#fields.hasErrors('sourceUrl')}" th:errors="*{sourceUrl}"></p></div>
+            <div class="field"><label for="sourceCheckedAt">확인일</label>
+                <input class="control" type="date" id="sourceCheckedAt" th:field="*{sourceCheckedAt}" required>
+                <p class="field-error" th:if="${#fields.hasErrors('sourceCheckedAt')}" th:errors="*{sourceCheckedAt}"></p></div>
+
+            <fieldset class="field"><legend>보장 항목 (승인하려면 1개 이상)</legend>
+                <table class="data-table"><thead class="table-heading"><tr><th>연결</th><th>항목</th><th>한도(원)</th><th>비고</th></tr></thead><tbody>
+                <tr th:each="line, st : *{coverages}">
+                    <td><input type="hidden" th:field="*{coverages[__${st.index}__].coverageItemId}">
+                        <input type="checkbox" th:field="*{coverages[__${st.index}__].selected}" th:aria-label="|${line.label} 연결|"></td>
+                    <td th:text="|${line.label} (${line.code})|"></td>
+                    <td><input class="control" type="number" min="0" step="1" th:field="*{coverages[__${st.index}__].limitAmount}">
+                        <p class="field-error" th:if="${#fields.hasErrors('coverages[__${st.index}__].limitAmount')}" th:errors="*{coverages[__${st.index}__].limitAmount}"></p></td>
+                    <td><input class="control" maxlength="300" th:field="*{coverages[__${st.index}__].note}">
+                        <p class="field-error" th:if="${#fields.hasErrors('coverages[__${st.index}__].note')}" th:errors="*{coverages[__${st.index}__].note}"></p></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(insuranceForm.coverages)}"><td colspan="4">등록된 보장 항목 카탈로그가 없습니다.</td></tr>
+                </tbody></table></fieldset>
+
+            <button class="action primary" type="submit">저장</button>
+            <a class="action secondary" th:href="${productId == null} ? @{/admin/insurance/list} : @{/admin/insurance/{id}(id=${productId})}">취소</a>
+        </form>
+    </div></div>
+</div>
+</main></body></html>
