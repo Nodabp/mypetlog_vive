@@ -173,5 +173,22 @@
       ]
     },
     "expect": {"minSentences": 2, "maxSentences": 4, "mentionAny": ["안과", "신장", "비뇨기"]}
+  },
+  {
+    "id": "health-history-patella-recent",
+    "request": {
+      "pet": {"species": "DOG", "breedName": "말티즈", "ageBand": "ADULT"},
+      "coverageNeeds": [
+        {"code": "PATELLA", "name": "슬개골 탈구", "importance": "HIGH", "reason": "품종 위험 태그: 슬개골 · 최근 24개월 진료 기록 반영"},
+        {"code": "SURGERY", "name": "수술비", "importance": "MEDIUM", "reason": "기본 보장 항목"}
+      ],
+      "products": [
+        {"name": "해든 펫 케어 A", "score": 82, "matchedCoverageCodes": ["PATELLA", "SURGERY"]}
+      ],
+      "healthHistory": [
+        {"coverageName": "슬개골 탈구", "windowMonths": 24, "recent": true}
+      ]
+    },
+    "expect": {"minSentences": 2, "maxSentences": 4, "mentionAny": ["슬개골", "진료 기록"]}
   }
 ]

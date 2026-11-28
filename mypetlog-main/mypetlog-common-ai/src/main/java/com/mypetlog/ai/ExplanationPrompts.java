@@ -47,6 +47,16 @@ final class ExplanationPrompts {
                     .append(" | 중요도: ").append(clean(n.importance()))
                     .append(" | 이유: ").append(clean(n.reason())).append('\n');
         }
+        if (!request.healthHistory().isEmpty()) {
+            sb.append("\n[진료 기록 요약]\n");
+            for (var h : request.healthHistory()) {
+                sb.append("- 최근 ").append(h.windowMonths()).append("개월 ").append(clean(h.coverageName()))
+                        .append(" 관련 진료 있음\n");
+            }
+            if (request.healthHistory().stream().anyMatch(h -> h.recent())) {
+                sb.append("- 안내: 기왕증으로 보장에서 제외될 수 있음(상품별 조건은 약관 확인 필요)\n");
+            }
+        }
         sb.append("\n[후보 상품]\n");
         if (request.products().isEmpty()) {
             sb.append("(없음)\n");

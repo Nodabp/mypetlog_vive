@@ -36,6 +36,17 @@ class ExplanationEvalTest {
     }
 
     @Test
+    void healthHistoryIsPassedOnlyAsDerivedSummary() {
+        EvalSupport.Case c = EvalSupport.loadCases().stream()
+                .filter(x -> x.id().equals("health-history-patella-recent")).findFirst().orElseThrow();
+        String message = ExplanationPrompts.userMessage(c.request());
+        assertThat(message).contains("[진료 기록 요약]").contains("최근 24개월 슬개골 탈구 관련 진료 있음")
+                .contains("기왕증으로 보장에서 제외될 수 있음");
+        assertThat(ExplanationPrompts.userMessage(EvalSupport.sample())).doesNotContain("진료 기록 요약");
+        assertThat(FallbackRecommendationExplainer.fallbackText(c.request())).contains("진료 기록").contains("기왕증");
+    }
+
+    @Test
     void promptCarriesDataAndNoPersonalFields() {
         String message = ExplanationPrompts.userMessage(EvalSupport.sample());
         assertThat(message).contains("말티즈").contains("PATELLA").contains("해든 펫 케어 A").contains("점수: 82");
