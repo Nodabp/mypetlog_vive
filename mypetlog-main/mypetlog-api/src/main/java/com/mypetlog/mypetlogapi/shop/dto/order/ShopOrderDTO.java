@@ -21,5 +21,10 @@ public class ShopOrderDTO {
     private LocalDateTime createdAt;
     private Address shippingAddress;
     private String deliveryMemo;
+    // 배송 정보(V9). 발송 전에는 모두 null이다.
+    private String courier;
+    private String trackingNumber;
+    private LocalDateTime shippedAt;
+    private LocalDateTime deliveredAt;
     private List<ShopOrderItemDTO> items; // 주문 상품 리스트
 }

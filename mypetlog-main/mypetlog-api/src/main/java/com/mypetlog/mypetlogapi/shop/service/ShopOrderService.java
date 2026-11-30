@@ -144,6 +144,10 @@ public class ShopOrderService {
                 .receiverPhone(order.getReceiverPhone())
                 .shippingAddress(order.getShippingAddress())
                 .deliveryMemo(order.getDeliveryMemo())
+                .courier(order.getCourier())
+                .trackingNumber(order.getTrackingNumber())
+                .shippedAt(order.getShippedAt())
+                .deliveredAt(order.getDeliveredAt())
                 .items(itemDTOs)
                 .build();
     }
