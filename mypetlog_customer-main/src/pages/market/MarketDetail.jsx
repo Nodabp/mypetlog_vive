@@ -5,6 +5,8 @@ import {Link, useLocation, useNavigate, useParams} from 'react-router-dom';
 import {useUserStore} from '../../hooks/store/useUserStore.js';
 import * as api from '../../api/marketApi/marketApi.js';
 import {PRODUCT_STATUS, won} from './marketFormat.js';
+import {openMarketChatRoom} from '../../api/marketApi/marketChatApi.js';
+import {chatErrorMessage} from './chatModel.js';
 
 const button = 'rounded-lg border border-gray-300 px-4 py-2 hover:bg-[var(--pg-soft)] disabled:opacity-50';
 export default function MarketDetail() {
@@ -35,6 +37,8 @@ function MarketDetailContent({id, user}) {
     const [photoError, setPhotoError] = useState('');
     const [commentError, setCommentError] = useState('');
     const [favoriteError, setFavoriteError] = useState('');
+    const [chatError, setChatError] = useState('');
+    const [chatBusy, setChatBusy] = useState(false);
     const lock = useRef(false);
     const own = user?.id && Number(user.id) === Number(product?.sellerId);
     useEffect(() => {
@@ -65,6 +69,14 @@ function MarketDetailContent({id, user}) {
         catch (reason) { setError(api.marketError(reason)); }
         finally { lock.current = false; setBusy(false); }
     };
+    const openChat = async () => {
+        if (!user?.id) { navigate('/login', {state: {from: location.pathname}}); return; }
+        if (chatBusy) return;
+        setChatBusy(true); setChatError('');
+        try { const room = await openMarketChatRoom(id); navigate('/market/chats/' + encodeURIComponent(room.roomCode)); }
+        catch (reason) { setChatError(chatErrorMessage(reason, 'open')); setChatBusy(false); }
+    };
+    const chatButton = !own && <div><button type="button" disabled={chatBusy} className={button + ' bg-[var(--pg-primary)] text-[var(--pg-on-primary)] border-[var(--pg-primary)] hover:bg-[var(--pg-primary)]'} onClick={openChat}>{chatBusy ? '채팅방 여는 중…' : '채팅하기'}</button>{chatError && <p role="alert" className="text-sm text-red-800 mt-2">{chatError}</p>}</div>;
     const confirm = () => {
         if (pending.type === 'request') return act(async () => { await api.requestMarketTrade(id, note.trim()); navigate('/market?view=buying&page=1'); }, '거래를 요청했습니다.');
         if (pending.type === 'product') return act(async () => { await api.deleteMarketProduct(id); navigate('/market?view=mine&page=1'); }, '판매글을 삭제했습니다.');
@@ -96,10 +108,11 @@ function MarketDetailContent({id, user}) {
             <p className="whitespace-pre-wrap break-words leading-relaxed py-4 border-y border-gray-200">{product.description || '등록된 설명이 없습니다.'}</p>
             <p className="text-sm text-gray-500 mt-3">상품 상태: {{NEW: '새 상품', LIKE_NEW: '거의 새 상품', USED: '사용한 상품'}[product.conditionGrade] || '미입력'} · 판매자와 직접 거래하며 앱 결제를 진행하지 않습니다.</p>
             {user?.id ? <div className="mt-6 space-y-4">
+                {chatButton}
                 {!own && <>{partialError(favoriteError)}<button disabled={busy || favorite === null} className={button} aria-pressed={favorite ?? undefined} onClick={() => act(() => api.setMarketFavorite(id, !favorite), favorite ? '찜을 취소했습니다.' : '찜했습니다.')}>{favorite === null ? '찜 상태 확인 필요' : favorite ? '찜 취소' : '찜하기'}</button></>}
                 {!own && product.status === 'ACTIVE' && <section className="p-5 rounded-xl bg-[var(--pg-soft)]"><h2 className="font-bold">직거래 요청</h2><label className="block text-sm mt-3">판매자에게 남길 말<textarea maxLength={400} rows={3} value={note} onChange={event => setNote(event.target.value)} className="w-full border border-gray-300 rounded-lg p-3 bg-white mt-2"/></label><button disabled={busy} className={button + ' mt-3'} onClick={() => setPending({type: 'request', label: '이 상품의 직거래를 요청'})}>거래 요청</button><p className="text-sm text-gray-600 mt-3">판매자가 예약을 확정합니다. 내 구매 요청에서 취소할 수 있습니다.</p></section>}
                 {own && <section className="border border-gray-200 rounded-xl p-5"><h2 className="font-bold">상품 사진 관리</h2><div className="mt-3"><PhotoPicker files={files} onChange={setFiles} disabled={busy} label="추가할 사진"/></div><div className="flex flex-wrap gap-2 mt-4"><button disabled={busy || files.length === 0} className={button} onClick={() => act(async () => { await api.uploadMarketImages(id, files); setFiles([]); }, '사진을 추가했습니다.')}>선택한 사진 추가</button>{images.length > 0 && <button disabled={busy} className={button} onClick={() => setPending({type: 'images', label: '상품 사진 전체를 삭제'})}>사진 전체 삭제</button>}</div></section>}
-            </div> : <p className="mt-6"><Link className="text-[var(--pg-primary)] underline" to="/login">로그인</Link> 후 찜·거래 요청·댓글을 이용할 수 있습니다.</p>}
+            </div> : <div className="mt-6 space-y-3">{chatButton}<p><Link className="text-[var(--pg-primary)] underline" to="/login" state={{from: location.pathname}}>로그인</Link> 후 찜·채팅·거래 요청·댓글을 이용할 수 있습니다.</p></div>}
             <section className="mt-10"><h2 className="text-xl font-bold">{comments ? `댓글 ${comments.totalElements}개` : '댓글'}</h2>
                 {partialError(commentError)}
                 {user?.id && <form onSubmit={sendComment} className="my-5"><label className="block">댓글 작성<textarea required maxLength={1000} rows={3} value={content} onChange={event => setContent(event.target.value)} className="w-full border border-gray-300 rounded-lg p-3 mt-2"/></label><button disabled={busy || !content.trim()} className={button + ' mt-2'}>댓글 등록</button></form>}

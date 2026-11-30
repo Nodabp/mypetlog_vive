@@ -2,6 +2,8 @@ import { createBrowserRouter } from "react-router-dom";
 import Market from "../pages/market/Market.jsx";
 import MarketDetail from "../pages/market/MarketDetail.jsx";
 import MarketForm from "../pages/market/MarketForm.jsx";
+import MarketChatList from "../pages/market/MarketChatList.jsx";
+import MarketChatRoom from "../pages/market/MarketChatRoom.jsx";
 import Layout from "../components/common/Layout.jsx";
 import RouteScrollRestoration from "../components/common/RouteScrollRestoration.jsx";
 import Home from "../pages/home/Home.jsx";
@@ -51,6 +53,8 @@ const router = createBrowserRouter([
 
             { path: "/market", element: <Market /> },
             { path: "/market/new", element: <MarketForm /> },
+            { path: "/market/chats", element: <MarketChatList /> },
+            { path: "/market/chats/:roomCode", element: <MarketChatRoom /> },
             { path: "/market/:id", element: <MarketDetail /> },
             { path: "/market/:id/edit", element: <MarketForm /> },
             { path: "/shop", element: <Shop />},
