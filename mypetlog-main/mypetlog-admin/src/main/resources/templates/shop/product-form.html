@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 쇼핑 상품 등록·수정</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section">
+    <h2 th:text="${productId == null ? '쇼핑 상품 등록' : '쇼핑 상품 수정'}">쇼핑 상품 등록</h2>
+    <div class="notice" th:if="${productId != null}">재고는 상품 상세의 재고 조정에서만 바꿉니다. 옵션은 삭제하지 않고 비활성으로 바꿉니다.</div>
+    <div class="notice warning" role="alert" th:if="${fieldErrors}"><p th:each="e : ${fieldErrors.values()}" th:text="${e}"></p></div>
+    <div class="panel"><div class="panel-body">
+        <form method="post" th:object="${productForm}"
+              th:action="${productId == null} ? @{/admin/shop/products/new} : @{/admin/shop/products/{id}/edit(id=${productId})}">
+            <div class="field"><label for="name">상품명</label>
+                <input class="control" id="name" th:field="*{name}" maxlength="150" required></div>
+            <div class="field"><label for="description">설명 (선택)</label>
+                <textarea class="control" id="description" th:field="*{description}" maxlength="4000" rows="5"></textarea></div>
+            <div class="field"><label for="price">가격(원)</label>
+                <input class="control" type="number" min="0" max="100000000" step="1" id="price" th:field="*{price}" required></div>
+            <div class="field"><label for="categoryId">카테고리</label>
+                <select class="control" id="categoryId" th:field="*{categoryId}" required>
+                    <option value="">선택해 주세요</option>
+                    <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option></select></div>
+            <div class="field"><label for="vendorId">판매 업체 (승인된 쇼핑 업체)</label>
+                <select class="control" id="vendorId" th:field="*{vendorId}" required>
+                    <option value="">선택해 주세요</option>
+                    <option th:each="v : ${vendors}" th:value="${v.id}" th:text="${v.name}"></option></select></div>
+            <div class="field" th:if="${productId == null}"><label for="initialStock">초기 재고</label>
+                <input class="control" type="number" min="0" max="100000" step="1" id="initialStock" th:field="*{initialStock}" required></div>
+            <div class="field"><label><input type="checkbox" th:field="*{active}"> 판매 중 (끄면 새 결제가 막힙니다)</label></div>
+            <fieldset class="field"><legend>옵션 (이름이 비어 있는 새 행은 무시합니다)</legend>
+                <table class="data-table no-bottom">
+                    <thead class="table-heading"><tr><th>옵션 이름</th><th>추가 금액(원)</th><th>사용</th></tr></thead>
+                    <tbody>
+                    <tr th:each="o, s : *{options}">
+                        <td><input type="hidden" th:field="*{options[__${s.index}__].id}">
+                            <input class="control" th:field="*{options[__${s.index}__].name}" maxlength="100" aria-label="옵션 이름"></td>
+                        <td><input class="control" type="number" min="0" max="10000000" step="1" th:field="*{options[__${s.index}__].priceDiff}" aria-label="추가 금액"></td>
+                        <td><input type="checkbox" th:field="*{options[__${s.index}__].active}" aria-label="옵션 사용"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </fieldset>
+            <button class="action primary" type="submit">저장</button>
+            <a class="action secondary" th:href="${productId == null} ? @{/admin/shop/products} : @{/admin/shop/products/{id}(id=${productId})}">취소</a>
+        </form>
+    </div></div>
+    <p class="muted">상품 이미지는 아직 이 화면에서 등록하지 않습니다(후속 작업).</p>
+</div>
+</main></body></html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 쇼핑 상품 상세</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section space-top">
+    <div class="notice success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="row spread align-center space-bottom">
+        <h2 class="no-bottom" th:text="${product.name}">상품명</h2>
+        <div>
+            <a class="action secondary" th:href="@{/admin/shop/products}">목록</a>
+            <a class="action secondary" th:href="@{/admin/shop/products/{id}/edit(id=${product.id})}">수정</a>
+            <form class="inline" method="post" th:action="@{/admin/shop/products/{id}/active(id=${product.id})}"
+                  onsubmit="return confirm('판매 상태를 바꿀까요? 판매 중지는 새 결제만 막고 진행 중인 결제에는 영향이 없습니다.');">
+                <input type="hidden" name="active" th:value="${!product.active}">
+                <button class="action" th:classappend="${product.active} ? 'destructive' : 'primary'" type="submit"
+                        th:text="${product.active} ? '판매 중지' : '판매 재개'">판매 중지</button></form>
+        </div>
+    </div>
+    <div class="panel"><div class="panel-body">
+        <dl>
+            <dt>판매</dt><dd th:text="${product.active} ? '판매 중' : '판매 중지'"></dd>
+            <dt>카테고리</dt><dd th:text="${product.category}"></dd>
+            <dt>업체</dt><dd th:text="${product.vendor}"></dd>
+            <dt>가격</dt><dd th:text="|${#numbers.formatInteger(product.price, 1, 'COMMA')}원|"></dd>
+            <dt>현재 재고</dt><dd th:text="${product.stock}"></dd>
+            <dt>설명</dt><dd th:text="${product.description} ?: '-'"></dd>
+        </dl>
+    </div></div>
+
+    <h3>재고 조정</h3>
+    <form class="panel" method="post" th:action="@{/admin/shop/products/{id}/stock(id=${product.id})}" th:object="${stockAdjustForm}">
+        <div class="panel-body row align-center">
+            <select class="control" th:field="*{reason}" required aria-label="조정 사유">
+                <option value="RESTOCK">입고 (+)</option>
+                <option value="AUDIT">실사 보정 (±)</option>
+                <option value="DAMAGE">파손·분실 (−)</option>
+            </select>
+            <input class="control" type="number" th:field="*{delta}" min="-100000" max="100000" step="1" required aria-label="증감 수량" placeholder="예: 10 또는 -3">
+            <button class="action primary" type="submit">조정</button>
+        </div>
+        <p class="muted">결과 재고가 0보다 작아지면 거부합니다. 결제 중인 주문의 재고 예약 기록은 바뀌지 않습니다.</p>
+    </form>
+
+    <h3>옵션</h3>
+    <table class="data-table no-bottom"><thead class="table-heading"><tr><th>이름</th><th>추가 금액</th><th>사용</th></tr></thead><tbody>
+        <tr th:each="o : ${product.options}"><td th:text="${o.name}"></td>
+            <td th:text="|${#numbers.formatInteger(o.priceDiff, 1, 'COMMA')}원|"></td><td th:text="${o.active} ? '사용' : '중지'"></td></tr>
+        <tr th:if="${#lists.isEmpty(product.options)}"><td colspan="3" class="center">옵션이 없습니다.</td></tr>
+    </tbody></table>
+
+    <h3>최근 재고 기록 (20건)</h3>
+    <table class="data-table no-bottom"><thead class="table-heading"><tr><th>시각</th><th>증감</th><th>사유</th><th>처리자</th></tr></thead><tbody>
+        <tr th:each="h : ${product.stockHistory}"><td th:text="${#temporals.format(h.at, 'yyyy-MM-dd HH:mm')}"></td>
+            <td th:text="${h.change > 0} ? |+${h.change}| : ${h.change}"></td><td th:text="${h.reason}"></td><td th:text="${h.changedBy}"></td></tr>
+        <tr th:if="${#lists.isEmpty(product.stockHistory)}"><td colspan="4" class="center">기록이 없습니다.</td></tr>
+    </tbody></table>
+
+    <h3>관리자 작업 기록</h3>
+    <ul><li th:each="l : ${logs}" th:text="|${#temporals.format(l.at, 'yyyy-MM-dd HH:mm')} ${l.admin}: ${l.description}|"></li>
+        <li th:if="${#lists.isEmpty(logs)}">기록이 없습니다.</li></ul>
+</div>
+</main></body></html>

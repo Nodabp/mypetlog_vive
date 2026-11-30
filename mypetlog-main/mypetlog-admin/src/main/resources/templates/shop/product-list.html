@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 쇼핑 상품 관리</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section space-top">
+    <div class="notice success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="row spread align-center space-bottom">
+        <h2 class="no-bottom">쇼핑 상품</h2>
+        <a class="action primary" th:href="@{/admin/shop/products/new}">상품 등록</a>
+    </div>
+    <form method="get" th:action="@{/admin/shop/products}" class="row align-center space-bottom">
+        <input class="control" type="search" name="q" th:value="${q}" placeholder="상품명" aria-label="상품명 검색">
+        <select class="control" name="categoryId" aria-label="카테고리">
+            <option value="">전체 카테고리</option>
+            <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}" th:selected="${c.id == categoryId}"></option>
+        </select>
+        <select class="control" name="active" aria-label="판매 여부">
+            <option value="" th:selected="${active == null}">판매 전체</option>
+            <option value="true" th:selected="${active == true}">판매 중</option>
+            <option value="false" th:selected="${active == false}">판매 중지</option>
+        </select>
+        <select class="control" name="sort" aria-label="정렬">
+            <option value="RECENT" th:selected="${sort.name() == 'RECENT'}">최근 등록순</option>
+            <option value="LOW_STOCK" th:selected="${sort.name() == 'LOW_STOCK'}">재고 적은 순</option>
+        </select>
+        <button class="action secondary" type="submit">검색</button>
+    </form>
+    <div class="panel"><div class="panel-body flush">
+        <table class="data-table interactive-table no-bottom">
+            <thead class="table-heading"><tr><th>ID</th><th>상품명</th><th>카테고리</th><th>업체</th><th>가격</th><th>재고</th><th>판매</th></tr></thead>
+            <tbody>
+            <tr th:each="row : ${page.content}">
+                <td th:text="${row.id}"></td>
+                <td><a th:href="@{/admin/shop/products/{id}(id=${row.id})}" th:text="${row.name}"></a></td>
+                <td th:text="${row.category}"></td>
+                <td th:text="${row.vendor}"></td>
+                <td th:text="|${#numbers.formatInteger(row.price, 1, 'COMMA')}원|"></td>
+                <td><span th:text="${row.stock}"></span> <strong th:if="${row.lowStock}" th:text="|부족(${lowStock} 이하)|"></strong></td>
+                <td th:text="${row.active} ? '판매 중' : '중지'"></td>
+            </tr>
+            <tr th:if="${page.empty}"><td colspan="7" class="center">조건에 맞는 상품이 없습니다.</td></tr>
+            </tbody>
+        </table>
+    </div></div>
+    <nav th:if="${page.totalPages > 1}" class="space-top" aria-label="페이지">
+        <a class="action compact secondary" th:if="${page.hasPrevious()}" th:href="@{/admin/shop/products(q=${q},categoryId=${categoryId},active=${active},sort=${sort},page=${page.number - 1})}">이전</a>
+        <span th:text="|${page.number + 1} / ${page.totalPages}|"></span>
+        <a class="action compact secondary" th:if="${page.hasNext()}" th:href="@{/admin/shop/products(q=${q},categoryId=${categoryId},active=${active},sort=${sort},page=${page.number + 1})}">다음</a>
+    </nav>
+</div>
+</main></body></html>

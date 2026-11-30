@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 관리자 작업 기록</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section space-top">
+    <h2>관리자 작업 기록</h2>
+    <div class="panel"><div class="panel-body flush">
+        <table class="data-table no-bottom">
+            <thead class="table-heading"><tr><th>시각</th><th>관리자</th><th>작업</th><th>대상</th><th>내용</th></tr></thead>
+            <tbody>
+            <tr th:each="l : ${page.content}">
+                <td th:text="${#temporals.format(l.at, 'yyyy-MM-dd HH:mm:ss')}"></td>
+                <td th:text="${l.admin}"></td>
+                <td th:text="${l.action}"></td>
+                <td>
+                    <a th:if="${l.target == 'shop_orders'}" th:href="@{/admin/shop/orders/{id}(id=${l.targetId})}" th:text="|주문 ${l.targetId}|"></a>
+                    <a th:if="${l.target == 'shop_products'}" th:href="@{/admin/shop/products/{id}(id=${l.targetId})}" th:text="|상품 ${l.targetId}|"></a>
+                    <span th:unless="${l.target == 'shop_orders' or l.target == 'shop_products'}" th:text="|${l.target} ${l.targetId}|"></span>
+                </td>
+                <td th:text="${l.description}"></td>
+            </tr>
+            <tr th:if="${page.empty}"><td colspan="5" class="center">기록이 없습니다.</td></tr>
+            </tbody>
+        </table>
+    </div></div>
+    <nav th:if="${page.totalPages > 1}" class="space-top" aria-label="페이지">
+        <a class="action compact secondary" th:if="${page.hasPrevious()}" th:href="@{/admin/action-logs(page=${page.number - 1})}">이전</a>
+        <span th:text="|${page.number + 1} / ${page.totalPages}|"></span>
+        <a class="action compact secondary" th:if="${page.hasNext()}" th:href="@{/admin/action-logs(page=${page.number + 1})}">다음</a>
+    </nav>
+</div>
+</main></body></html>

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 쇼핑 운영 안내</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content"><div class="section">
+    <h2>요청을 처리할 수 없습니다</h2>
+    <p class="muted" th:text="${errorStatus}"></p>
+    <p role="alert" th:text="${errorMessage}"></p>
+    <a class="action secondary" href="javascript:history.back()">이전 화면으로</a>
+    <a class="action primary" th:href="@{/admin/shop/orders}">주문 목록</a>
+    <a class="action primary" th:href="@{/admin/shop/products}">상품 목록</a>
+</div></main></body></html>

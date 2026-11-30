@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 쇼핑 주문 관리</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section space-top">
+    <h2>쇼핑 주문</h2>
+    <form method="get" th:action="@{/admin/shop/orders}" class="row align-center space-bottom">
+        <select class="control" name="status" aria-label="주문 상태">
+            <option value="">전체 상태</option>
+            <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}" th:selected="${filter.status == s}"></option>
+        </select>
+        <input class="control" type="date" name="from" th:value="${filter.from}" aria-label="시작일">
+        <input class="control" type="date" name="to" th:value="${filter.to}" aria-label="종료일">
+        <input class="control" name="orderId" th:value="${filter.orderId}" placeholder="주문번호" aria-label="주문번호">
+        <input class="control" name="receiverName" th:value="${filter.receiverName}" placeholder="수령인(정확히)" aria-label="수령인">
+        <button class="action secondary" type="submit">검색</button>
+    </form>
+    <div class="panel"><div class="panel-body flush">
+        <table class="data-table interactive-table no-bottom">
+            <thead class="table-heading"><tr><th>주문번호</th><th>주문일</th><th>주문자</th><th>수령인</th><th>상태</th><th>결제 금액</th><th>확인 필요</th></tr></thead>
+            <tbody>
+            <tr th:each="row : ${page.content}">
+                <td><a th:href="@{/admin/shop/orders/{id}(id=${row.id})}" th:text="${row.id}"></a></td>
+                <td th:text="${#temporals.format(row.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                <td th:text="${row.buyer}"></td>
+                <td th:text="${row.receiverName} ?: '-'"></td>
+                <td th:text="${row.status}"></td>
+                <td th:text="|${#numbers.formatInteger(row.total, 1, 'COMMA')}원|"></td>
+                <td><span th:if="${row.paymentState}" th:text="|결제 ${row.paymentState}|"></span>
+                    <span th:if="${row.cancellationState}" th:text="|취소 ${row.cancellationState}|"></span></td>
+            </tr>
+            <tr th:if="${page.empty}"><td colspan="7" class="center">조건에 맞는 주문이 없습니다.</td></tr>
+            </tbody>
+        </table>
+    </div></div>
+    <nav th:if="${page.totalPages > 1}" class="space-top" aria-label="페이지">
+        <a class="action compact secondary" th:if="${page.hasPrevious()}" th:href="@{/admin/shop/orders(status=${filter.status},from=${filter.from},to=${filter.to},orderId=${filter.orderId},receiverName=${filter.receiverName},page=${page.number - 1})}">이전</a>
+        <span th:text="|${page.number + 1} / ${page.totalPages}|"></span>
+        <a class="action compact secondary" th:if="${page.hasNext()}" th:href="@{/admin/shop/orders(status=${filter.status},from=${filter.from},to=${filter.to},orderId=${filter.orderId},receiverName=${filter.receiverName},page=${page.number + 1})}">다음</a>
+    </nav>
+</div>
+</main></body></html>
