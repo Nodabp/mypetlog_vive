@@ -36,7 +36,8 @@ class LocalShopApprovalIntegrationTest {
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired TossConfirmService service;
-    @Autowired ShopOrderItemService orderService;
+    @Autowired ShopOrderCancellationService orderService;
+    @Autowired TossCallGuard guard;
     @Autowired MockMvc mvc;
     @MockitoBean PaymentConfirmationGateway gateway;
     @MockitoSpyBean ShopPointService points;
@@ -55,6 +56,7 @@ class LocalShopApprovalIntegrationTest {
 
     @BeforeEach void fixture() throws Exception {
         clearInvocations(webClientBuilder);
+        for(var call:TossCallGuard.Call.values())guard.breaker(call).reset();
         when(paymentClock.millis()).thenAnswer(call->now.get());
         tx=new TransactionTemplate(transactionManager);email="approval-"+UUID.randomUUID()+"@example.invalid";
         tx.executeWithoutResult(status->{
@@ -78,7 +80,7 @@ class LocalShopApprovalIntegrationTest {
         if(tx==null || userId==null)return;
         tx.executeWithoutResult(status->{
             var ids=new ArrayList<>(additionalOrders);ids.add(orderId);
-            for(String entity:List.of("ShopPaymentLog","ShopOrderItem"))
+            for(String entity:List.of("ShopPaymentCancellation","ShopPaymentLog","ShopOrderItem"))
                 em.createQuery("delete from "+entity+" e where e.order.id in :ids").setParameter("ids",ids).executeUpdate();
             em.createQuery("delete from ShopStockHistory h where h.product.id=:id").setParameter("id",productId).executeUpdate();
             em.createQuery("delete from ShopPointHistory h where h.user.id=:id").setParameter("id",userId).executeUpdate();
@@ -162,7 +164,7 @@ class LocalShopApprovalIntegrationTest {
         assertSettled(98,7,1);verify(gateway,times(1)).confirm(any());verify(gateway,times(1)).lookup(key);verifyNoInteractions(webClientBuilder);
     }
     @Test void freshFacadeRecoversDurablePendingAttemptAfterLeaseExpires() throws Exception {
-        prepared();var restarted=new TossConfirmService(ledger,gateway);
+        prepared();var restarted=new TossConfirmService(ledger,gateway,guard);
         assertEquals(ErrorCode.PAYMENT_PROCESSING,assertThrows(CustomException.class,()->restarted.confirmPayment(key,providerId(),150)).getErrorCode());
         expire();assertEquals(200,restarted.reconcile(orderId).status());assertSettled(98,7,1);
         verify(gateway,never()).confirm(any());verify(gateway,times(1)).lookup(key);
@@ -192,7 +194,7 @@ class LocalShopApprovalIntegrationTest {
     @Test void reviewMarkerFailureStillLeavesRecoverableDurablePendingAttempt() throws Exception {
         when(gateway.confirm(any())).thenThrow(new java.io.IOException());doThrow(new IllegalStateException("Synthetic DB failure")).when(ledger).markReview(any());
         assertThrows(CustomException.class,this::confirm);assertEquals(PaymentApprovalLedger.PENDING,attemptState());assertData(98,0,1,0,1);
-        reset(ledger);expire();new TossConfirmService(ledger,gateway).reconcile(orderId);assertSettled(98,7,1);
+        reset(ledger);expire();new TossConfirmService(ledger,gateway,guard).reconcile(orderId);assertSettled(98,7,1);
     }
     @Test void changedOrderSnapshotBlocksLookupAndAutomaticRecovery() throws Exception {
         prepared();expire();tx.executeWithoutResult(status->em.find(ShopOrder.class,orderId).setTotalAmount(new Money(new BigDecimal("151"),"KRW")));
@@ -233,5 +235,110 @@ class LocalShopApprovalIntegrationTest {
         try {var first=executor.submit(this::confirm);assertTrue(entered.await(10,TimeUnit.SECONDS));var other=executor.submit(()->service.confirmPayment("second-key","mypetlog1234567890_"+second,150));release.countDown();assertEquals(200,first.get(20,TimeUnit.SECONDS).status());var error=assertThrows(ExecutionException.class,()->other.get(20,TimeUnit.SECONDS));assertInstanceOf(CustomException.class,error.getCause());}
         finally{release.countDown();executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
         assertSettled(1,7,1);verify(gateway,times(1)).confirm(any());
+    }
+
+    // ---- Paid cancellation (design section 4): T1 commit -> provider outside a transaction -> T3 apply ----
+    JSONObject canceled(){var body=receipt();body.put("status","CANCELED");body.put("balanceAmount",0);return body;}
+    void paid(){assertEquals(200,confirm().status());assertSettled(98,7,1);}
+    ShopPaymentCancellation cancellation(){return tx.execute(status->em.createQuery("select c from ShopPaymentCancellation c where c.order.id=:id",ShopPaymentCancellation.class).setParameter("id",orderId).getResultStream().findFirst().orElse(null));}
+    ShopOrder.Status orderState(){return tx.execute(status->em.find(ShopOrder.class,orderId).getStatus());}
+    void assertRefunded(){assertEquals(ShopOrder.Status.REFUNDED,orderState());assertData(100,0,2,2,2);assertEquals(ShopPaymentCancellation.Status.SUCCEEDED,cancellation().getStatus());}
+    void assertStillPaid(){assertEquals(ShopOrder.Status.PAID,orderState());assertSettled(98,7,1);}
+    ErrorCode cancelError(){return assertThrows(CustomException.class,()->orderService.cancelOrder(orderId)).getErrorCode();}
+    void setLease(java.time.LocalDateTime until){tx.executeWithoutResult(status->{var row=em.createQuery("select c from ShopPaymentCancellation c where c.order.id=:id",ShopPaymentCancellation.class).setParameter("id",orderId).getSingleResult();row.setStatus(ShopPaymentCancellation.Status.PROCESSING);row.setLeaseUntil(until);});}
+
+    @Test void paidCancellationCommitsLedgerBeforeProviderAndRestoresOnce() throws Exception {
+        paid();
+        when(gateway.cancel(eq(key),anyString(),anyString())).thenAnswer(call->{
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            var row=cancellation();assertEquals(ShopPaymentCancellation.Status.PROCESSING,row.getStatus());assertEquals(row.getIdempotencyKey(),call.getArgument(1));
+            assertEquals(150L,row.getAmount());assertStillPaid();
+            return new PaymentConfirmationGateway.Result(200,canceled());
+        });
+        for(int i=0;i<2;i++)mvc.perform(post("/api/order/items/"+providerId()+"/cancel").with(user(email).roles("USER"))).andExpect(status().isOk());
+        assertRefunded();verify(gateway,times(1)).cancel(eq(key),anyString(),anyString());verify(gateway,never()).lookup(anyString());
+        tx.executeWithoutResult(status->{var log=em.createQuery("select p from ShopPaymentLog p where p.order.id=:id and p.status='REFUNDED'",ShopPaymentLog.class).setParameter("id",orderId).getSingleResult();assertFalse(log.getRawPayload().contains("privateProviderField"));});
+    }
+    @Test void cancelTimeoutLeavesReviewThenLookupReconciliationRefunds() throws Exception {
+        paid();when(gateway.cancel(anyString(),anyString(),anyString())).thenThrow(new java.io.IOException("Synthetic response loss"));
+        mvc.perform(post("/api/order/items/"+providerId()+"/cancel").with(user(email).roles("USER"))).andExpect(status().isConflict());
+        assertEquals(ShopPaymentCancellation.Status.REVIEW,cancellation().getStatus());assertStillPaid();
+        assertEquals(ErrorCode.CANCELLATION_REVIEW_REQUIRED,cancelError());verify(gateway,times(1)).cancel(anyString(),anyString(),anyString());
+        when(gateway.lookup(key)).thenReturn(new PaymentConfirmationGateway.Result(200,canceled()));
+        orderService.reconcile(orderId);assertRefunded();assertEquals(2,cancellation().getAttempts());
+        verify(gateway,times(1)).cancel(anyString(),anyString(),anyString());
+    }
+    @Test void localApplyFailureAfterProviderRefundIsReappliedByReconciliation() throws Exception {
+        paid();when(gateway.cancel(anyString(),anyString(),anyString())).thenReturn(new PaymentConfirmationGateway.Result(200,canceled()));
+        doThrow(new IllegalStateException("Synthetic local failure")).doCallRealMethod().when(points).refundOrderPoints(any());
+        assertEquals(ErrorCode.CANCELLATION_REVIEW_REQUIRED,cancelError());
+        assertEquals(ShopPaymentCancellation.Status.REVIEW,cancellation().getStatus());assertStillPaid();
+        when(gateway.lookup(key)).thenReturn(new PaymentConfirmationGateway.Result(200,canceled()));
+        orderService.reconcile(orderId);assertRefunded();verify(gateway,times(1)).cancel(anyString(),anyString(),anyString());
+    }
+    @Test void processingRowIsReconcilableOnlyAfterItsLeaseEnds() throws Exception {
+        paid();when(gateway.cancel(anyString(),anyString(),anyString())).thenThrow(new java.io.IOException("Synthetic"));
+        assertEquals(ErrorCode.CANCELLATION_REVIEW_REQUIRED,cancelError());
+        // Simulates a crash after T1 (no review marker): the row stays PROCESSING until its lease ends.
+        setLease(java.time.LocalDateTime.now().plusMinutes(5));
+        assertEquals(ErrorCode.REFUND_PROCESSING,assertThrows(CustomException.class,()->orderService.reconcile(orderId)).getErrorCode());
+        assertEquals(ErrorCode.REFUND_PROCESSING,cancelError());
+        setLease(java.time.LocalDateTime.now().minusSeconds(1));
+        when(gateway.lookup(key)).thenReturn(new PaymentConfirmationGateway.Result(200,canceled()));
+        orderService.reconcile(orderId);assertRefunded();
+    }
+    @Test void concurrentDoubleCancellationContactsProviderOnce() throws Exception {
+        paid();var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
+        when(gateway.cancel(anyString(),anyString(),anyString())).thenAnswer(call->{entered.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IllegalStateException("Synthetic wait timed out");return new PaymentConfirmationGateway.Result(200,canceled());});
+        var executor=Executors.newFixedThreadPool(2);
+        try {var first=executor.submit(()->{orderService.cancelOrder(orderId);return null;});assertTrue(entered.await(10,TimeUnit.SECONDS));
+            var second=executor.submit(()->{orderService.cancelOrder(orderId);return null;});var error=assertThrows(ExecutionException.class,()->second.get(10,TimeUnit.SECONDS));
+            assertEquals(ErrorCode.REFUND_PROCESSING,((CustomException)error.getCause()).getErrorCode());release.countDown();first.get(20,TimeUnit.SECONDS);}
+        finally {release.countDown();executor.shutdownNow();assertTrue(executor.awaitTermination(10,TimeUnit.SECONDS));}
+        assertRefunded();verify(gateway,times(1)).cancel(anyString(),anyString(),anyString());
+    }
+    @Test void duplicateLedgerRowIsRejectedByUniqueOrder() throws Exception {
+        paid();when(gateway.cancel(anyString(),anyString(),anyString())).thenThrow(new java.io.IOException("Synthetic"));
+        assertEquals(ErrorCode.CANCELLATION_REVIEW_REQUIRED,cancelError());
+        var violation=assertThrows(org.hibernate.exception.ConstraintViolationException.class,()->tx.executeWithoutResult(status->{
+            em.persist(ShopPaymentCancellation.builder().order(em.find(ShopOrder.class,orderId)).requesterType(ShopPaymentCancellation.Requester.CUSTOMER)
+                    .requestedBy(em.find(Users.class,userId)).reason("duplicate").amount(150L).paymentKey(key).status(ShopPaymentCancellation.Status.PROCESSING)
+                    .claimToken(UUID.randomUUID().toString()).leaseUntil(java.time.LocalDateTime.now()).idempotencyKey(UUID.randomUUID().toString()).attempts(1).build());
+            em.flush();}));
+        assertTrue(violation.getConstraintName().endsWith("uq_payment_cancellation_order"));
+    }
+    @Test void insufficientRewardBalanceIsRejectedBeforeProvider() throws Exception {
+        paid();tx.executeWithoutResult(status->em.find(ShopPoint.class,pointId).setBalance(0L));
+        assertEquals(ErrorCode.REFUND_REVIEW_REQUIRED,cancelError());
+        assertNull(cancellation());assertEquals(ShopOrder.Status.PAID,orderState());verify(gateway,never()).cancel(anyString(),anyString(),anyString());
+    }
+    @Test void openCircuitRejectsPaidCancellationBeforeLedger() throws Exception {
+        paid();guard.breaker(TossCallGuard.Call.CANCEL).transitionToOpenState();
+        assertEquals(ErrorCode.PAYMENT_PROVIDER_UNAVAILABLE,cancelError());
+        assertNull(cancellation());assertStillPaid();verify(gateway,never()).cancel(anyString(),anyString(),anyString());
+    }
+    @Test void openCircuitStillAllowsUnpaidCancellation() {
+        guard.breaker(TossCallGuard.Call.CANCEL).transitionToOpenState();
+        orderService.cancelOrder(orderId);assertEquals(ShopOrder.Status.CANCELED,orderState());assertNull(cancellation());
+    }
+    @Test void providerRefusalWithPaymentStillDoneFailsWithoutRetry() throws Exception {
+        paid();var refusal=new JSONObject();refusal.put("code","NOT_CANCELABLE_PAYMENT");
+        when(gateway.cancel(anyString(),anyString(),anyString())).thenReturn(new PaymentConfirmationGateway.Result(400,refusal));
+        assertEquals(ErrorCode.REFUND_FAILED,cancelError());
+        var row=cancellation();assertEquals(ShopPaymentCancellation.Status.FAILED,row.getStatus());assertEquals("NOT_CANCELABLE_PAYMENT",row.getPgSummary());assertStillPaid();
+        assertEquals(ErrorCode.REFUND_FAILED,cancelError());verify(gateway,times(1)).cancel(anyString(),anyString(),anyString());verify(gateway,times(1)).lookup(key);
+    }
+    @Test void alreadyCanceledRefusalIsConfirmedByLookupAndApplied() throws Exception {
+        paid();var refusal=new JSONObject();refusal.put("code","ALREADY_CANCELED_PAYMENT");
+        when(gateway.cancel(anyString(),anyString(),anyString())).thenReturn(new PaymentConfirmationGateway.Result(400,refusal));
+        when(gateway.lookup(key)).thenReturn(new PaymentConfirmationGateway.Result(200,canceled()));
+        orderService.cancelOrder(orderId);assertRefunded();
+    }
+    @Test void packingOrderIsRefundableByAdminOnly() throws Exception {
+        paid();tx.executeWithoutResult(status->em.find(ShopOrder.class,orderId).setStatus(ShopOrder.Status.PACKING));
+        assertEquals(ErrorCode.ORDER_STATE_CONFLICT,cancelError());verify(gateway,never()).cancel(anyString(),anyString(),anyString());
+        when(gateway.cancel(anyString(),anyString(),anyString())).thenReturn(new PaymentConfirmationGateway.Result(200,canceled()));
+        orderService.cancel(orderId,ShopPaymentCancellation.Requester.ADMIN,userId,"관리자 환불");
+        assertRefunded();assertEquals(ShopPaymentCancellation.Requester.ADMIN,cancellation().getRequesterType());
     }
 }

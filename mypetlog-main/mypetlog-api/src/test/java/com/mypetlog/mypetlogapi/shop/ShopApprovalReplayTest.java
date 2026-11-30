@@ -12,6 +12,7 @@ import static org.mockito.Mockito.*;
 class ShopApprovalReplayTest {
     @Mock PaymentApprovalLedger ledger;
     @Mock PaymentConfirmationGateway gateway;
+    @Spy TossCallGuard guard=new TossCallGuard();
     @InjectMocks TossConfirmService service;
     ApprovalAttempt ticket=new ApprovalAttempt(1L,22L,"synthetic-key","mypetlog1234567890_22",150,11,0,"f".repeat(64),"e65bf4c3-1207-48d1-846a-83eaf027a05b",9999999999999L);
     PaymentConfirmationGateway.Result paid=PaymentReceipt.paid("synthetic-key","mypetlog1234567890_22",150);

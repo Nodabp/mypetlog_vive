@@ -55,6 +55,16 @@ public class ShopOrder extends BaseEntity {
     @Column(length = 100)
     private String deliveryMemo;
 
+    @Column(length = 40)
+    private String courier;
+
+    @Column(length = 60)
+    private String trackingNumber;
+
+    private java.time.LocalDateTime shippedAt;
+
+    private java.time.LocalDateTime deliveredAt;
+
     public enum Status {CREATED, PAID, PACKING, SHIPPED, DELIVERED, CANCELED, REFUNDED}
 
 }

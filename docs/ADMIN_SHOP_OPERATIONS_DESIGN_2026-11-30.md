@@ -196,7 +196,7 @@ FAILED는 PG가 명확히 거절한 경우다. 이때 원장 행을 지우지 �
   - `mypetlog.chat.stomp.sessions`: STOMP 접속 수
   - Spring Batch 기본 지표(통계 단계)
 
-## 8. 승인 필요 항목
+## 8. 승인 항목 (2026-11-30 권장안대로 모두 승인)
 
 | # | 항목 | 권장 |
 |---|---|---|
@@ -237,8 +237,28 @@ FAILED는 PG가 명확히 거절한 경우다. 이때 원장 행을 지우지 �
 
 PG 실제 호출 검증은 기존과 같이 로컬 가짜 Toss 서버(`PaymentConfirmationGateway` 테스트 하위 클래스 방식)로 한다. 실제 테스트 키 호출은 사용자 확인 후에만 한다.
 
+## 9.1 S1 구현 기록 (2026-11-30)
+
+- **Toss 문서 확인** (docs.tosspayments.com/reference 결제 취소, 에러 코드):
+  - 취소는 `POST /v1/payments/{paymentKey}/cancel`이다. 기존 코드의 `/v2`는 잘못된 경로였고 `/v1`로 고쳤다.
+  - `cancelAmount`를 빼면 전액 취소다.
+  - 모든 POST가 `Idempotency-Key`를 지원한다. 유효 기간은 15일이고, 같은 키로 다시 보내면 첫 응답을 돌려준다.
+  - 이미 취소된 결제는 `400 ALREADY_CANCELED_PAYMENT`를 돌려준다.
+- **설계와 달라진 점**
+  - 취소 원장에 `payment_key` 컬럼을 추가했다. 대사 때 승인 기록을 다시 해석하지 않기 위해서다.
+  - PG가 4xx로 거절하면 조회(GET)로 실제 상태를 확인한다.
+    - 조회 결과가 `CANCELED`이면 성공으로 반영한다. 이미 취소된 결제가 여기에 해당한다.
+    - 조회 결과가 `DONE`일 때만 FAILED로 둔다.
+    - 409와 429는 결과를 알 수 없는 응답으로 보고 REVIEW로 둔다.
+  - T3 반영이 실패하면 별도 트랜잭션에서 REVIEW로 표시한다. 표시조차 실패하면 PROCESSING으로 남고, 임대가 끝난 뒤 대사 대상이 된다.
+  - 서킷 브레이커 허가를 T1보다 먼저 받는다. 서킷이 열려 있으면 결제 완료 주문은 원장을 만들기 전에 거부하고, 결제 전 주문 취소는 그대로 허용한다.
+  - 결제 시각 기준은 승인 원장과 같은 `paymentClock`이다.
+- **새 오류 코드:** `REFUND_PROCESSING`, `CANCELLATION_REVIEW_REQUIRED`, `REFUND_FAILED`(모두 409), `PAYMENT_PROVIDER_UNAVAILABLE`(503)
+- **FAILED 이후:** 고객이 다시 요청하면 `REFUND_FAILED`를 받는다. 되돌리기는 S3의 관리자 명령에서 만든다.
+- **미반영:** `admin_commands` 테이블은 V9에 만들었지만 엔티티와 처리기는 S3에서 만든다.
+
 ## 10. 확인하지 않은 항목
-- Toss 취소 API 경로(v1/v2)와 취소 요청의 Idempotency-Key 지원 여부. S1 시작 시 제공사 문서로 확인한다.
+- ~~Toss 취소 API 경로와 Idempotency-Key 지원~~: §9.1에서 확인했다.
 - `ShopProduct.vendor`의 NULL 허용 여부(관리자 직접 등록 상품의 업체 처리)
 - 관리자 `FtpFileUploader`와 API 업로드의 상품 이미지 경로·노출 방식이 같은지
 - Resilience4j 2.4.0과 Spring Boot 4.1.2의 쇼핑 모듈 결합 방식. AI 모듈은 core 모듈만 쓴다

@@ -21,12 +21,8 @@ import com.mypetlog.mypetlogapi.shop.util.DiscountCalculator;
 import com.mypetlog.mypetlogapi.shop.util.DiscountResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import com.mypetlog.mypetlogapi.config.TossProperties;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.reactive.function.client.WebClient;
-import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -39,18 +35,11 @@ import java.util.stream.IntStream;
 @RequiredArgsConstructor
 @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
 public class ShopOrderItemService {
-
-    private final jakarta.persistence.EntityManager entityManager;
-
-
-    private final WebClient.Builder webClientBuilder;
     private final ShopCartItemAPIRepository cartRepo;
     private final ShopOrderAPIRepository orderRepo;
     private final ShopOrderItemAPIRepository orderItemRepo;
     private final ShopProductAPIRepository productRepo;
     private final ShopStockHistoryAPIRepository stockRepo;
-    private final OrderInventory inventory;
-    private final PaymentApprovalLedger approvals;
     private final ShopCouponIssueAPIRepository couponRepo;
     private final ShopUserCouponService couponService;
     private final ShopPointService pointService;
@@ -61,9 +50,7 @@ public class ShopOrderItemService {
     private final ShopDiscountPolicyProductsRepository discountPolicyProductRepo;
     private final ShopDiscountPolicyCategoryRepository discountPolicyCategoryRepo;
     private final UsersRepository usersRepository;
-    private final ShopPaymentLogRepository paymentLogRepo;
 
-    private final TossProperties tossProperties;
 
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public ShopOrderResponse createOrderFromCart(Long userid, CreateOrderRequest request) {
@@ -295,95 +282,6 @@ public class ShopOrderItemService {
                 .couponName(order.getCouponIssue() != null ? order.getCouponIssue().getCoupon().getName() : null)
                 .items(itemDTOs)
                 .build();
-    }
-
-    /* 주문 취소(결제 취소 + 재고/쿠폰/포인트 롤백) */
-    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public void cancelOrder(Long orderId) {
-        // 1. 주문 조회
-        ShopOrder order = orderRepo.findForCancellation(orderId)
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-        // Ownership checks/OSIV may already have loaded an older state in this context.
-        entityManager.refresh(order,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-
-        if (order.getStatus() == ShopOrder.Status.CANCELED || order.getStatus() == ShopOrder.Status.REFUNDED) {
-            return;
-        }
-        boolean paid = order.getStatus() == ShopOrder.Status.PAID;
-        if (!paid && order.getStatus() != ShopOrder.Status.CREATED) {
-            throw new CustomException(ErrorCode.ORDER_STATE_CONFLICT);
-        }
-        approvals.requireCancellationAllowed(order);
-        ShopCouponIssue cancellationCoupon=null;
-        if(order.getCouponIssue()!=null) {
-            cancellationCoupon=couponRepo.findForUpdate(order.getCouponIssue().getId())
-                    .orElseThrow(()->new CustomException(ErrorCode.COUPON_NOT_FOUND));
-            entityManager.refresh(cancellationCoupon,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-            if(!order.getUsers().getId().equals(cancellationCoupon.getUser().getId()) ||
-                    cancellationCoupon.getOrder()==null || !order.getId().equals(cancellationCoupon.getOrder().getId()))
-                throw new CustomException(ErrorCode.COUPON_UNAVAILABLE);
-        }
-
-        // Reject insufficient or inconsistent point balances before contacting the provider.
-        // Any later exception rolls this adjustment back with the cancellation transaction.
-        pointService.refundOrderPoints(order);
-
-        var allocations = paid ? inventory.lock(orderId, false) : java.util.List.<OrderInventory.Allocation>of();
-        ShopPaymentLog paymentLog = null;
-
-        if (paid) {
-            // 2. 가장 최신 결제 로그 조회
-            paymentLog = paymentLogRepo
-                    .findTopByOrderIdOrderByCreatedAtDesc(orderId)
-                    .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-
-            // 3. Toss 결제 취소 요청
-            WebClient client = webClientBuilder
-                    .baseUrl("https://api.tosspayments.com/v2")
-                    .build();
-
-            String responseBody = client.post()
-                    .uri("/payments/{paymentKey}/cancel", paymentLog.getPgTransactionId())
-                    .headers(headers -> headers.setBasicAuth(tossProperties.getSecretKey(), ""))
-                    .bodyValue(Map.of("cancelReason", "주문 취소"))
-                    .retrieve()
-                    .onStatus(HttpStatusCode::isError, clientResponse ->
-                            clientResponse.bodyToMono(String.class)
-                                    .flatMap(error -> {
-                                        log.error("Toss 결제 취소 실패. orderId={}, error={}", orderId, error);
-                                        return Mono.error(new CustomException(ErrorCode.PAYMENT_FAIL));
-                                    })
-                    )
-                    .bodyToMono(String.class)
-                    .block();
-
-            log.info("Toss 결제 취소 성공. orderId={}, response={}", orderId, responseBody);
-
-            // 4. 환불 로그 저장
-            ShopPaymentLog refundLog = ShopPaymentLog.builder()
-                    .order(order)
-                    .method(paymentLog.getMethod())
-                    .status("REFUNDED")
-                    .pgTransactionId(paymentLog.getPgTransactionId())
-                    .rawPayload(responseBody)
-                    .build();
-            paymentLogRepo.save(refundLog);
-        }
-
-        if (paid) inventory.apply(order, allocations, false);
-
-        // 6. 쿠폰 롤백
-        if (cancellationCoupon != null && Boolean.TRUE.equals(cancellationCoupon.getUsed())) {
-            ShopCouponIssue coupon = cancellationCoupon;
-            coupon.setUsed(false);
-            coupon.setUsedAt(null);
-            coupon.setOrder(null);
-            couponRepo.save(coupon);
-        }
-
-        // 9. 주문 상태 변경
-        order.setStatus(paid ? ShopOrder.Status.REFUNDED : ShopOrder.Status.CANCELED);
-        orderRepo.save(order);
     }
 
     public long calculateTotalAmount(Long orderId) {

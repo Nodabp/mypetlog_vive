@@ -40,6 +40,7 @@ class LocalShopOwnershipIntegrationTest {
     @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
     // Financial execution is deliberately replaced; no external payment or settlement occurs.
     @MockitoBean ShopOrderItemService financial;
+    @MockitoBean ShopOrderCancellationService cancellation;
     @MockitoBean TossConfirmService settlement;
     @MockitoBean PaymentConfirmationGateway gateway;
     private Users actor,other;
@@ -203,7 +204,7 @@ class LocalShopOwnershipIntegrationTest {
     @Test void orderCreationAndCancelCannotTargetOthers() throws Exception {
         mvc.perform(post("/api/order/items/create").with(actor()).param("userId",other.getId().toString()).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
         mvc.perform(post("/api/order/items/mypetlog1234567890_"+otherOrder.getId()+"/cancel").with(actor())).andExpect(status().isForbidden());
-        verifyNoInteractions(financial,settlement,gateway);
+        verifyNoInteractions(financial,cancellation,settlement,gateway);
         assertEquals(ShopOrder.Status.CREATED,em.find(ShopOrder.class,otherOrder.getId()).getStatus());
     }
     @Test void ownCreationAndCancelDispatchOnlyToOwnId() throws Exception {
@@ -211,13 +212,13 @@ class LocalShopOwnershipIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orderId").value(ownOrder.getId()));
         for(String value:List.of(ownOrder.getId().toString(),"mypetlog1234567890_"+ownOrder.getId()))
             mvc.perform(post("/api/order/items/"+value+"/cancel").with(actor())).andExpect(status().isOk());
-        verify(financial).createOrderFromCart(eq(actor.getId()),any());verify(financial,times(2)).cancelOrder(ownOrder.getId());
+        verify(financial).createOrderFromCart(eq(actor.getId()),any());verify(cancellation,times(2)).cancelOrder(ownOrder.getId());
         verifyNoInteractions(gateway,settlement);
     }
     @Test void malformedOrderIdentifiersNeverReachFinancialExecution() throws Exception {
         for(String id:List.of("0","-1","unknown","other_1","1_2","mypetlog1234567890_0","999999999999999999999"))
             mvc.perform(post("/api/order/items/"+id+"/cancel").with(actor())).andExpect(status().isBadRequest());
-        verifyNoInteractions(financial,gateway,settlement);
+        verifyNoInteractions(financial,cancellation,gateway,settlement);
     }
     @Test void confirmationRejectsOtherOrderBeforeGateway() throws Exception {
         mvc.perform(post("/api/payment/confirm").with(actor()).contentType(MediaType.APPLICATION_JSON).content(confirmation(otherOrder.getId(),200)))
@@ -239,7 +240,7 @@ class LocalShopOwnershipIntegrationTest {
         when(settlement.confirmPayment(anyString(),anyString(),anyLong())).thenThrow(new IllegalStateException("synthetic-private-error"));
         mvc.perform(post("/api/payment/confirm").with(actor()).contentType(MediaType.APPLICATION_JSON).content(confirmation(ownOrder.getId(),200)))
                 .andExpect(status().isInternalServerError()).andExpect(content().string(not(containsString("synthetic-private-error"))));
-        verify(financial,never()).cancelOrder(anyLong());verifyNoInteractions(gateway);
+        verify(cancellation,never()).cancelOrder(anyLong());verifyNoInteractions(gateway);
     }
     @Test void publicProductCatalogueRemainsPublic() throws Exception {
         mvc.perform(get("/api/shop/products")).andExpect(status().isOk());

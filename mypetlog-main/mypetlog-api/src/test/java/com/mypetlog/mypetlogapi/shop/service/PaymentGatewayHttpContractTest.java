@@ -56,6 +56,15 @@ class PaymentGatewayHttpContractTest {
         status=400;var result=gateway.lookup("synthetic-key");
         assertEquals(400,result.status());assertEquals("SYNTHETIC_REJECTED",result.body().get("code"));assertEquals(1,calls.get());
     }
+    @Test void cancelUsesV1PathWithCallerIdempotencyKeyAndFullAmount() throws Exception {
+        var result=gateway.cancel("key/with +space","8b0f1e1e-3c39-4f0a-9d55-6a4f5b1d2c3e","고객 주문 취소");
+        assertEquals(200,result.status());assertEquals("POST",method);assertEquals("/v1/payments/key%2Fwith%20%2Bspace/cancel",path);
+        assertEquals("8b0f1e1e-3c39-4f0a-9d55-6a4f5b1d2c3e",idempotency);assertTrue(body.contains("cancelReason"));assertFalse(body.contains("cancelAmount"));assertEquals(1,calls.get());
+    }
+    @Test void cancelRefusalIsReturnedWithoutAutomaticRetry() throws Exception {
+        status=400;var result=gateway.cancel("synthetic-key","8b0f1e1e-3c39-4f0a-9d55-6a4f5b1d2c3e","reason");
+        assertEquals(400,result.status());assertEquals("SYNTHETIC_REJECTED",result.body().get("code"));assertEquals(1,calls.get());
+    }
     @Test void redirectIsNotFollowedWithPaymentCredentials() {
         status=302;assertThrows(Exception.class,()->gateway.lookup("synthetic-key"));assertEquals(1,calls.get());
     }

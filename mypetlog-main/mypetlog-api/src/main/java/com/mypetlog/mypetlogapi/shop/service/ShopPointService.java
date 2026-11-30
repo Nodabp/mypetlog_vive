@@ -34,8 +34,13 @@ public class ShopPointService {
         return result;
     }
 
-    /** Called within the order cancellation transaction, before any external refund. */
-    public void refundOrderPoints(ShopOrder order) {
+    /** Applies the point reversal of a cancellation. Unpaid: in the cancel transaction. Paid: after the provider confirmed the refund. */
+    public void refundOrderPoints(ShopOrder order) {settleOrderPoints(order,true);}
+
+    /** Same checks as {@link #refundOrderPoints} without changing anything; run before the provider refund call. */
+    public void verifyOrderPointsRefundable(ShopOrder order) {settleOrderPoints(order,false);}
+
+    private void settleOrderPoints(ShopOrder order,boolean apply) {
         var point=lockedPoint(order.getUsers().getId()).orElse(null);
         long used=0,earned=0;
         try {
@@ -52,6 +57,7 @@ public class ShopPointService {
             if(point.getBalance()==null || point.getBalance()<0) throw review();
             long restored=Math.subtractExact(Math.addExact(point.getBalance(),used),earned);
             if(restored<0) throw review();
+            if(!apply) return;
             point.setBalance(restored);pointRepo.save(point);
             if(used>0) historyRepo.save(ShopPointHistory.builder().user(order.getUsers()).order(order)
                     .type(ShopPointHistory.Type.EARN).amount(used).description("주문 취소 - 사용 포인트 복원").build());

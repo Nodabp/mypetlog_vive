@@ -66,8 +66,11 @@ dependencies {
     /* 공통 엔티티 추가 부분 */
     implementation project(':mypetlog-common-entity')
     implementation project(':mypetlog-common-core')
-    /* AI 설명 연결(Spring AI·Resilience4j는 common-ai 안에서만 사용, 기본 비활성) */
+    /* AI 설명 연결(Spring AI는 common-ai 안에서만 사용, 기본 비활성) */
     implementation project(':mypetlog-common-ai')
+    /* Toss 호출 보호: 서킷 브레이커(승인·조회·취소), 조회만 재시도 */
+    implementation "io.github.resilience4j:resilience4j-circuitbreaker:${resilience4jVersion}"
+    implementation "io.github.resilience4j:resilience4j-retry:${resilience4jVersion}"
 
     /* 설명 캐시: Spring Cache + Caffeine */
     implementation 'org.springframework.boot:spring-boot-starter-cache'
