@@ -10,6 +10,9 @@ import com.mypetlog.entity.chat.ChatRoom;
 import com.mypetlog.entity.market.MarketProduct;
 import com.mypetlog.entity.user.Users;
 import com.mypetlog.mypetlogapi.chat.dto.MarketChatDTO.*;
+import com.mypetlog.mypetlogapi.chat.realtime.MarketChatRealtime.MessageSaved;
+import com.mypetlog.mypetlogapi.chat.realtime.MarketChatRealtime.MessagesRead;
+import com.mypetlog.mypetlogapi.chat.realtime.MarketChatRealtime.Recipient;
 import com.mypetlog.mypetlogapi.repository.chatRepository.ChatMessageAPIRepository;
 import com.mypetlog.mypetlogapi.repository.chatRepository.ChatParticipantAPIRepository;
 import com.mypetlog.mypetlogapi.repository.chatRepository.ChatRoomAPIRepository;
@@ -17,6 +20,7 @@ import com.mypetlog.mypetlogapi.repository.marketRepository.MarketProductAPIRepo
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +53,7 @@ public class MarketChatService {
     private final ChatParticipantAPIRepository participants;
     private final ChatMessageAPIRepository messages;
     private final MarketProductAPIRepository products;
+    private final ApplicationEventPublisher events;
 
     static String roomCode(Long productId, Long buyerId) {
         return "MKT-" + productId + "-" + buyerId;
@@ -128,13 +133,44 @@ public class MarketChatService {
         if (existing.isPresent()) return toMessage(existing.get(), sender.getId());
         ChatMessage saved = messages.save(ChatMessage.builder().room(room).sender(sender).type(ChatMessage.MessageType.TEXT)
                 .content(content).externalMessageId(request.clientMessageId()).build());
+        // 멱등 재전송은 위에서 반환되므로 새로 저장한 메시지만 커밋 후 실시간으로 알린다.
+        events.publishEvent(new MessageSaved(room.getRoomCode(), toMessage(saved, null), recipients(room, saved)));
         return toMessage(saved, sender.getId());
     }
 
     /** 상대가 보낸 안 읽은 메시지를 모두 읽음 처리한다. */
     public ReadResult markRead(String roomCode, Users user) {
         ChatRoom room = participantRoom(roomCode, user, false);
-        return new ReadResult(messages.markReadByRecipient(room.getId(), user.getId(), LocalDateTime.now()));
+        LocalDateTime now = LocalDateTime.now();
+        int updated = messages.markReadByRecipient(room.getId(), user.getId(), now);
+        if (updated > 0) {
+            ChatMessage latest = messages.findLatestByRoomIds(List.of(room.getId())).stream().findFirst().orElse(null);
+            events.publishEvent(new MessagesRead(room.getRoomCode(), user.getId(), updated, now, recipients(room, latest)));
+        }
+        return new ReadResult(updated);
+    }
+
+    /** STOMP 구독 권한 확인용. 로그인 이메일의 사용자가 마켓 방 참여자인지 본다. */
+    @Transactional(readOnly = true)
+    public boolean isParticipant(String roomCode, String email) {
+        if (roomCode == null || email == null || roomCode.length() > 60) return false;
+        return rooms.findByRoomCodeAndDeletedAtIsNull(roomCode)
+                .filter(r -> PURPOSE.equals(r.getPurpose()))
+                .map(r -> participants.findWithUsersByRoomIds(List.of(r.getId())).stream()
+                        .anyMatch(p -> email.equals(p.getUsers().getEmail())))
+                .orElse(false);
+    }
+
+    /** 참여자마다 채팅 목록 갱신에 쓸 마지막 메시지(받는 사람 기준 mine)와 안 읽은 수를 만든다. */
+    private List<Recipient> recipients(ChatRoom room, ChatMessage latest) {
+        List<Recipient> result = new ArrayList<>();
+        for (ChatParticipant p : participants.findWithUsersByRoomIds(List.of(room.getId()))) {
+            Users u = p.getUsers();
+            long unread = messages.countUnreadByRoomIds(List.of(room.getId()), u.getId()).stream()
+                    .mapToLong(row -> (Long) row[1]).sum();
+            result.add(new Recipient(u.getEmail(), latest == null ? null : toMessage(latest, u.getId()), unread));
+        }
+        return result;
     }
 
     /** 참여자가 아니면 방의 존재 여부를 드러내지 않도록 404로 응답한다. */
@@ -187,7 +223,7 @@ public class MarketChatService {
     private MessageDTO toMessage(ChatMessage m, Long userId) {
         Users sender = m.getSender();
         return new MessageDTO(m.getId(), m.getExternalMessageId(), sender == null ? null : sender.getId(),
-                sender == null ? null : sender.getNickname(), sender != null && sender.getId().equals(userId),
+                sender == null ? null : sender.getNickname(), sender != null && userId != null && sender.getId().equals(userId),
                 m.getType().name(), m.getContent(), m.getCreatedAt(), m.getReadAt());
     }
 }
