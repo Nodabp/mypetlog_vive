@@ -9,8 +9,8 @@
     "npm": ">=12.2.2 <13"
   },
   "scripts": {
-    "test": "node --test tests/auth-client.test.mjs tests/checkout-session.test.mjs tests/cart-model.test.mjs tests/order-presentation.test.mjs",
-    "test:auth":"node --test tests/auth-client.test.mjs tests/checkout-session.test.mjs tests/cart-model.test.mjs",
+    "test": "node --test tests/auth-client.test.mjs tests/checkout-session.test.mjs tests/cart-model.test.mjs tests/order-presentation.test.mjs tests/market-chat-model.test.mjs",
+    "test:auth": "node --test tests/auth-client.test.mjs tests/checkout-session.test.mjs tests/cart-model.test.mjs",
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",

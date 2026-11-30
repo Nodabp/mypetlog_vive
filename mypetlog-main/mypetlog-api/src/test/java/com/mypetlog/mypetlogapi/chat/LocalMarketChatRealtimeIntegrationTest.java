@@ -122,7 +122,11 @@ class LocalMarketChatRealtimeIntegrationTest {
 
     @AfterEach
     void cleanup() {
-        for (StompSession s : sessions) if (s.isConnected()) s.disconnect();
+        for (StompSession s : sessions) {
+            // The server closes the socket after an ERROR frame (e.g. a rejected SEND); that close can race isConnected().
+            try {if (s.isConnected()) s.disconnect();}
+            catch (org.springframework.messaging.MessageDeliveryException alreadyClosed) {/* nothing left to disconnect */}
+        }
         client.stop();
         if (seller == null) return;
         tx.executeWithoutResult(s -> {
