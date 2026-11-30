@@ -48,7 +48,7 @@ function MyPageContent() {
     return (
         <div className="pg-page">
             <h1 className="text-2xl font-bold mb-6 hover: cursor-pointer">내 정보</h1>
-            <Link to="/mypage/orders" className="pg-button mb-6">주문 내역</Link>
+            <div className="flex flex-wrap gap-2 mb-6"><Link to="/mypage/orders" className="pg-button">주문 내역</Link><Link to="/market/chats" className="pg-button">동네마켓 채팅</Link></div>
             {activityLoading && <p role="status">활동을 불러오고 있어요.</p>}{activityError && <p role="alert">일부 활동 정보를 불러오지 못했어요. <button onClick={() => setRevision(value => value + 1)}>다시 조회</button></p>}
 
             {/* USER 섹션 */}

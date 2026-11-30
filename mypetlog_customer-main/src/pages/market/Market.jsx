@@ -52,7 +52,10 @@ export default function Market() {
     return <div className="pg-page">
         <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
             <div><p className="pg-eyebrow">A LITTLE CLOSER, TOGETHER</p><h1>동네마켓</h1><p className="text-gray-600 mt-2">반려생활 용품을 이웃과 나누세요. 판매자와 직접 만나 거래합니다.</p></div>
-            <Link className="rounded-lg bg-[var(--pg-primary)] text-white px-5 py-3" to={user?.id ? '/market/new' : '/login'}>판매글 등록</Link>
+            <div className="flex flex-wrap gap-2">
+                {user?.id && <Link className="rounded-lg border border-[var(--pg-line)] px-5 py-3 hover:bg-[var(--pg-soft)]" to="/market/chats">내 채팅</Link>}
+                <Link className="rounded-lg bg-[var(--pg-primary)] text-white px-5 py-3" to={user?.id ? '/market/new' : '/login'}>판매글 등록</Link>
+            </div>
         </div>
         <nav aria-label="중고거래 목록" className="flex flex-wrap gap-2 mb-6">
             {Object.entries(views).map(([key, label]) => <button key={key} onClick={() => move(key)} aria-current={key === view ? 'page' : undefined} className={button + (key === view ? ' bg-[var(--pg-primary)] text-white' : '')}>{label}</button>)}
