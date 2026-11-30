@@ -15,7 +15,7 @@ import org.springframework.web.servlet.ModelAndView;
 import java.util.Map;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@ControllerAdvice(assignableTypes = {ShopProductAdminController.class, ShopOrderAdminController.class})
+@ControllerAdvice(assignableTypes = {ShopProductAdminController.class, ShopOrderAdminController.class, ShopCommandAdminController.class})
 public class ShopExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     ModelAndView status(ResponseStatusException exception) {

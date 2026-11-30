@@ -26,7 +26,7 @@ public final class OrderViews {
                          long total, long discount, long usedPoint, String couponName,
                          String courier, String trackingNumber, LocalDateTime shippedAt, LocalDateTime deliveredAt,
                          List<Item> items, List<Payment> payments, Cancellation cancellation, List<Stock> stock,
-                         ShopOrder.Status nextStatus, String blockedReason) {
+                         ShopOrder.Status nextStatus, String blockedReason, boolean refundable, String reconcileKind) {
         public boolean needsTracking() {return nextStatus == ShopOrder.Status.SHIPPED;}
     }
 }

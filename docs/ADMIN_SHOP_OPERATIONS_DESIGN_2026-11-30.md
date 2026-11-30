@@ -268,6 +268,25 @@ PG 실제 호출 검증은 기존과 같이 로컬 가짜 Toss 서버(`PaymentCo
   - 상태 진행의 409·400은 공통 오류 화면(`shop/shop-error`)으로 보여 준다.
 - **검증:** 관리자 통합 테스트 7건을 추가했다. 검사 항목은 권한·CSRF, 단계 건너뛰기·되돌리기·기대 상태 불일치, 활성 취소·미정산 결제 차단, 동시 진행 1회 반영, 재고 음수 거부, 결제 재고 기록 보존이다.
 
+## 9.3 S3 구현 기록 (2026-11-30)
+
+- **API 처리기:** `AdminCommandProcessor`(`@Scheduled` 2초, `mypetlog.admin-commands.enabled=false`로 끌 수 있음)와 `AdminCommandLedger`(짧은 트랜잭션: claim·완료·실패·재시도). 명령 가져오기는 `FOR UPDATE SKIP LOCKED`, 한 번에 10건이다.
+  - 명령 실행은 트랜잭션 밖이다. claim 토큰이 맞을 때만 결과를 기록한다.
+  - `ORDER_REFUND` → `ShopOrderCancellationService.cancel(ADMIN)`. 취소 원장이 이미 REVIEW·PROCESSING이면 재시도에서 두 번째 취소를 시작하지 않고 `reconcile`로 조회 대사한다.
+  - `PAYMENT_RECONCILE` → `TossConfirmService.reconcile`, `CANCELLATION_RECONCILE` → `ShopOrderCancellationService.reconcile`. `STATS_RUN`은 통계 단계에서 만든다.
+- **실패 분류:**
+  - 일시 오류: `CANCELLATION_REVIEW_REQUIRED`, `PAYMENT_REVIEW_REQUIRED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `REFUND_PROCESSING`, `PAYMENT_PROCESSING`, 그 밖의 예기치 않은 예외. 시도 횟수 × 10초 뒤에 다시 처리하고 5회째에 실패하면 FAILED(`RETRY_EXHAUSTED`)다.
+  - 업무 오류(상태 불일치, `REFUND_FAILED` 등): 즉시 FAILED와 오류 코드를 기록하고 재시도하지 않는다.
+- **설계와 달라진 점:** 재시도 대기는 상태를 `RUNNING`으로 두지 않고 `QUEUED` + `lease_until`(다음 시도 가능 시각)로 표현한다. 처리 도중 서버가 죽어 임대가 끝난 `RUNNING` 행은 설계대로 다시 가져가며, 이미 5회를 썼으면 실행하지 않고 FAILED(`ATTEMPTS_EXHAUSTED`)로 닫는다.
+- **FAILED 취소 원장 되돌리기(§3.2):** `PaymentCancellationLedger.prepare`가 관리자 요청에 한해 FAILED 행을 재사용한다. 새 `idempotency_key`(Toss가 같은 키에는 첫 응답을 돌려주므로), claim·임대·사유·요청자를 새로 쓰고 `attempts`를 늘린다. 고객 요청은 여전히 `REFUND_FAILED`다.
+- **관리자 앱:** `ShopCommandAdminService.request`가 명령과 `admin_action_logs`를 같은 트랜잭션에 저장한다. 요청 번호는 주문 상세를 그릴 때마다 만든 UUID이며, 같은 `(type, order, requestKey)` 재전송은 기존 명령을 돌려준다(동시 제출은 유니크 제약이 막는다). 같은 종류의 대기·진행 명령이 있으면 409다. 환불은 CREATED·PAID·PACKING이고 취소 기록이 없거나 FAILED일 때만 받는다. 조회 후 반영은 승인 확인 필요 주문 또는 REVIEW·PROCESSING 취소 원장에만 만든다.
+- **화면:** 주문 상세의 '환불·결제 확인'과 관련 명령 표, `/admin/shop/payment-issues`(§6.3), `/admin/commands`(5초 새로고침), 메뉴 링크. 승인 임대 만료는 결제 로그 `raw_payload`의 `e`(만료 시각)로 판단한다.
+- **검증 (새로 만든 전용 MySQL 8.4.13, 포트 13306, Flyway V9 스키마. 개발 DB는 쓰지 않음):**
+  - API: `LocalShopApprovalIntegrationTest` 43건(S3 신규 8건 포함), `LocalShopCancellationIntegrationTest` 7건, `ShopApprovalReplayTest` 10건, `ShopCancellationStateTest` 7건, `PaymentGatewayHttpContractTest` 모두 통과.
+  - S3 신규 항목: 처리기 두 개 동시 실행 시 1회 처리(SKIP LOCKED), 같은 request_key 중복 1건, 일시 오류 재시도(대기 시간 확인) 후 5회째 FAILED, 일시 오류 후 성공 시 REFUNDED, 업무 오류는 재시도 없이 FAILED, 시도 소진된 만료 RUNNING은 FAILED, 관리자 환불 → 가짜 Toss → REFUNDED, 거절(FAILED) 원장은 관리자 환불로만 재사용(고객은 `REFUND_FAILED`).
+  - 관리자: `LocalAdminShopIntegrationTest` 10건(S3 신규 3건: CSRF·요청 번호 중복·사유 검사·409 거절·결제 확인 목록·조회 후 반영 명령) 통과.
+  - **하지 않은 검증:** 관리자 화면 브라우저 확인, 원격 CI, 실제 Toss 호출, 개발 DB에 V9 적용, 관리자 앱 전체 테스트 묶음 재실행(위 지정 클래스만 실행).
+
 ## 10. 확인하지 않은 항목
 - ~~Toss 취소 API 경로와 Idempotency-Key 지원~~: §9.1에서 확인했다.
 - `ShopProduct.vendor`의 NULL 허용 여부(관리자 직접 등록 상품의 업체 처리)

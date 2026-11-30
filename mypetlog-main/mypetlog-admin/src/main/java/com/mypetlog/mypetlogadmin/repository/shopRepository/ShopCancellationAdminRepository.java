@@ -17,5 +17,7 @@ public interface ShopCancellationAdminRepository extends JpaRepository<ShopPayme
 
     Optional<ShopPaymentCancellation> findByOrderId(Long orderId);
 
+    List<ShopPaymentCancellation> findTop200ByStatusInOrderByIdDesc(Collection<ShopPaymentCancellation.Status> statuses);
+
     List<ShopPaymentCancellation> findByOrderIdIn(Collection<Long> orderIds);
 }

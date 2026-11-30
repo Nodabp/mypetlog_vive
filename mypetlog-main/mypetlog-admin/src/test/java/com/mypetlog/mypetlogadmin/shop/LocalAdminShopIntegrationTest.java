@@ -91,6 +91,7 @@ class LocalAdminShopIntegrationTest {
         if (session != null && !session.isInvalid()) session.invalidate();
         var products = new ArrayList<>(createdProducts);
         if (product != null) products.add(product.getId());
+        if (admin != null) db.update("DELETE FROM admin_commands WHERE requested_by=?", admin.getId());
         if (admin != null) db.update("DELETE FROM admin_action_logs WHERE performed_by=?", admin.getId());
         for (Long id : products) {
             db.update("DELETE FROM shop_stock_history WHERE product_id=?", id);
@@ -248,6 +249,69 @@ class LocalAdminShopIntegrationTest {
         assertEquals(409, advance("PAID").getResponse().getStatus());
         assertEquals(ShopOrder.Status.PAID, reloadOrder().getStatus());
         assertEquals(0, logs());
+    }
+
+    private long commandCount() {return db.queryForObject("SELECT count(*) FROM admin_commands WHERE target_id=?", Long.class, order.getId());}
+    private MvcResult refund(String key, String reason) throws Exception {
+        return mvc.perform(post(orderPath() + "/refund").session(session).with(csrf()).param("requestKey", key).param("reason", reason)).andReturn();
+    }
+
+    @Test void refundRequestQueuesOneCommandWithAuditAndRejectsRepeats() throws Exception {
+        var view = page(orderPath());
+        assertTrue(view.getResponse().getContentAsString().contains("환불 요청"));
+        mvc.perform(post(orderPath() + "/refund").session(session).param("requestKey", "refund-key-0001").param("reason", "x"))
+                .andExpect(status().isForbidden());                                       // CSRF
+        assertEquals(0, commandCount());
+        assertEquals(400, refund("short", "Synthetic reason").getResponse().getStatus()); // malformed key
+        assertEquals(400, refund("refund-key-0001", " ").getResponse().getStatus());      // reason required
+        assertEquals(302, refund("refund-key-0001", "Synthetic reason").getResponse().getStatus());
+        assertEquals(302, refund("refund-key-0001", "Synthetic reason").getResponse().getStatus()); // double click
+        assertEquals(1, commandCount());
+        assertEquals(1, logs());
+        assertEquals(409, refund("refund-key-0002", "Synthetic reason").getResponse().getStatus()); // already waiting
+        assertEquals("QUEUED", db.queryForObject("SELECT status FROM admin_commands WHERE target_id=?", String.class, order.getId()));
+        assertEquals("{\"reason\":\"Synthetic reason\"}", db.queryForObject("SELECT payload FROM admin_commands WHERE target_id=?", String.class, order.getId()));
+        mvc.perform(get("/admin/commands").session(session)).andExpect(status().isOk()).andExpect(content().string(containsString("ORDER_REFUND")));
+        mvc.perform(get(orderPath()).session(session)).andExpect(content().string(containsString("QUEUED")));
+        assertEquals(ShopOrder.Status.PAID, reloadOrder().getStatus());
+    }
+
+    @Test void refundIsRefusedForShippedOrdersAndExistingCancellations() throws Exception {
+        db.update("UPDATE shop_orders SET status='SHIPPED' WHERE id=?", order.getId());
+        assertEquals(409, refund("refund-key-0003", "Synthetic reason").getResponse().getStatus());
+        db.update("UPDATE shop_orders SET status='PAID' WHERE id=?", order.getId());
+        tx().executeWithoutResult(s -> em.persist(ShopPaymentCancellation.builder().order(em.find(ShopOrder.class, order.getId()))
+                .requesterType(ShopPaymentCancellation.Requester.CUSTOMER).requestedBy(em.find(Users.class, buyer.getId()))
+                .reason("Synthetic").amount(200L).paymentKey("synthetic-key").status(ShopPaymentCancellation.Status.REVIEW)
+                .claimToken(UUID.randomUUID().toString()).leaseUntil(java.time.LocalDateTime.now())
+                .idempotencyKey(UUID.randomUUID().toString()).attempts(1).build()));
+        assertEquals(409, refund("refund-key-0004", "Synthetic reason").getResponse().getStatus());
+        assertEquals(0, commandCount());
+        // A REVIEW cancellation is reconciled, not refunded again; a FAILED one may be refunded again.
+        mvc.perform(post(orderPath() + "/reconcile").session(session).with(csrf()).param("kind", "CANCELLATION").param("requestKey", "reconcile-key-0001"))
+                .andExpect(status().is3xxRedirection());
+        assertEquals("CANCELLATION_RECONCILE", db.queryForObject("SELECT type FROM admin_commands WHERE target_id=?", String.class, order.getId()));
+        mvc.perform(post(orderPath() + "/reconcile").session(session).with(csrf()).param("kind", "BOGUS").param("requestKey", "reconcile-key-0002"))
+                .andExpect(status().isBadRequest());
+        db.update("DELETE FROM admin_commands WHERE target_id=?", order.getId());
+        db.update("UPDATE shop_payment_cancellations SET status='FAILED' WHERE order_id=?", order.getId());
+        assertEquals(302, refund("refund-key-0005", "Synthetic retry").getResponse().getStatus());
+        assertEquals(1, commandCount());
+    }
+
+    @Test void paymentIssuesListsUnsettledApprovalsAndReconcileCreatesCommand() throws Exception {
+        db.update("UPDATE shop_orders SET status='CREATED' WHERE id=?", order.getId());
+        mvc.perform(get("/admin/shop/payment-issues").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("/admin/shop/orders/" + order.getId() + "\""))));
+        assertEquals(409, mvc.perform(post(orderPath() + "/reconcile").session(session).with(csrf()).param("kind", "PAYMENT").param("requestKey", "reconcile-key-0003"))
+                .andReturn().getResponse().getStatus());                                  // PAID log: nothing to reconcile
+        db.update("UPDATE shop_payment_logs SET status='APPROVAL_REVIEW' WHERE order_id=?", order.getId());
+        mvc.perform(get("/admin/shop/payment-issues").session(session)).andExpect(content().string(containsString("/admin/shop/orders/" + order.getId() + "\"")));
+        mvc.perform(get(orderPath()).session(session)).andExpect(content().string(containsString("조회 후 반영")));
+        assertEquals(302, mvc.perform(post(orderPath() + "/reconcile").session(session).with(csrf()).param("kind", "PAYMENT").param("requestKey", "reconcile-key-0004"))
+                .andReturn().getResponse().getStatus());
+        assertEquals("PAYMENT_RECONCILE", db.queryForObject("SELECT type FROM admin_commands WHERE target_id=?", String.class, order.getId()));
+        assertEquals(1, logs());
     }
 
     @Test void concurrentStatusChangesApplyOnce() throws Exception {

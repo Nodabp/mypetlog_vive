@@ -107,7 +107,20 @@ public class ShopOrderAdminService {
                 amount(order.getTotalAmount()), amount(order.getDiscountAmount()), order.getUsedPoint() == null ? 0 : order.getUsedPoint(),
                 order.getCouponIssue() == null ? null : order.getCouponIssue().getCoupon().getName(),
                 order.getCourier(), order.getTrackingNumber(), order.getShippedAt(), order.getDeliveredAt(),
-                itemViews, paymentViews, cancellation, stock, next, blocked);
+                itemViews, paymentViews, cancellation, stock, next, blocked, refundable(order, cancellation), reconcileKind(order, cancellation));
+    }
+
+    /** Admin refund is offered for CREATED/PAID/PACKING orders without a cancellation record (or after a provider refusal). */
+    private static boolean refundable(ShopOrder order, OrderViews.Cancellation cancellation) {
+        var status = order.getStatus();
+        return (status == ShopOrder.Status.CREATED || status == ShopOrder.Status.PAID || status == ShopOrder.Status.PACKING)
+                && (cancellation == null || "FAILED".equals(cancellation.status()));
+    }
+
+    /** CANCELLATION or PAYMENT when "조회 후 반영" applies, else null. */
+    private String reconcileKind(ShopOrder order, OrderViews.Cancellation cancellation) {
+        if (cancellation != null && ("REVIEW".equals(cancellation.status()) || "PROCESSING".equals(cancellation.status()))) return "CANCELLATION";
+        return paymentState(order) != null ? "PAYMENT" : null;
     }
 
     /**

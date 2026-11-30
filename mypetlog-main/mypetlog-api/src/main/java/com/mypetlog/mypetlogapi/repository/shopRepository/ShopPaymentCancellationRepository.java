@@ -14,4 +14,6 @@ public interface ShopPaymentCancellationRepository extends JpaRepository<ShopPay
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from ShopPaymentCancellation c where c.order.id = :orderId")
     Optional<ShopPaymentCancellation> findForUpdateByOrderId(@Param("orderId") Long orderId);
+
+    Optional<ShopPaymentCancellation> findByOrderId(Long orderId);
 }

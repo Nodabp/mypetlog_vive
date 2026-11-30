@@ -19,6 +19,7 @@ import java.time.LocalDate;
 public class ShopOrderAdminController {
     private final ShopOrderAdminService service;
     private final AdminAuditService audit;
+    private final com.mypetlog.mypetlogadmin.shop.service.ShopCommandAdminService commandService;
 
     @GetMapping("/shop/orders")
     public String list(@RequestParam(required = false) ShopOrder.Status status,
@@ -37,6 +38,9 @@ public class ShopOrderAdminController {
     public String view(@PathVariable Long id, Model model) {
         model.addAttribute("order", service.detail(id));
         model.addAttribute("logs", audit.forTarget("shop_orders", id));
+        model.addAttribute("commands", commandService.forOrder(id));
+        // One key per rendered page: a double click or a browser resubmit repeats the key and is stored once.
+        model.addAttribute("requestKey", java.util.UUID.randomUUID().toString());
         return "shop/order-view";
     }
 

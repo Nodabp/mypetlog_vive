@@ -61,7 +61,13 @@ public class PaymentCancellationLedger {
         var allowed = requester == ShopPaymentCancellation.Requester.ADMIN ? ADMIN_CANCELABLE : CUSTOMER_CANCELABLE;
         if (!allowed.contains(order.getStatus())) throw new CustomException(ErrorCode.ORDER_STATE_CONFLICT);
         var existing = cancellations.findForUpdateByOrderId(orderId);
-        if (existing.isPresent()) throw activeError(existing.get());
+        // Design 3.2: only an administrator may reopen a provider-refused (FAILED) row, reusing it for a new request.
+        ShopPaymentCancellation reopen = null;
+        if (existing.isPresent()) {
+            if (existing.get().getStatus() == ShopPaymentCancellation.Status.FAILED && requester == ShopPaymentCancellation.Requester.ADMIN)
+                reopen = existing.get();
+            else throw activeError(existing.get());
+        }
         approvals.requireCancellationAllowed(order);
         var coupon = lockCoupon(order);
 
@@ -81,6 +87,23 @@ public class PaymentCancellationLedger {
                 .orElseThrow(() -> new CustomException(ErrorCode.PAYMENT_REVIEW_REQUIRED));
         long amount = OrderPaymentAmount.value(order);
         Long actor = requestedBy != null ? requestedBy : order.getUsers().getId();
+        if (reopen != null) {
+            // New idempotency key: the provider would replay the first (refused) response for the old one.
+            reopen.setRequesterType(requester);
+            reopen.setRequestedBy(em.getReference(Users.class, actor));
+            reopen.setReason(reason);
+            reopen.setAmount(amount);
+            reopen.setPaymentKey(paid.getPgTransactionId());
+            reopen.setStatus(ShopPaymentCancellation.Status.PROCESSING);
+            reopen.setClaimToken(UUID.randomUUID().toString());
+            reopen.setLeaseUntil(leaseEnd());
+            reopen.setIdempotencyKey(UUID.randomUUID().toString());
+            reopen.setAttempts(reopen.getAttempts() + 1);
+            reopen.setPgStatus(null);
+            reopen.setPgSummary(null);
+            em.flush();
+            return new Prepared(ticket(reopen));
+        }
         var row = cancellations.save(ShopPaymentCancellation.builder()
                 .order(order).requesterType(requester).requestedBy(em.getReference(Users.class, actor))
                 .reason(reason).amount(amount).paymentKey(paid.getPgTransactionId())
