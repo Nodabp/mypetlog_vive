@@ -74,6 +74,8 @@ public class ApiSecurityConfig {
                                 .requestMatchers("/api/members/social/**").denyAll()
                                 .requestMatchers("/api/product-files/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/shop/reviews/product/search").permitAll()
+                                // 채팅 WebSocket 핸드셰이크. 인증은 STOMP CONNECT 프레임에서 한다(MarketChatStompInterceptor).
+                                .requestMatchers(HttpMethod.GET, "/ws/chat").permitAll()
                                 .requestMatchers("/api/shop/orders/**", "/api/shop/cart/**", "/api/order/items/**", "/api/payment/**").authenticated()
                                 .requestMatchers("/api/market/transactions/**", "/api/market/favorites/**", "/api/market/products/my-products", "/api/chat/**").authenticated()
                                 .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
