@@ -26,7 +26,7 @@ class LocalLauncher : Form {
     void StartManager(bool frontend) {
         if (launching || (ManagerAlive() && Read(latest,"phase") != "stopped" && Read(latest,"phase") != "failed")) return;
         frontendMode=frontend;launching=true;launchTime=DateTime.UtcNow;
-        var info=new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"WindowsPowerShell\\v1.0\\powershell.exe"),"-NoProfile -ExecutionPolicy Bypass -File \""+Path.GetFullPath(Path.Combine(root,"../../scripts/local/Bootstrap.ps1"))+"\""+(frontend?" -FrontendOnly":""));
+        var info=new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"WindowsPowerShell\\v1.0\\powershell.exe"),"-NoProfile -ExecutionPolicy Bypass -File \""+Path.Combine(root,"Start.ps1")+"\""+(frontend?" -FrontendOnly":""));
         info.UseShellExecute=false;info.CreateNoWindow=true;info.WindowStyle=ProcessWindowStyle.Hidden;
         Process.Start(info);status.Text="실행 요청을 보냈습니다.";start.Enabled=false;front.Enabled=false;
     }

@@ -1,7 +1,8 @@
 #Requires -Version 7.0
 # Called by Manager after starting its dedicated DB, before starting either app.
+param([string]$ProjectRoot)
 $ErrorActionPreference='Stop'
-$repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+$repo=if($ProjectRoot){[IO.Path]::GetFullPath($ProjectRoot)}else{[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))}
 $mysql=Get-Content (Join-Path $repo '.tools/mysql.local.json') -Raw | ConvertFrom-Json
 $instance=Join-Path $repo '.tools/local-data/mysql'
 $root=[IO.Path]::GetFullPath((Join-Path $repo '.tools/local-data/storage/uploads'))
