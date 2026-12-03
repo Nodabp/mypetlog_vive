@@ -10,6 +10,11 @@
 **/.cache/
 /.tools/
 
+# Local portfolio drafts, screenshots under review, and PDF rendering checks
+/output/
+/docs/portfolio/previews/
+/docs/portfolio/layout-audit.json
+
 # Local configuration and credentials (examples remain trackable)
 **/.env
 **/.env.*
