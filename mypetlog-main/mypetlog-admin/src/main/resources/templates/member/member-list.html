@@ -1,1 +1,38 @@
-<!DOCTYPE html><html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}"><head><title>회원 관리 · MyPetLog</title></head><body><main id="workspace" tabindex="-1" layout:fragment="content"><p class="eyebrow">MEMBERS</p><h1>회원 관리</h1><section class="panel"><h2>회원 데이터 연동 준비 중</h2><p class="muted">현재 회원 조회와 상태 변경 기능이 연결되어 있지 않습니다. 실제 회원 데이터가 연결되면 이 화면에서 관리할 수 있습니다.</p><a class="action secondary" th:href="@{/}">운영 홈으로</a></section></main></body></html>
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 회원 관리</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section space-top">
+    <h2>회원 관리</h2>
+    <form method="get" th:action="@{/admin/member/list}" class="row align-center space-bottom">
+        <input class="control" name="keyword" th:value="${filter.keyword}" maxlength="120" placeholder="이메일 또는 닉네임" aria-label="이메일 또는 닉네임">
+        <select class="control" name="state" aria-label="계정 상태">
+            <option value="">전체 상태</option>
+            <option th:each="s : ${states}" th:value="${s}" th:text="${s.label}" th:selected="${filter.state == s}"></option>
+        </select>
+        <button class="action secondary" type="submit">검색</button>
+    </form>
+    <div class="panel"><div class="panel-body flush">
+        <table class="data-table interactive-table no-bottom">
+            <thead class="table-heading"><tr><th>번호</th><th>이메일</th><th>닉네임</th><th>권한</th><th>로그인</th><th>상태</th><th>가입일</th></tr></thead>
+            <tbody>
+            <tr th:each="row : ${page.content}">
+                <td><a th:href="@{/admin/member/{id}(id=${row.id})}" th:text="${row.id}"></a></td>
+                <td><a th:href="@{/admin/member/{id}(id=${row.id})}" th:text="${row.email}"></a></td>
+                <td th:text="${row.nickname}"></td>
+                <td th:text="${#strings.listJoin(row.roles, ', ')} ?: '-'"></td>
+                <td th:text="${row.passwordLogin} ? '이메일' : '소셜'"></td>
+                <td th:text="${row.state().label}"></td>
+                <td th:text="${#temporals.format(row.joinedAt, 'yyyy-MM-dd')}"></td>
+            </tr>
+            <tr th:if="${page.empty}"><td colspan="7" class="center">조건에 맞는 회원이 없습니다.</td></tr>
+            </tbody>
+        </table>
+    </div></div>
+    <nav th:if="${page.totalPages > 1}" class="space-top" aria-label="페이지">
+        <a class="action compact secondary" th:if="${page.hasPrevious()}" th:href="@{/admin/member/list(keyword=${filter.keyword},state=${filter.state},page=${page.number - 1})}">이전</a>
+        <span th:text="|${page.number + 1} / ${page.totalPages}|"></span>
+        <a class="action compact secondary" th:if="${page.hasNext()}" th:href="@{/admin/member/list(keyword=${filter.keyword},state=${filter.state},page=${page.number + 1})}">다음</a>
+    </nav>
+</div>
+</main></body></html>

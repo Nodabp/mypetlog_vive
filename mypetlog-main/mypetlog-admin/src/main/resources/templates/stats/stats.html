@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{index.html}">
+<head><meta charset="UTF-8"><title>MyPetLog :: 운영 통계</title></head>
+<body><main id="workspace" tabindex="-1" layout:fragment="content">
+<div class="section space-top" th:with="r=${report}, s=${report.summary}">
+    <h2>운영 통계</h2>
+    <form method="get" th:action="@{/admin/stats}" class="row align-center space-bottom">
+        <input class="control" type="date" name="from" th:value="${r.period.from}" required aria-label="시작일">
+        <input class="control" type="date" name="to" th:value="${r.period.to}" required aria-label="종료일">
+        <button class="action secondary" type="submit">조회</button>
+    </form>
+    <p class="muted" th:text="|${r.period.from} ~ ${r.period.to} (${r.period.days()}일) · 조회할 때마다 원본 데이터로 집계합니다. 매출은 결제 완료 이후 단계(PAID·PACKING·SHIPPED·DELIVERED) 주문의 결제 금액이며 주문 생성일 기준입니다.|"></p>
+
+    <div class="stat-grid">
+        <div class="panel stat"><span class="eyebrow">신규 가입</span><strong th:text="|${#numbers.formatInteger(s.newMembers, 1, 'COMMA')}명|"></strong></div>
+        <div class="panel stat"><span class="eyebrow">결제 주문</span><strong th:text="|${#numbers.formatInteger(s.paidOrders, 1, 'COMMA')}건|"></strong></div>
+        <div class="panel stat"><span class="eyebrow">매출</span><strong th:text="|${#numbers.formatInteger(s.paidAmount, 1, 'COMMA')}원|"></strong></div>
+        <div class="panel stat"><span class="eyebrow">취소·환불 주문</span><strong th:text="|${#numbers.formatInteger(s.canceledOrders, 1, 'COMMA')}건|"></strong></div>
+        <div class="panel stat"><span class="eyebrow">마켓 등록</span><strong th:text="|${#numbers.formatInteger(s.marketProducts, 1, 'COMMA')}건|"></strong></div>
+        <div class="panel stat"><span class="eyebrow">마켓 거래 완료</span><strong th:text="|${#numbers.formatInteger(s.marketCompleted, 1, 'COMMA')}건|"></strong></div>
+        <div class="panel stat"><span class="eyebrow">게시글</span><strong th:text="|${#numbers.formatInteger(s.boards, 1, 'COMMA')}건|"></strong></div>
+        <div class="panel stat"><span class="eyebrow">댓글</span><strong th:text="|${#numbers.formatInteger(s.comments, 1, 'COMMA')}건|"></strong></div>
+    </div>
+
+    <h3>상품별 판매 상위 10</h3>
+    <div class="panel"><div class="panel-body flush">
+        <table class="data-table no-bottom">
+            <thead class="table-heading"><tr><th>순위</th><th>상품</th><th>판매 수량</th><th>판매 금액</th></tr></thead>
+            <tbody>
+            <tr th:each="p, it : ${r.topProducts}">
+                <td th:text="${it.count}"></td>
+                <td th:text="${p.name}"></td>
+                <td th:text="${#numbers.formatInteger(p.quantity, 1, 'COMMA')}"></td>
+                <td th:text="|${#numbers.formatInteger(p.amount, 1, 'COMMA')}원|"></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(r.topProducts)}"><td colspan="4" class="center">기간 내 판매가 없습니다.</td></tr>
+            </tbody>
+        </table>
+    </div></div>
+
+    <h3>일별 추이</h3>
+    <div class="panel"><div class="panel-body flush">
+        <table class="data-table no-bottom">
+            <thead class="table-heading"><tr><th>날짜</th><th>신규 가입</th><th>결제 주문</th><th>매출</th></tr></thead>
+            <tbody>
+            <tr th:each="d : ${r.days}">
+                <td th:text="${#temporals.format(d.day, 'yyyy-MM-dd (E)')}"></td>
+                <td><span class="bar" th:style="|--w:${r.maxSignups == 0 ? 0 : d.signups * 100 / r.maxSignups}|" aria-hidden="true"></span><span th:text="${d.signups}"></span></td>
+                <td th:text="${d.paidOrders}"></td>
+                <td><span class="bar" th:style="|--w:${r.maxPaidAmount == 0 ? 0 : d.paidAmount * 100 / r.maxPaidAmount}|" aria-hidden="true"></span><span th:text="|${#numbers.formatInteger(d.paidAmount, 1, 'COMMA')}원|"></span></td>
+            </tr>
+            </tbody>
+        </table>
+    </div></div>
+</div>
+</main></body></html>

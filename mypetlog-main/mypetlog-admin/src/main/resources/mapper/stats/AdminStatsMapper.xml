@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mypetlog.mypetlogadmin.stats.mapper.AdminStatsMapper">
+
+    <!-- Orders that reached payment: PAID and every fulfillment step after it. CREATED (unpaid),
+         CANCELED and REFUNDED are excluded from sales. -->
+    <sql id="paidStatuses">('PAID','PACKING','SHIPPED','DELIVERED')</sql>
+    <sql id="period">created_at &gt;= #{from} AND created_at &lt; #{to} AND deleted_at IS NULL</sql>
+
+    <select id="summary" resultType="com.mypetlog.mypetlogadmin.stats.dto.StatsRows$Summary">
+        SELECT
+            (SELECT COUNT(*) FROM users WHERE <include refid="period"/>) AS new_members,
+            (SELECT COUNT(*) FROM shop_orders WHERE status IN <include refid="paidStatuses"/> AND <include refid="period"/>) AS paid_orders,
+            (SELECT COALESCE(ROUND(SUM(amount)), 0) FROM shop_orders WHERE status IN <include refid="paidStatuses"/> AND <include refid="period"/>) AS paid_amount,
+            (SELECT COUNT(*) FROM shop_orders WHERE status IN ('CANCELED','REFUNDED') AND <include refid="period"/>) AS canceled_orders,
+            (SELECT COUNT(*) FROM market_product WHERE <include refid="period"/>) AS market_products,
+            (SELECT COUNT(*) FROM market_transactions WHERE status = 'COMPLETED' AND <include refid="period"/>) AS market_completed,
+            (SELECT COUNT(*) FROM boards WHERE <include refid="period"/>) AS boards,
+            (SELECT COUNT(*) FROM board_comments WHERE <include refid="period"/>) AS comments
+    </select>
+
+    <select id="dailySignups" resultType="com.mypetlog.mypetlogadmin.stats.dto.StatsRows$DailyCount">
+        SELECT DATE(created_at) AS day, COUNT(*) AS count, 0 AS amount
+        FROM users
+        WHERE <include refid="period"/>
+        GROUP BY DATE(created_at)
+        ORDER BY day
+    </select>
+
+    <select id="dailyPaidOrders" resultType="com.mypetlog.mypetlogadmin.stats.dto.StatsRows$DailyCount">
+        SELECT DATE(created_at) AS day, COUNT(*) AS count, COALESCE(ROUND(SUM(amount)), 0) AS amount
+        FROM shop_orders
+        WHERE status IN <include refid="paidStatuses"/> AND <include refid="period"/>
+        GROUP BY DATE(created_at)
+        ORDER BY day
+    </select>
+
+    <select id="topProducts" resultType="com.mypetlog.mypetlogadmin.stats.dto.StatsRows$ProductSales">
+        SELECT p.id AS product_id, p.name AS name,
+               SUM(i.quantity) AS quantity,
+               COALESCE(ROUND(SUM(i.amount * i.quantity)), 0) AS amount
+        FROM shop_order_items i
+        JOIN shop_orders o ON o.id = i.order_id
+        JOIN shop_products p ON p.id = i.product_id
+        WHERE o.status IN <include refid="paidStatuses"/>
+          AND o.created_at &gt;= #{from} AND o.created_at &lt; #{to}
+          AND o.deleted_at IS NULL AND i.deleted_at IS NULL
+        GROUP BY p.id, p.name
+        ORDER BY quantity DESC, amount DESC, p.id
+        LIMIT #{limit}
+    </select>
+</mapper>

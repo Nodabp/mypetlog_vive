@@ -38,6 +38,8 @@ class AdminSecurityContractTest {
     @Autowired PasswordEncoder encoder;
     @MockitoBean CustomAdminUserDetailsService accounts;
     @MockitoBean BoardService boards;
+    @MockitoBean com.mypetlog.mypetlogadmin.member.service.MemberAdminService members;
+    @MockitoBean com.mypetlog.mypetlogadmin.global.audit.AdminAuditService audit;
 
     @BeforeEach void account() {
         when(accounts.loadUserByUsername("admin@example.invalid")).thenReturn(User
@@ -77,9 +79,10 @@ class AdminSecurityContractTest {
     }
 
     @Test void memberPageDoesNotPresentSampleAccountsAsRealUsers() throws Exception {
+        when(members.list(any(), anyInt())).thenReturn(org.springframework.data.domain.Page.empty());
         mvc.perform(get("/admin/member/list").with(user("administrator").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("회원 데이터 연동 준비 중")))
+                .andExpect(content().string(containsString("조건에 맞는 회원이 없습니다")))
                 .andExpect(content().string(containsString("/css/admin.css")))
                 .andExpect(content().string(not(containsString("face1.jpg"))));
     }
